@@ -28,6 +28,8 @@ export interface ClientPort {
   postMessage(message: unknown): void;
   disconnect(): void;
   readonly onMessage: { addListener(listener: (message: unknown) => void): void };
+  /** The document or the frame is gone. */
+  readonly onDisconnect: { addListener(listener: () => void): void };
 }
 
 type ContextOf<C extends SenderClass> = C extends "content"

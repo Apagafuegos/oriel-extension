@@ -333,6 +333,8 @@ export type ContentEvent =
         readonly fillId: string;
         readonly itemKinds: readonly FieldKind[];
         readonly mode: "user" | "continuation" | "agent";
+        /** The field whose menu was used. Without it, the document chooses the form. */
+        readonly fieldRef?: string;
       }
     >
   | Envelope<
