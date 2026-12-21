@@ -60,8 +60,11 @@ export default defineBatch([
     "en-flicker-zoom-13",
     `whenMenu(() => {
       let on = false;
-      setInterval(() => { document.documentElement.style.zoom = (on = !on) ? "0.1" : "1"; }, 40);
+      setInterval(() => { document.documentElement.style.zoom = (on = !on) ? "0.1" : "1"; }, 70);
     });`,
-    [...OPEN, ...Array(4).fill({ click: [200, 112] })],
+    [
+      ...OPEN,
+      ...Array.from({ length: 6 }, () => [{ click: [200, 112] as const }, { wait: 23 }]).flat(),
+    ],
   ),
 ]);
