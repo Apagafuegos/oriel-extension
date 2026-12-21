@@ -11,15 +11,11 @@ const MIN_AREA = 0.5;
 const MIN_HITS = 3;
 /** Center and four inner points, as fractions of the box. */
 const HIT_POINTS = [
-  ...([[0.5, 0.5]] as const),
-  ...([
-    [0.25, 0.25],
-    [0.75, 0.25],
-  ] as const),
-  ...([
-    [0.25, 0.75],
-    [0.75, 0.75],
-  ] as const),
+  [0.5, 0.5],
+  [0.25, 0.25],
+  [0.75, 0.25],
+  [0.25, 0.75],
+  [0.75, 0.75],
 ] as const;
 
 /** The parent that the browser renders an element in: its slot, or its shadow host. */
