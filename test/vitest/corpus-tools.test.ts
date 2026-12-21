@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Fixture } from "../corpus/batch.ts";
 import { type CorpusEntry, checkCorpus, checkFixture } from "../corpus/check.ts";
+import { loadCorpus } from "../corpus/load.ts";
 import { materialize } from "../corpus/page.ts";
 import { type FieldResult, gateFailures, scoreCorpus } from "../corpus/score.ts";
 import { startServer } from "../corpus/server.ts";
@@ -73,6 +74,17 @@ describe("corpus check", () => {
     expect(gaps).toContain("plain: 2 of 60 fixtures");
     expect(gaps).toContain("tr: no fixture");
     expect(gaps.join()).toMatch(/holdout: 0 of 2/);
+  });
+
+  it("finds the real corpus valid, with every language in both parts", async () => {
+    const [visible, holdout] = await Promise.all([loadCorpus("without"), loadCorpus("only")]);
+    const report = checkCorpus([...visible, ...holdout]);
+    expect(report.errors).toEqual([]);
+    expect(report.categories.plain).toBeGreaterThanOrEqual(86);
+    for (const part of [visible, holdout]) {
+      expect(new Set(part.map((it) => it.fixture.lang)).size).toBe(13);
+    }
+    expect(holdout).toHaveLength(36);
   });
 });
 
