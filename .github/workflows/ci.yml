@@ -23,7 +23,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm corpus:check --allow-incomplete
+      - run: pnpm exec playwright install --with-deps chromium firefox
       - run: pnpm test
+      # Reports the accuracy. Only a field that must stay empty but was classified fails the job.
+      - run: pnpm corpus:score
+      - run: pnpm corpus:score --holdout
       - run: pnpm build:all
       - run: pnpm size
       - run: pnpm web-ext lint -s .output/firefox-mv3
