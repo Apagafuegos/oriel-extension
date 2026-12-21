@@ -3,6 +3,7 @@ import type { Classification, Classifier, FieldInput } from "./classify.ts";
 import { type FieldElement, isPasswordInput } from "./dom.ts";
 import { type FieldGroup, groupOf, splitCodes, submitButtonOf } from "./group.ts";
 import { intentOf } from "./intent.ts";
+import { ruleFor } from "./overrides.ts";
 import { buttonText, nearbyText, openingText, precedingHeading, readField } from "./signals.ts";
 import { isRendered } from "./visibility.ts";
 
@@ -66,12 +67,31 @@ export function readForm(field: FieldElement, classifier: Classifier): Form {
       }
     }
     const usable = input.disabled !== true && input.readonly !== true;
+    const rule = ruleFor(element);
+    if (rule === null) classification = { ...classification, kind: null, veto: "decoy" };
+    else if (rule !== undefined && usable && rendered.has(element)) {
+      const corrected = { ...classification, kind: rule, veto: null, ambiguous: false };
+      return { element, kind: rule, classification: corrected };
+    }
     const index = codeIndex.get(element);
     if (index !== undefined && usable && classification.veto === null) {
       return { element, kind: "totp", classification, codeIndex: index };
     }
     return { element, kind: usable ? classification.kind : null, classification };
   });
+  // Sites mark the repetition as a new password as well, because there is no other token for it.
+  const first = entries.findIndex(({ kind }) => kind === "newPassword");
+  for (const [index, it] of entries.entries()) {
+    if (first < 0 || index <= first) continue;
+    if (it.kind !== "newPassword" && it.kind !== "confirmPassword") continue;
+    const { classification } = it;
+    // What made it uncertain may be that its own words already say so.
+    const isNamed = classification.signals.some(({ kind }) => kind === "confirmPassword");
+    entries[index] = {
+      ...{ ...it, kind: "confirmPassword" },
+      classification: { ...classification, ambiguous: classification.ambiguous && !isNamed },
+    };
+  }
   const kinds = entries.flatMap(({ kind }) => (kind === null ? [] : [kind]));
   return { ...group, entries, intent: intentOf(kinds, action) };
 }

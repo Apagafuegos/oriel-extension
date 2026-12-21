@@ -65,6 +65,21 @@ Why the substitute fails:
 
 More points or more timers would lower the rate and prove nothing, so the prototype stays out of the product.
 
+## The notice
+
+The notice in the corner of the page (`entrypoints/notice/`) uses the same frame, token and gate as the menu. In Chromium its buttons count only while the browser confirms that the whole notice is visible.
+
+Firefox and Safari cannot confirm that, and there the buttons still work after the usual delay. A page that tricks the user into a click can win this much, and no more:
+
+| Button | Effect of a click that was meant for the page                                                      |
+| ------ | -------------------------------------------------------------------------------------------------- |
+| Save   | The credentials that this page received are saved for its own origin                               |
+| Update | The password of a login for this site changes. The previous one stays in the password history      |
+| Never  | This site is not asked about again until the user changes that in the settings                     |
+| Copy   | One value that the user had just asked to fill into this page is in the clipboard, not in the page |
+
+No button releases a value to a page, unlike a choice in the menu, which is why the menu sends its choices to the popup there and the notice does not.
+
 ## Tests
 
 - `pnpm test:e2e --grep clickjacking` performs the 24 attacks of `test/fixtures/security` with real input, 20 times each, and allows no activation and no leaked value. It also performs each one against a menu without protection, where it has to succeed.

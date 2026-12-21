@@ -3,12 +3,13 @@ const DOCUMENTS = {
   "popup.html": "popup",
   "sidepanel.html": "sidepanel",
   "options.html": "options",
+  "confirm.html": "confirm",
   "menu.html": "menu",
   "notice.html": "notice",
 } as const;
 
 export type FrameClass = "menu" | "notice";
-export type PageClass = "popup" | "sidepanel" | "options";
+export type PageClass = "popup" | "sidepanel" | "options" | "confirm";
 export type SenderClass = "content" | FrameClass | PageClass;
 
 export interface ContentSender {

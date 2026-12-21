@@ -5,6 +5,9 @@ const CREDENTIAL = { type: "public-key", id: "Y3JlZA" } as const;
 
 /** One valid payload per message, without optional properties. Removing any property breaks it. */
 export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
+  "page/ready": { path: "/login" },
+  "form/shown": { kinds: ["currentPassword"] },
+  "field/located": {},
   "field/focused": {
     fieldRef: "f1",
     kinds: [{ kind: "username", score: 100 }],
@@ -19,7 +22,7 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
     skipped: [{ kind: "currentPassword", reason: "NotVisible" }],
     failed: [{ kind: "totp", reason: "ValueRejected" }],
   },
-  "save/candidate": { password: "hunter2", formIntent: "sign-in" },
+  "save/candidate": { formIntent: "sign-in" },
   "menu/key": { token: "t1", key: "ArrowDown" },
   "menu/filter": { token: "t1", text: "ali" },
   "menu/closed": { token: "t1", reason: "blurred" },
@@ -45,6 +48,8 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "menu/dismiss": {},
   "notice/claim": { token: "t1" },
   "notice/respond": { action: "save" },
+  "confirm/claim": { id: "c1" },
+  "confirm/answer": { id: "c1", allow: true },
   "session/state": {},
   "session/unlock": { password: "correct horse" },
   "session/lock": {},
@@ -71,6 +76,26 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
 
 /** The same with every optional property, for messages that have some. */
 export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
+  "field/located": { selector: "input[name=user]" },
+  "field/focused": {
+    fieldRef: "f1",
+    kinds: [{ kind: "newPassword", score: 100 }],
+    intent: "sign-up",
+    webauthn: false,
+    limits: { rules: "minlength: 12;", minlength: 8, maxlength: 64 },
+  },
+  "fill/ready": {
+    fillId: "x1",
+    fields: [
+      { fieldRef: "f1", kind: "cardExpCombined", hint: "MM / YY", maxlength: 7 },
+      { fieldRef: "f2", kind: "custom:tenant" },
+    ],
+  },
+  "notice/respond": {
+    action: "copy",
+    edit: { name: "Shop", username: "ana", uri: "https://shop.example", folderId: "d1" },
+    kind: "currentPassword",
+  },
   "save/candidate": {
     username: "ana",
     password: "hunter2",

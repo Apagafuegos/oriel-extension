@@ -1,5 +1,6 @@
 import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
 import type { FieldKind } from "@/src/protocol/kinds.ts";
+import type { ConfirmQuestion, RefusalCode } from "@/src/protocol/messages.ts";
 import type { ContentSender } from "@/src/protocol/sender.ts";
 
 // Decides whether a document may receive values of an item. Uses only what the browser reports
@@ -33,23 +34,11 @@ export interface TargetRequest {
   readonly allowedFrames?: readonly AllowedFrame[];
 }
 
-export type RefusalCode =
-  | "OpaqueOrigin"
-  /** A frame whose origin or surrounding page the browser does not tell. */
-  | "UnknownOrigin"
-  | "InsecurePage"
-  | "OriginMismatch";
-
 export type Verdict =
   /** `kinds` limits what the document may receive. */
   | { readonly verdict: "allow"; readonly kinds?: readonly FieldKind[] }
   /** The user has to agree in the extension's own window, which names the sites. */
-  | {
-      readonly verdict: "confirm";
-      readonly reasons: readonly ("insecure" | "cross-site")[];
-      readonly origin: string;
-      readonly topOrigin: string;
-    }
+  | ({ readonly verdict: "confirm" } & ConfirmQuestion)
   | { readonly verdict: "refuse"; readonly code: RefusalCode };
 
 const refuse = (code: RefusalCode): Verdict => ({ verdict: "refuse", code });

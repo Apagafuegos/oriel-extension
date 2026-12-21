@@ -1,6 +1,7 @@
-import type { FieldKind, SkipReason } from "@/src/protocol/kinds.ts";
+import type { Part, SkipReason } from "@/src/protocol/kinds.ts";
 import type { FieldElement } from "./dom.ts";
 import { chooseOption } from "./options.ts";
+import { siteRules } from "./overrides.ts";
 import { nextFrame } from "./visibility.ts";
 
 // Puts a value into a field so that the page's own code notices. Checks whether it stayed there,
@@ -9,7 +10,7 @@ import { nextFrame } from "./visibility.ts";
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
 
 /** Kinds that must arrive character by character as they are saved. */
-const EXACT: readonly FieldKind[] = [
+const EXACT: readonly Part[] = [
   ...(["username", "email", "currentPassword", "newPassword", "confirmPassword"] as const),
   ...(["apiKey", "apiSecret"] as const),
 ];
@@ -41,10 +42,13 @@ const readValue = (field: FieldElement): string =>
 const withoutFormat = (value: string) => value.replace(/[\s\-./()]/g, "").toLowerCase();
 
 /** Whether the field holds the value. Sites may format numbers, but not credentials. */
-const holds = (field: FieldElement, value: string, kind: FieldKind): boolean => {
+const holds = (field: FieldElement, value: string, kind: Part): boolean => {
   const actual = readValue(field);
   return (
-    actual === value || (!EXACT.includes(kind) && withoutFormat(actual) === withoutFormat(value))
+    actual === value ||
+    (!EXACT.includes(kind) &&
+      !kind.startsWith("custom:") &&
+      withoutFormat(actual) === withoutFormat(value))
   );
 };
 
@@ -131,7 +135,7 @@ function type(field: TextControl, character: string): void {
   field.dispatchEvent(new KeyboardEvent("keyup", { ...init, key: character }));
 }
 
-function fillSelect(field: HTMLSelectElement, value: string, kind: FieldKind): SkipReason | null {
+function fillSelect(field: HTMLSelectElement, value: string, kind: Part): SkipReason | null {
   const option = chooseOption(field, value, kind);
   if (option === null) return "NoUniqueOption";
   // By index, since two options may have the same value.
@@ -146,13 +150,25 @@ const isTooLong = (field: FieldElement, value: string) =>
   isTextControl(field) && field.maxLength >= 0 && value.length > field.maxLength;
 
 /** An editor keeps its own model and would undo or ignore a direct change. */
-const strategiesFor = (field: FieldElement): readonly Strategy[] =>
-  isTextControl(field) ? [native, insertText, keystrokes] : [insertText, native];
+const strategiesFor = (field: FieldElement): readonly Strategy[] => {
+  if (!isTextControl(field)) return [insertText, native];
+  const { strategy } = siteRules();
+  const preferred = { native, insertText, keystroke: keystrokes }[strategy ?? "native"];
+  return [...new Set([preferred, native, insertText, keystrokes])];
+};
+
+/** Some sites react only to certain events, whatever else happened. */
+function fireExtra(field: FieldElement): void {
+  for (const type of siteRules().events ?? []) {
+    const Kind = type.startsWith("key") ? KeyboardEvent : Event;
+    field.dispatchEvent(new Kind(type, { bubbles: true, composed: true }));
+  }
+}
 
 export interface Write {
   readonly field: FieldElement;
   readonly value: string;
-  readonly kind: FieldKind;
+  readonly kind: Part;
 }
 /** Decides right before a field is changed whether that is still allowed. */
 export type Gate = (field: FieldElement) => Promise<SkipReason | null>;
@@ -163,6 +179,7 @@ function attempt({ field, value, kind }: Write): SkipReason | null {
   focus(field);
   const reason = field instanceof HTMLSelectElement ? fillSelect(field, value, kind) : null;
   if (!(field instanceof HTMLSelectElement)) strategiesFor(field)[0]?.(field, value);
+  fireExtra(field);
   blur(field);
   return reason;
 }

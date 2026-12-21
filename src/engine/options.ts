@@ -1,17 +1,10 @@
-import type { FieldKind } from "@/src/protocol/kinds.ts";
+import type { Part } from "@/src/protocol/kinds.ts";
+import { normalizeName } from "./custom-fields.ts";
 
 // Finds the option of a list that stands for a saved value.
 
 /** The lexicon languages. Lists often use another one than the page says. */
 const LOCALES = ["en", "es", "fr", "pt", "it", "de", "nl", "pl", "ru", "tr", "ja", "zh", "ko"];
-
-const normalize = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 
 /** Names by month, from the browser, so that no table has to be shipped. */
 let monthNames: ReadonlyMap<string, number> | undefined;
@@ -36,7 +29,7 @@ function months(): ReadonlyMap<string, number> {
         const part = format
           .formatToParts(Date.UTC(2024, month - 1, 1))
           .find(({ type }) => type === "month");
-        const name = normalize(part?.value ?? "");
+        const name = normalizeName(part?.value ?? "");
         // Japanese "1月" is a number, and is read as one.
         if (/^\p{L}/u.test(name)) names.set(name, month);
       }
@@ -48,7 +41,7 @@ function months(): ReadonlyMap<string, number> {
 
 /** The month that a text such as "March", "03 - Mar" or "3月" means. */
 function monthOf(text: string): number | undefined {
-  const words = normalize(text).split(" ");
+  const words = normalizeName(text).split(" ");
   for (const word of words) {
     const month = months().get(word);
     if (month !== undefined) return month;
@@ -64,7 +57,7 @@ function yearOf(text: string): number | undefined {
 
 /** A country code together with its names, or just the text when it is no code. */
 function countryNames(value: string): string[] {
-  if (!/^[a-z]{2}$/i.test(value)) return [normalize(value)];
+  if (!/^[a-z]{2}$/i.test(value)) return [normalizeName(value)];
   const code = value.toUpperCase();
   const names = [...LOCALES, document.documentElement.lang].filter(Boolean).map((locale) => {
     try {
@@ -73,7 +66,7 @@ function countryNames(value: string): string[] {
       return "";
     }
   });
-  return [value, ...names].map(normalize).filter(Boolean);
+  return [value, ...names].map(normalizeName).filter(Boolean);
 }
 
 /**
@@ -83,7 +76,7 @@ function countryNames(value: string): string[] {
 export function chooseOption(
   { options }: HTMLSelectElement,
   value: string,
-  kind: FieldKind,
+  kind: Part,
 ): HTMLOptionElement | null {
   const usable = [...options].filter(
     (option) =>
@@ -101,11 +94,11 @@ export function chooseOption(
 
   if (kind === "cardExpMonth") return parsed(monthOf)[0] ?? null;
   if (kind === "cardExpYear") return parsed(yearOf)[0] ?? null;
-  const wanted = kind === "country" ? countryNames(value) : [normalize(value)];
+  const wanted = kind === "country" ? countryNames(value) : [normalizeName(value)];
   const steps = [
     (option: HTMLOptionElement) => option.value === value,
-    (option: HTMLOptionElement) => wanted.includes(normalize(option.text)),
-    (option: HTMLOptionElement) => wanted.includes(normalize(option.value)),
+    (option: HTMLOptionElement) => wanted.includes(normalizeName(option.text)),
+    (option: HTMLOptionElement) => wanted.includes(normalizeName(option.value)),
   ];
   for (const step of steps) {
     const matches = usable.filter(step);

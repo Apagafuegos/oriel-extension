@@ -6,12 +6,15 @@ import solid from "vite-plugin-solid";
 import { manifest } from "../../../build/manifest.ts";
 import { REPO_ROOT } from "../../corpus/load.ts";
 
+const PRODUCT = manifest("chrome");
 const MANIFEST = {
   manifest_version: 3,
   name: "pk end-to-end tests",
   version: "1",
   background: { service_worker: "background.js" },
-  web_accessible_resources: manifest("chrome").web_accessible_resources,
+  permissions: ["storage", "alarms", "contextMenus"],
+  commands: PRODUCT.commands,
+  web_accessible_resources: PRODUCT.web_accessible_resources,
   // The same options as the registration in the product.
   content_scripts: [
     {
@@ -23,10 +26,11 @@ const MANIFEST = {
   ],
 };
 
-const MENU_PAGE = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Menu</title>
-<link rel="stylesheet" href="menu.css"></head>
-<body><div id="app"></div><script type="module" src="menu.js"></script></body></html>`;
+const page = (name: string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${name}</title>
+<link rel="stylesheet" href="${name}.css"></head>
+<body><div id="app"></div><script type="module" src="${name}.js"></script></body></html>`;
+const PAGES = ["menu", "notice", "confirm"];
 
 /** The product's code around a fake vault, or a menu without any protection, to test the tests. */
 export type Variant = "protected" | "unprotected";
@@ -35,6 +39,8 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
     background: "test/e2e/extension/background.ts",
     content: "test/e2e/extension/content.ts",
     menu: "entrypoints/menu/main.tsx",
+    notice: "entrypoints/notice/main.tsx",
+    confirm: "entrypoints/confirm/main.tsx",
   },
   unprotected: {
     background: "test/e2e/extension/unprotected/background.ts",
@@ -46,7 +52,7 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
 /** Builds the test extension into a new directory and returns its path. */
 export async function buildExtension(variant: Variant = "protected"): Promise<string> {
   const outDir = await mkdtemp(join(tmpdir(), "pk-e2e-extension-"));
-  await writeFile(join(outDir, "menu.css"), "");
+  await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.css`), "")));
   await Promise.all(
     Object.entries(ENTRIES[variant]).map(([name, entry]) =>
       build({
@@ -60,13 +66,15 @@ export async function buildExtension(variant: Variant = "protected"): Promise<st
           ...{ outDir, emptyOutDir: false, target: "chrome120", minify: false },
           lib: {
             entry: join(REPO_ROOT, entry),
-            ...{ formats: ["iife"], name: "pk", fileName: () => `${name}.js`, cssFileName: name },
+            // `confirm` waits for its question before it shows anything, which only modules can.
+            formats: [name === "confirm" ? "es" : "iife"],
+            ...{ name: "pk", fileName: () => `${name}.js`, cssFileName: name },
           },
         },
       }),
     ),
   );
-  await writeFile(join(outDir, "menu.html"), MENU_PAGE);
+  await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.html`), page(name))));
   await writeFile(join(outDir, "manifest.json"), JSON.stringify(MANIFEST));
   return outDir;
 }

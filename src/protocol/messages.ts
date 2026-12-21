@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import type { ErrorCode } from "./errors.ts";
-import { FIELD_KINDS, type FieldKind, FORM_INTENTS, SKIP_REASONS } from "./kinds.ts";
+import { FIELD_KINDS, type FieldKind, FORM_INTENTS, type Part, SKIP_REASONS } from "./kinds.ts";
 import type { SenderClass } from "./sender.ts";
 
 // Building blocks. Every string and array has a limit, and every object refuses extra properties.
@@ -27,6 +27,9 @@ const itemId = v.pipe(v.string(), v.maxLength(36), v.uuid());
 const tabId = integer(0, 2 ** 31 - 1);
 const revision = integer(0, Number.MAX_SAFE_INTEGER);
 const fieldKind = v.picklist(FIELD_KINDS);
+const isCustom = (value: unknown): value is Extract<Part, `custom:${string}`> =>
+  typeof value === "string" && /^custom:[^\p{Cc}]{1,64}$/u.test(value);
+const part = v.union([fieldKind, v.custom<Extract<Part, `custom:${string}`>>(isCustom)]);
 const base64url = (maxLength: number) => pattern(maxLength, /^[A-Za-z0-9_-]+$/);
 const nothing = object({});
 
@@ -100,7 +103,7 @@ const generatorOptions = v.variant("style", [
   }),
 ]);
 
-const skipped = list(object({ kind: fieldKind, reason: v.picklist(SKIP_REASONS) }), 64);
+const skipped = list(object({ kind: part, reason: v.picklist(SKIP_REASONS) }), 64);
 
 const message = <const From extends SenderClass, Schema extends v.GenericSchema>(
   from: readonly From[],
@@ -117,6 +120,12 @@ const PAGES = ["popup", "sidepanel", "options"] as const;
  * extra properties are errors.
  */
 export const MESSAGES = {
+  /** The first message of a document, and again after a navigation within it. */
+  "page/ready": message(CONTENT, object({ path: text(2048) })),
+  /** What the user can see now. Only sent after `form/expect`, at once and after every change. */
+  "form/shown": message(CONTENT, object({ kinds: list(fieldKind, FIELD_KINDS.length) })),
+  /** How to find the field in use again. Without a selector, nothing about it is unique. */
+  "field/located": message(CONTENT, object({ selector: v.exactOptional(text(512)) })),
   "field/focused": message(
     CONTENT,
     object({
@@ -124,6 +133,14 @@ export const MESSAGES = {
       kinds: list(object({ kind: fieldKind, score: integer(0, 1000) }), 8),
       intent: v.picklist(FORM_INTENTS),
       webauthn: v.boolean(),
+      /** What the page demands of a new password. */
+      limits: v.exactOptional(
+        object({
+          rules: v.exactOptional(text(512)),
+          minlength: v.exactOptional(integer(0, 2 ** 31 - 1)),
+          maxlength: v.exactOptional(integer(0, 2 ** 31 - 1)),
+        }),
+      ),
     }),
   ),
   /** The form was abandoned. */
@@ -132,18 +149,28 @@ export const MESSAGES = {
     CONTENT,
     object({
       fillId: reference,
-      fields: list(object({ fieldRef: reference, kind: fieldKind }), 64),
+      fields: list(
+        object({
+          fieldRef: reference,
+          kind: part,
+          /** What the page writes at the field, for example `MM / YY`. */
+          hint: v.exactOptional(text(200)),
+          maxlength: v.exactOptional(integer(0, 2 ** 31 - 1)),
+        }),
+        64,
+      ),
     }),
   ),
   "fill/result": message(
     CONTENT,
-    object({ fillId: reference, filled: list(fieldKind, 64), skipped, failed: skipped }),
+    object({ fillId: reference, filled: list(part, 64), skipped, failed: skipped }),
   ),
+  /** What the user sent. The first step of a sign-in has only a user name. */
   "save/candidate": message(
     CONTENT,
     object({
       username: v.exactOptional(text(1024)),
-      password: text(4096),
+      password: v.exactOptional(text(4096)),
       previousPassword: v.exactOptional(text(4096)),
       formIntent: v.picklist(["sign-in", "sign-up", "change-password"]),
     }),
@@ -190,8 +217,26 @@ export const MESSAGES = {
   "notice/claim": message(["notice"], object({ token: reference })),
   "notice/respond": message(
     ["notice"],
-    object({ action: v.picklist(["save", "update", "never", "dismiss", "undo", "stop-agent"]) }),
+    object({
+      action: v.picklist([
+        ...(["save", "update", "never", "dismiss", "copy", "undo", "stop-agent"] as const),
+      ]),
+      /** What the user changed before saving. The password is not shown and cannot be changed. */
+      edit: v.exactOptional(
+        object({
+          name: text(256),
+          username: text(1024),
+          uri: text(2048),
+          folderId: v.exactOptional(text(64)),
+        }),
+      ),
+      /** What to copy. */
+      kind: v.exactOptional(part),
+    }),
   ),
+
+  "confirm/claim": message(["confirm"], object({ id: reference })),
+  "confirm/answer": message(["confirm"], object({ id: reference, allow: v.boolean() })),
 
   "session/state": message(PAGES, nothing),
   "session/unlock": message(PAGES, object({ password: text(1024) })),
@@ -277,12 +322,20 @@ export type ItemField =
       readonly secret: false;
       readonly value: string;
     };
+/** Two numbers that a frame can count down with, without knowing the code. */
+export interface Countdown {
+  /** Milliseconds since 1970. */
+  readonly validUntil: number;
+  readonly periodSeconds: number;
+}
 export interface MenuOption {
   readonly optionId: string;
   readonly kind: "login" | "passkey" | "card" | "identity" | "totp" | "generated";
   readonly title: string;
   readonly subtitle: string;
   readonly savedHost?: string;
+  /** Only for one-time codes. */
+  readonly countdown?: Countdown;
 }
 export interface MenuView {
   readonly state: "ready" | "locked" | "empty";
@@ -290,6 +343,58 @@ export interface MenuView {
   /** The user moves the focus into the menu, for example with a screen reader. */
   readonly accessible: boolean;
 }
+type Skipped = Payload<"fill/result">["skipped"];
+export type NoticeEdit = NonNullable<Payload<"notice/respond">["edit"]>;
+/** What the notice says. Never holds a password, a code or a card number. */
+export type NoticeView =
+  | ({
+      readonly type: "save";
+      readonly mode: "save" | "update";
+      /** Saving unlocks first. */
+      readonly locked: boolean;
+      /** The page did not make clear whether the password was accepted. */
+      readonly uncertain: boolean;
+      readonly folders: readonly { readonly id: string; readonly name: string }[];
+    } & NoticeEdit)
+  | { readonly type: "saved"; readonly mode: "save" | "update"; readonly name: string }
+  /** The next step of a sign-in was filled without another choice. */
+  | { readonly type: "continued"; readonly name: string; readonly username: string }
+  | {
+      readonly type: "result";
+      readonly outcome: FillOutcome;
+      /** Missing parts that the user may copy. */
+      readonly copyable: readonly Part[];
+      /** The one-time code went to the clipboard. */
+      readonly isCodeCopied: boolean;
+    }
+  | { readonly type: "code-copied" }
+  | { readonly type: "message"; readonly text: "not-located" | "field-corrected" | "field-reset" };
+
+/** Why a document got nothing at all. */
+export type RefusalCode =
+  | "OpaqueOrigin"
+  /** A frame whose origin or surrounding page the browser does not tell. */
+  | "UnknownOrigin"
+  | "InsecurePage"
+  | "OriginMismatch";
+export type FillOutcome =
+  | {
+      readonly status: "done";
+      readonly filled: readonly Part[];
+      readonly skipped: Skipped;
+      readonly failed: Skipped;
+    }
+  | {
+      readonly status: "cancelled";
+      readonly code: RefusalCode | "TargetChanged" | "NotConfirmed" | "NotFound" | "NoResponse";
+    };
+/** What the extension window asks before it fills a frame of another site or an insecure page. */
+export interface ConfirmQuestion {
+  readonly reasons: readonly ("insecure" | "cross-site")[];
+  readonly origin: string;
+  readonly topOrigin: string;
+}
+
 /** `native` tells the page script to call the browser's own implementation. */
 export type WebAuthnOutcome =
   | { readonly outcome: "native" }
@@ -299,6 +404,8 @@ interface ReplyPayloads {
   "webauthn/create": WebAuthnOutcome;
   "webauthn/get": WebAuthnOutcome;
   "menu/claim": MenuView;
+  "notice/claim": NoticeView;
+  "confirm/claim": ConfirmQuestion;
   "session/state": SessionState;
   "session/unlock": SessionState;
   "auth/sign-in": { readonly next: "second-factor" | "done" };
@@ -313,14 +420,37 @@ interface ReplyPayloads {
   "items/reveal": { readonly value: string };
   "items/save": { readonly itemId: string; readonly revision: number };
   "generator/generate": { readonly value: string };
+  "fill/request": FillOutcome;
 }
 /** Messages without an entry are answered with `null`. */
 export type ReplyPayload<T extends MessageType> = T extends keyof ReplyPayloads
   ? ReplyPayloads[T]
   : null;
 
+/** Corrections for one site, from the bundled quirks and from the user. Data only. */
+export interface SiteRules {
+  /** The first selector that matches a field decides. `null` keeps the field empty. */
+  readonly fields: readonly { readonly selector: string; readonly kind: FieldKind | null }[];
+  readonly strategy?: "native" | "insertText" | "keystroke";
+  readonly events?: readonly ("focus" | "keydown" | "keyup" | "input" | "change" | "blur")[];
+  /** Another element that sends the form. */
+  readonly submit?: string;
+}
+
 /** Background to content script, over the document's own port. */
 export type ContentEvent =
+  | Envelope<"page/rules", SiteRules>
+  /** A step may follow, so the document reports what it shows for a while. */
+  | Envelope<"form/expect", Readonly<Record<string, never>>>
+  | Envelope<"field/locate", Readonly<Record<string, never>>>
+  | Envelope<
+      "notice/open",
+      {
+        readonly token: string;
+        readonly size: { readonly width: number; readonly height: number };
+      }
+    >
+  | Envelope<"notice/close", { readonly token: string }>
   | Envelope<
       "menu/open",
       {
@@ -337,7 +467,7 @@ export type ContentEvent =
       "fill/prepare",
       {
         readonly fillId: string;
-        readonly itemKinds: readonly FieldKind[];
+        readonly itemKinds: readonly Part[];
         readonly mode: "user" | "continuation" | "agent";
         /** The field whose menu was used. Without it, the document chooses the form. */
         readonly fieldRef?: string;
@@ -349,7 +479,7 @@ export type ContentEvent =
         readonly fillId: string;
         readonly values: readonly {
           readonly fieldRef: string;
-          readonly kind: FieldKind;
+          readonly kind: Part;
           readonly value: string;
         }[];
         readonly submit: boolean;
@@ -361,6 +491,9 @@ export type MenuEvent =
   | Envelope<"menu/view", MenuView>
   | Envelope<"menu/key", { readonly key: Payload<"menu/key">["key"] }>
   | Envelope<"menu/filter", { readonly text: string }>;
+
+/** Background to notice frame, over the port that claimed the token. */
+export type NoticeEvent = Envelope<"notice/view", NoticeView>;
 
 /** Background to all extension views. */
 export type BroadcastEvent = Envelope<"session/changed", SessionState>;

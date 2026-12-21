@@ -56,6 +56,8 @@ export interface GateOptions {
   readonly onActivate: (optionId: string, via: Via) => void;
   /** Without proof of visibility, a choice only selects what the popup will show. */
   readonly onHandoff: (optionId: string) => void;
+  /** Whether a press may move the focus to its target, for fields that the user types in. */
+  readonly takesFocus?: (target: EventTarget | null) => boolean;
 }
 
 export interface Gate {
@@ -70,7 +72,8 @@ export interface Gate {
   stop(): void;
 }
 
-export function createGate({ surface, optionAt, onActivate, onHandoff }: GateOptions): Gate {
+export function createGate(gateOptions: GateOptions): Gate {
+  const { surface, optionAt, onActivate, onHandoff, takesFocus = () => false } = gateOptions;
   const canProve = canProveVisibility();
   const listeners = new AbortController();
   let isShown = !canProve;
@@ -198,7 +201,13 @@ export function createGate({ surface, optionAt, onActivate, onHandoff }: GateOpt
     options,
   );
   // A press must neither take the focus away from the field nor start a drag.
-  addEventListener("mousedown", (event) => event.preventDefault(), options);
+  addEventListener(
+    "mousedown",
+    (event) => {
+      if (!takesFocus(event.target)) event.preventDefault();
+    },
+    options,
+  );
 
   const observer = canProve ? observe(surface, seen) : null;
   // The first moments count most, so they are sampled in any case.

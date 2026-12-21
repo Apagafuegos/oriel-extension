@@ -5,6 +5,7 @@ import { startLifecycle } from "@/src/engine/lifecycle.ts";
 import { createTarget } from "@/src/engine/target.ts";
 import { checkGate } from "@/src/engine/visibility.ts";
 import { createMenu } from "@/src/overlay/menu.ts";
+import { createNotice } from "@/src/overlay/notice.ts";
 
 /** Isolated world. Registered by the background after the user grants site access. */
 export default defineUnlistedScript(() => {
@@ -13,6 +14,12 @@ export default defineUnlistedScript(() => {
     classifier: defaultClassifier,
     lifecycle: () => lifecycle,
     menu: () => menu,
+    notice: () => notice,
+  });
+  const notice = createNotice({
+    frameUrl: browser.runtime.getURL("/notice.html"),
+    origin: browser.runtime.getURL("/"),
+    send: target.send,
   });
   const menu = createMenu({
     frameUrl: browser.runtime.getURL("/menu.html"),
@@ -26,6 +33,8 @@ export default defineUnlistedScript(() => {
   let announce = () => {};
   const lifecycle = startLifecycle({
     classifier: defaultClassifier,
+    onEntered: target.hello,
+    onSubmitted: target.submitted,
     onFocused(field, form) {
       announce = () => target.focused(field, form);
       // The focus also comes back from inside the menu.
@@ -38,11 +47,15 @@ export default defineUnlistedScript(() => {
     },
     onLikelyLogin: () =>
       whenIdle(() => {
+        // The badge, and the next step of a sign-in that began on another page.
+        target.hello();
         menu.prepare();
         // Decodes the lexicon, which the first focus would otherwise wait for.
         defaultClassifier();
       }),
   });
+  // The background wants to talk to this document, for example after a shortcut.
+  browser.runtime.onMessage.addListener(() => target.hello());
 });
 
 const whenIdle = (run: () => void) =>

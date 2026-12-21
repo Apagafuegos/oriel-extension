@@ -1,4 +1,5 @@
 import type { UserManifest } from "wxt";
+import { FILL_COMMAND } from "../src/engine/commands.ts";
 
 export const TARGETS = ["chrome", "firefox", "safari"] as const;
 export type Target = (typeof TARGETS)[number];
@@ -28,9 +29,9 @@ const COMMON_PERMISSIONS = [
   "clipboardWrite",
 ] as const;
 
-/** Pages can load this document too. It stays empty without a token from the background. */
-const MENU_RESOURCES = {
-  resources: ["menu.html"],
+/** Pages can load these documents too. They stay empty without a token from the background. */
+const FRAME_RESOURCES = {
+  resources: ["menu.html", "notice.html"],
   matches: ["https://*/*", "http://*/*"],
 };
 
@@ -41,7 +42,13 @@ export function manifest(browser: string): UserManifest {
     // Site access is requested during onboarding and can be refused or revoked.
     optional_host_permissions: ["https://*/*", "http://*/*"],
     content_security_policy: { extension_pages: EXTENSION_PAGES_CSP },
-    web_accessible_resources: [MENU_RESOURCES],
+    web_accessible_resources: [FRAME_RESOURCES],
+    commands: {
+      [FILL_COMMAND]: {
+        suggested_key: { default: "Ctrl+Shift+L", mac: "Command+Shift+L" },
+        description: "Fill the login for this page",
+      },
+    },
   };
   switch (browser as Target) {
     case "chrome":
@@ -49,7 +56,7 @@ export function manifest(browser: string): UserManifest {
         ...common,
         minimum_chrome_version: "120",
         // Pages cannot find the extension by its public id. The others have a random host anyway.
-        web_accessible_resources: [{ ...MENU_RESOURCES, use_dynamic_url: true }],
+        web_accessible_resources: [{ ...FRAME_RESOURCES, use_dynamic_url: true }],
         permissions: [...COMMON_PERMISSIONS, "idle", "offscreen", "sidePanel"],
         optional_permissions: ["nativeMessaging", "clipboardRead"],
       };

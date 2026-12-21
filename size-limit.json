@@ -7,6 +7,7 @@
     "targets": ["chrome", "firefox"]
   },
   { "name": "inline menu document", "path": "menu.html", "limit": 25600 },
+  { "name": "notice document", "path": "notice.html", "limit": 25600 },
   {
     "name": "popup initial JavaScript",
     "path": "popup.html",
