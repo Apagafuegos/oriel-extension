@@ -41,6 +41,7 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "webauthn/cancel": { requestId: "w1" },
   "menu/claim": { token: "t1" },
   "menu/activate": { optionId: "o1", via: "pointer" },
+  "menu/handoff": { optionId: "o1" },
   "menu/dismiss": {},
   "notice/claim": { token: "t1" },
   "notice/respond": { action: "save" },

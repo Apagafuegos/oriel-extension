@@ -19,7 +19,9 @@ export interface BackgroundPort {
   readonly onMessage: { addListener(listener: (message: unknown) => void): void };
   readonly onDisconnect: { addListener(listener: () => void): void };
 }
-type Outgoing = "field/focused" | "field/released" | "fill/ready" | "fill/result";
+type Outgoing =
+  | ("field/focused" | "field/released" | "fill/ready" | "fill/result")
+  | ("menu/key" | "menu/filter" | "menu/closed");
 type Skip = Payload<"fill/result">["skipped"][number];
 
 /** A field that was offered for one fill. */
@@ -137,11 +139,25 @@ export interface TargetOptions {
   readonly connect: () => BackgroundPort;
   readonly classifier: () => Classifier;
   readonly lifecycle: () => Lifecycle;
+  /** The menu next to a field, see `src/overlay/menu.ts`. */
+  readonly menu?: () => {
+    open(
+      request: Extract<ContentEvent, { type: "menu/open" }>["payload"],
+      field: FieldElement,
+    ): Promise<void>;
+    close(): void;
+  };
   /** Replaced only in tests, which run inside a frame of their own. */
   readonly gate?: Gate;
 }
 
-export function createTarget({ connect, classifier, lifecycle, gate = checkGate }: TargetOptions) {
+export function createTarget({
+  connect,
+  classifier,
+  lifecycle,
+  menu,
+  gate = checkGate,
+}: TargetOptions) {
   const refs = createFieldRefs();
   let port: BackgroundPort | null = null;
   let messages = 0;
@@ -199,6 +215,8 @@ export function createTarget({ connect, classifier, lifecycle, gate = checkGate 
 
   async function prepare(request: Prepare): Promise<void> {
     const { fillId, itemKinds } = request;
+    // The menu may lie on top of a field of the same form.
+    menu?.().close();
     // A new request replaces an unfinished one, whose values are then ignored.
     pending = null;
     const turn = ++turns;
@@ -294,6 +312,14 @@ export function createTarget({ connect, classifier, lifecycle, gate = checkGate 
   }
 
   function receive(event: ContentEvent): Promise<void> | undefined {
+    if (event.type === "menu/open") {
+      const { fieldRef, token } = event.payload;
+      const field = refs.find(fieldRef);
+      if (field?.isConnected && menu !== undefined) return menu().open(event.payload, field);
+      send("menu/closed", { token, reason: "removed" });
+      return undefined;
+    }
+    if (event.type === "menu/close") menu?.().close();
     if (event.type === "fill/prepare") return prepare(event.payload);
     // Submitting belongs to agent fills and is not part of this build.
     if (event.type === "fill/values") return fill(event.payload);
@@ -301,6 +327,7 @@ export function createTarget({ connect, classifier, lifecycle, gate = checkGate 
   }
 
   return {
+    send,
     /** Tells the background about a field that the user is in. */
     focused({ element, kind, classification }: FormField, { intent }: Form): void {
       if (kind === null || intent === null) return;

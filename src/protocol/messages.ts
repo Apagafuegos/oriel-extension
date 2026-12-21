@@ -184,6 +184,8 @@ export const MESSAGES = {
     ["menu"],
     object({ optionId: reference, via: v.picklist(["pointer", "keyboard"]) }),
   ),
+  /** The frame cannot prove that the user saw it, so the choice has to be finished in the popup. */
+  "menu/handoff": message(["menu"], object({ optionId: reference })),
   "menu/dismiss": message(["menu"], nothing),
   "notice/claim": message(["notice"], object({ token: reference })),
   "notice/respond": message(
@@ -285,6 +287,8 @@ export interface MenuOption {
 export interface MenuView {
   readonly state: "ready" | "locked" | "empty";
   readonly options: readonly MenuOption[];
+  /** The user moves the focus into the menu, for example with a screen reader. */
+  readonly accessible: boolean;
 }
 /** `native` tells the page script to call the browser's own implementation. */
 export type WebAuthnOutcome =
@@ -322,7 +326,9 @@ export type ContentEvent =
       {
         readonly fieldRef: string;
         readonly token: string;
+        /** The same for every menu, because the page can measure it. */
         readonly size: { readonly width: number; readonly height: number };
+        readonly accessible: boolean;
       }
     >
   | Envelope<"menu/close", { readonly token: string }>
