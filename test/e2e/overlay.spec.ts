@@ -145,9 +145,12 @@ test.describe("overlay", () => {
     await offerMenus(background);
     pages.set("shop.pk.test/login", html);
     await page.goto(url("shop.pk.test", "/login"));
-    await expect(page.getByLabel("Username")).toBeFocused();
-    await page.waitForTimeout(300);
+    // Playwright runs scripts in a page like a user who acts, which would let the menu open. So
+    // nothing may look into the page before the menu was offered and refused.
+    await background.focusedOn(new URL(url("shop.pk.test", "/")).origin);
+    await page.waitForTimeout(500);
     expect(await menuBox(page)).toBeNull();
+    await expect(page.getByLabel("Username")).toBeFocused();
     await page.getByLabel("Username").click();
     await menuOpened(page);
   });
