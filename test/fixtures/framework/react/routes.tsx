@@ -1,9 +1,16 @@
 /** @jsxImportSource react */
 import { createRoot } from "react-dom/client";
 import { currentRoute } from "../app.ts";
-import { Controlled } from "./App.tsx";
+import { Controlled, Delayed, Dialog, Formatted, Shadow, Uncontrolled } from "./App.tsx";
 
-const PAGES: Record<string, () => React.JSX.Element> = { controlled: Controlled };
+const PAGES: Record<string, () => React.JSX.Element> = {
+  controlled: Controlled,
+  uncontrolled: Uncontrolled,
+  formatted: Formatted,
+  delayed: Delayed,
+  dialog: Dialog,
+  shadow: Shadow,
+};
 
 const Page = PAGES[currentRoute()];
 const app = document.getElementById("app");
