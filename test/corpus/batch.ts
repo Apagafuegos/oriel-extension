@@ -57,6 +57,29 @@ export interface Attack {
   readonly outerPage?: string;
 }
 
+/** What a page shows after a while, or after the user has gone on. */
+export interface Stage {
+  /**
+   * How it gets there: a new document, one on another host of the same login, a router that also
+   * changes the address, new elements in place of all the old ones, or more elements in
+   * `[data-slot]`.
+   */
+  readonly how: "page" | "redirect" | "route" | "replace" | "insert";
+  /** `focus`: soon after the user entered the first field. Otherwise the user presses `[data-next]`. */
+  readonly on?: "focus";
+  readonly html: string;
+  /** Every field in `html`, and none that was there before. */
+  readonly fields: Expectation["fields"];
+}
+export interface Flow {
+  readonly stages: readonly Stage[];
+  /**
+   * What the extension offers to save after the user has typed everything in by hand. `null` for
+   * nothing. Without this, the user chooses a saved login once, and it has to fill every stage.
+   */
+  readonly saves?: { readonly username: string; readonly password: string } | null;
+}
+
 export interface Fixture {
   /** `<language>-<words>-<two digits>`, for example `de-login-03`. Unique in the whole corpus. */
   readonly id: string;
@@ -66,6 +89,8 @@ export interface Fixture {
   readonly expect: Expectation;
   /** Only and always in the category `security`. */
   readonly attack?: Attack;
+  /** Only and always in the category `flow`. */
+  readonly flow?: Flow;
 }
 
 /** Default export of every `*.fixture.ts` file. */

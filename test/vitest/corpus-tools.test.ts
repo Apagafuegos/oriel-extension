@@ -3,7 +3,7 @@ import { get } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import type { Fixture } from "../corpus/batch.ts";
+import type { Fixture, Stage } from "../corpus/batch.ts";
 import {
   type CorpusEntry,
   checkCorpus,
@@ -70,6 +70,47 @@ describe("fixture check", () => {
 
   it("allows addresses on pk.test", () => {
     expect(checkFixture(fixture(`${USER}<a href="https://shop.pk.test/x">x</a>`))).toEqual([]);
+  });
+});
+
+describe("flow check", () => {
+  const PASSWORD = '<input id="pw" type="password">';
+  const stage: Stage = { how: "page", html: PASSWORD, fields: { "#pw": "currentPassword" } };
+  const flow = (stages: readonly Stage[], html = `${USER}<button data-next>Next</button>`) => ({
+    ...fixture(html, { steps: ["username", "currentPassword"] }),
+    flow: { stages },
+  });
+
+  it("accepts a flow whose steps are those of its pages", () => {
+    expect(checkFixture(flow([stage]))).toEqual([]);
+    const boxes = { "#a": "totp", "#b": "totp" } as const;
+    const code: Stage = { how: "page", html: '<input id="a"><input id="b">', fields: boxes };
+    const split = flow([code]);
+    expect(
+      checkFixture({ ...split, expect: { ...split.expect, steps: ["username", "totp"] } }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["no stages", flow([]), /stages/],
+    [
+      "other steps than the pages have",
+      flow([{ ...stage, fields: { "#pw": "totp" } }]),
+      /steps has/,
+    ],
+    ["a field without an expectation", flow([{ ...stage, fields: {} }]), /stages\[0\]: .*missing/],
+    ["scripts", flow([{ ...stage, html: `${PASSWORD}<script>1</script>` }]), /not allowed/],
+    ["a step that nothing leads to", flow([stage], USER), /no \[data-next\]/],
+    ["an insertion without a place", flow([{ ...stage, how: "insert" }]), /no \[data-slot\]/],
+  ])("rejects %s", (_, value, message) => {
+    expect(checkFixture(value).join("\n")).toMatch(message);
+  });
+
+  it("belongs to its category alone", () => {
+    const wrong = [entry(flow([stage])), { ...entry(fixture(USER)), category: "flow" as const }];
+    for (const it of wrong) {
+      expect(checkCorpus([it]).errors.join()).toMatch(/exactly the category flow has a flow/);
+    }
   });
 });
 
