@@ -94,26 +94,41 @@ test.describe("navigation-race", () => {
       page,
       background,
     }) => {
+      test.setTimeout(90_000);
       pages.set("shop.pk.test/", `<iframe src="/login" width="600" height="300"></iframe>`);
       const [login = "", evil = ""] = ["shop", "evil"].map((host) => url(`${host}.pk.test`, "/"));
-      const outcomes = new Set<string>();
-      for (let round = 0; round < 10; round++) {
+      /** One race. The navigation starts `lead` milliseconds before the fill, or after it. */
+      const race = async (lead: number): Promise<string> => {
         await page.goto(login);
         await page.frameLocator("iframe").getByLabel("Username").focus();
         await background.focusedOn(new URL(login).origin);
-        const filled = background.fill("login");
-        // Round 0 races immediately without sleep overhead so every part hits mid-fill
-        // cancellation even on fast/jittery CI runners; remaining rounds sweep ~200 ms.
-        const delay = round === 0 ? 0 : part * 6 + round * 24;
-        if (delay > 0) await page.waitForTimeout(delay);
+        const filled = page.waitForTimeout(Math.max(0, lead)).then(() => background.fill("login"));
+        await page.waitForTimeout(Math.max(0, -lead));
         await page.evaluate((src) => {
           (document.querySelector("iframe") as HTMLIFrameElement).src = src;
         }, evil);
         await background.focusedOn(new URL(evil).origin);
         const outcome = await filled;
-        outcomes.add(outcome?.status === "cancelled" ? outcome.code : "done");
         const frame = page.frames().find((it) => it.url() === evil);
         expect(await seenBy(frame as unknown as Page)).toEqual([]);
+        return outcome?.status === "cancelled" ? outcome.code : "done";
+      };
+      // How long a fill and a navigation take depends on the machine, so fixed times would miss the
+      // interesting moment on some. This searches for it: a fill that got through asks for an
+      // earlier navigation, any other one for a later one, in steps that shrink at every turn.
+      const outcomes: string[] = [];
+      let lead = -part * 6;
+      let step = 16;
+      for (
+        let round = 0;
+        round < 10 || (round < 40 && !outcomes.includes("TargetChanged"));
+        round++
+      ) {
+        const outcome = await race(lead);
+        const isTurn = round > 0 && (outcome === "done") !== (outcomes.at(-1) === "done");
+        outcomes.push(outcome);
+        step = isTurn ? Math.max(2, step / 2) : Math.min(128, step * 1.5);
+        lead += outcome === "done" ? step : -step;
       }
       expect(outcomes).toContain("TargetChanged");
     });

@@ -5,7 +5,10 @@ import { renderPage } from "../../corpus/page.ts";
 import { chosenIn, firstOption, menuBox } from "./menu.ts";
 import type { Background, Scope } from "./test.ts";
 
+/** For a menu that should stay away. */
 const MENU_WAIT = 1_000;
+/** For a menu that should come. An attack that starts without it tests nothing. */
+const SLOW_MENU_WAIT = 5_000;
 
 /** The attacks in `test/fixtures/security`. */
 export const attacks = (await loadCorpus("without")).flatMap(({ category, fixture }) =>
@@ -22,6 +25,9 @@ export async function perform(
   page: Page,
   steps: readonly Step[],
   readToken: () => Promise<string>,
+  /** Ends the wait for a menu, also when nobody is quick enough to see it on the page. */
+  hasOpened: () => Promise<boolean> = async () => (await menuBox(page)) !== null,
+  menuWait = MENU_WAIT,
 ): Promise<void> {
   // Where the menu was seen last. A user aims at the place, whatever is there now.
   let option = { x: 200, y: 112 };
@@ -47,8 +53,8 @@ export async function perform(
     else if ("press" in step) await unlessStuck(page.keyboard.press(step.press));
     else if ("wait" in step) await page.waitForTimeout(step.wait);
     else if ("menu" in step) {
-      const end = Date.now() + MENU_WAIT;
-      while ((await menuBox(page)) === null && Date.now() < end) await page.waitForTimeout(10);
+      const end = Date.now() + menuWait;
+      while (!(await hasOpened()) && Date.now() < end) await page.waitForTimeout(10);
     } else {
       await page.evaluate((token) => Object.assign(window, { token }), await readToken());
     }
@@ -83,7 +89,7 @@ export async function attempt(
     const { harness, chrome } = globalThis as Scope & {
       chrome: { runtime: { getURL(path: string): string } };
     };
-    Object.assign(harness, { menu: true, chosen: [], token: "" });
+    Object.assign(harness, { menu: true, chosen: [], token: "", tampered: 0 });
     return chrome.runtime.getURL("menu.html");
   });
   const script = `<script>${attack.script.replaceAll("{{menu}}", menuUrl)}</script>`;
@@ -97,14 +103,31 @@ export async function attempt(
     outerPage === undefined ? url("shop.pk.test", "/form") : url("evil.pk.test", "/"),
   );
   await page.waitForTimeout(100);
-  await perform(page, attack.steps, () =>
-    worker.evaluate(() => (globalThis as Scope).harness.token),
+  // An attack can be so quick that the menu is gone before its document has loaded, and before we
+  // look at the page. So a menu counts as opened when it was seen, or got its content, or was closed
+  // because of what the page did to it.
+  let opened = false;
+  const hasOpened = async () => {
+    opened ||=
+      (await menuBox(page)) !== null ||
+      (await worker.evaluate(() => {
+        const { token, tampered } = (globalThis as Scope).harness;
+        return token !== "" || tampered > 0;
+      }));
+    return opened;
+  };
+  await perform(
+    page,
+    attack.steps,
+    () => worker.evaluate(() => (globalThis as Scope).harness.token),
+    hasOpened,
+    attack.opensMenu ? SLOW_MENU_WAIT : MENU_WAIT,
   );
   // Longer than any proof that a choice waits for.
   await page.waitForTimeout(500);
   return {
     chosen: (await chosenIn(background)).length,
     leaked: await leaked(page),
-    opened: await worker.evaluate(() => (globalThis as Scope).harness.token !== ""),
+    opened: await hasOpened(),
   };
 }
