@@ -60,14 +60,29 @@ const test = extensionTest.extend<
 });
 
 const COUNT = "[...document.querySelectorAll('input')].length";
+/** Remembers shadow roots, because a test cannot look into closed ones. */
+const rememberRoots = (page: Page, mode?: ShadowRootMode) =>
+  page.addInitScript((forced) => {
+    const roots: ShadowRoot[] = [];
+    Object.assign(window, { roots });
+    const attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      const root = attach.call(this, forced === undefined ? init : { ...init, mode: forced });
+      roots.push(root);
+      return root;
+    };
+  }, mode);
+/** Applications render some time after the page has loaded. Until then, Tab would lead nowhere. */
+const HAS_INPUT = "[document, ...window.roots].some((it) => it.querySelector('input') !== null)";
 /** Goes to the first field like a user without a mouse, which also works in closed shadow roots. */
 async function enterForm(page: Page, background: Background, route: string): Promise<void> {
   if (route === "dialog") {
     expect(await page.evaluate(COUNT), "The dialog is closed at first").toBe(0);
     await page.getByRole("button").click();
   }
-  // The page inserts the form after 300 ms and renders it anew after another 200.
-  if (route === "delayed") await page.waitForTimeout(700);
+  await page.waitForFunction(HAS_INPUT);
+  // The page renders the form anew after 200 ms.
+  if (route === "delayed") await page.waitForTimeout(400);
   await page.keyboard.press("Tab");
   await background.focusedOn(new URL(page.url()).origin);
 }
@@ -86,6 +101,7 @@ for (const framework of FRAMEWORKS) {
       }) => {
         const errors: string[] = [];
         page.on("pageerror", ({ message }) => errors.push(message));
+        await rememberRoots(page);
         pages.set(`shop.pk.test${path}`, (await app(framework))(lang));
         await page.goto(url("shop.pk.test", path));
         await enterForm(page, background, route);
@@ -102,12 +118,7 @@ for (const framework of FRAMEWORKS) {
 
       test(`${id} is understood`, async ({ pages, url, page, background, app, evaluate }) => {
         // Closed roots are open here, because only extensions can look into them.
-        await page.addInitScript(() => {
-          const attach = Element.prototype.attachShadow;
-          Element.prototype.attachShadow = function (init) {
-            return attach.call(this, { ...init, mode: "open" });
-          };
-        });
+        await rememberRoots(page, "open");
         pages.set(`shop.pk.test${path}`, (await app(framework))(lang));
         await page.goto(url("shop.pk.test", path));
         await enterForm(page, background, route);
