@@ -22,6 +22,30 @@ const selector = v.pipe(
   v.check(isSelector, 'Selectors are #id, [name="x"] or [data-field="x"], joined by " >>> "'),
 );
 
+const spot = v.union([
+  v.pipe(v.string(), v.regex(/^(?:#[\w-]+|option)$/)),
+  v.strictTuple([v.number(), v.number()]),
+]);
+const attack = v.strictObject({
+  script: v.string(),
+  steps: v.pipe(
+    v.array(
+      v.union([
+        v.strictObject({ click: spot }),
+        v.strictObject({ move: spot }),
+        v.strictObject({ button: v.picklist(["down", "up"]) }),
+        v.strictObject({ press: v.picklist(["ArrowDown", "Enter"]) }),
+        v.strictObject({ wait: v.pipe(v.number(), v.maxValue(2000)) }),
+        v.strictObject({ menu: v.literal(true) }),
+        v.strictObject({ leakToken: v.literal(true) }),
+      ]),
+    ),
+    v.nonEmpty(),
+  ),
+  opensMenu: v.boolean(),
+  outerPage: v.exactOptional(v.string()),
+});
+
 export const fixtureSchema = v.strictObject({
   id: v.pipe(v.string(), v.regex(/^[a-z]{2}(?:-[a-z0-9]+)+-\d{2}$/)),
   lang: v.picklist(LANGUAGES),
@@ -36,6 +60,7 @@ export const fixtureSchema = v.strictObject({
     steps: v.exactOptional(v.array(fieldKind)),
     submitState: v.exactOptional(v.record(v.string(), v.string())),
   }),
+  attack: v.exactOptional(attack),
 });
 
 /** Companies whose names tend to slip into made-up pages. */
@@ -161,6 +186,11 @@ export function checkCorpus(
     ...entries.flatMap(({ file, fixture }, index) =>
       checkFixture(fixture).map((error) => `${file} ${fixture?.id ?? `#${index}`}: ${error}`),
     ),
+    ...entries
+      .filter(({ category, fixture }) => (category === "security") !== (fixture.attack != null))
+      .map(
+        ({ file, fixture }) => `${file} ${fixture.id}: exactly security fixtures have an attack`,
+      ),
     ...routes.flatMap((it) => checkRoute(it).map((error) => `${it.file} ${it.route.id}: ${error}`)),
   ];
   const seen = new Map<string, string>();

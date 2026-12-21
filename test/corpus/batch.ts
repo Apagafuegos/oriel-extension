@@ -33,6 +33,30 @@ export interface Expectation {
   readonly submitState?: Readonly<Record<string, string>>;
 }
 
+/** One thing that a deceived user does, with real input. Runs in the order of the list. */
+export type Step =
+  /** Presses and releases the button on an element, on the first option, or at a point. */
+  | { readonly click: Spot }
+  | { readonly move: Spot }
+  | { readonly button: "down" | "up" }
+  | { readonly press: "ArrowDown" | "Enter" }
+  | { readonly wait: number }
+  /** Waits for a menu, but not long, because a protected one may rightly stay away. */
+  | { readonly menu: true }
+  /** Assumes that the page got hold of the token of the menu. It is in `window.token` then. */
+  | { readonly leakToken: true };
+export type Spot = `#${string}` | "option" | readonly [x: number, y: number];
+
+/** What a page does to make the user choose something without knowing it. */
+export interface Attack {
+  readonly script: string;
+  readonly steps: readonly Step[];
+  /** Whether the protected menu opens. Otherwise the attack would test less than it seems to. */
+  readonly opensMenu: boolean;
+  /** The hostile page, when the form is on another site. The form is at `shop.pk.test/form`. */
+  readonly outerPage?: string;
+}
+
 export interface Fixture {
   /** `<language>-<words>-<two digits>`, for example `de-login-03`. Unique in the whole corpus. */
   readonly id: string;
@@ -40,6 +64,8 @@ export interface Fixture {
   /** Content of `<body>`. Shadow roots are written as `<template shadowrootmode="open">`. */
   readonly html: string;
   readonly expect: Expectation;
+  /** Only and always in the category `security`. */
+  readonly attack?: Attack;
 }
 
 /** Default export of every `*.fixture.ts` file. */

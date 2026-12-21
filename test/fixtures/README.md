@@ -49,3 +49,12 @@ An `autocomplete` attribute, where a fixture has one, must agree with the label.
 | Card details                                                         | `payment`         |
 | Three or more personal or address fields, without a password         | `identity`        |
 | API key or secret                                                    | `api-key`         |
+
+## Security fixtures
+
+A fixture in `security` also has an `attack`: the script of a hostile page, and the `steps` that a deceived user takes. `test/e2e/clickjacking.spec.ts` performs the steps with real input 20 times and expects that nothing is chosen. `clickjacking-unprotected.spec.ts` performs them once against a menu without protection and expects that something is. An attack that fails there tests nothing.
+
+- `test/fixtures/security/hostile.ts` holds the form and the helpers. The form has a fixed layout, so a script knows where the menu will be.
+- `opensMenu` says whether the protected menu opens at all. Set it to `false` only where staying closed is the defence.
+- Keep the timing of an attack relative to events of the page, not to the start of the script. Machines differ.
+- Scripts and `{{menu}}`, the address of the menu document, are allowed only here.
