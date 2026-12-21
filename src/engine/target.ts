@@ -1,0 +1,327 @@
+import type { FieldKind, SkipReason } from "@/src/protocol/kinds.ts";
+import type { ContentEvent, Payload } from "@/src/protocol/messages.ts";
+import type { Classifier } from "./classify.ts";
+import { deepestFocus, type FieldElement, fieldsWithin } from "./dom.ts";
+import { type Form, type FormField, readForm } from "./form.ts";
+import { IDENTIFIERS } from "./intent.ts";
+import type { Lifecycle } from "./lifecycle.ts";
+import { type Gate, setSplitCode, setValues } from "./set-value.ts";
+import { checkGate } from "./visibility.ts";
+
+// The page's side of a fill. The background first asks what could be filled, without values. This
+// script answers with the exact fields that the user can see. Only then does the background check
+// the origin, decrypt those fields and send their values, over the port of this document.
+
+/** The part of `runtime.Port` that a document needs. */
+export interface BackgroundPort {
+  postMessage(message: unknown): void;
+  disconnect(): void;
+  readonly onMessage: { addListener(listener: (message: unknown) => void): void };
+  readonly onDisconnect: { addListener(listener: () => void): void };
+}
+type Outgoing = "field/focused" | "field/released" | "fill/ready" | "fill/result";
+type Skip = Payload<"fill/result">["skipped"][number];
+
+/** A field that was offered for one fill. */
+interface Planned {
+  readonly field: FieldElement;
+  /** What the item is asked for. A login's user name may go into an email field. */
+  readonly kind: FieldKind;
+  /** What the field is, to find it again when the page replaces it. */
+  readonly fieldKind: FieldKind;
+  /** All boxes of a code that is split into one per character. */
+  readonly boxes?: readonly HTMLInputElement[];
+}
+interface PendingFill {
+  readonly fillId: string;
+  readonly planned: ReadonlyMap<string, Planned>;
+  readonly skipped: readonly Skip[];
+}
+
+/** How many forms to compare when nobody said which one is meant. */
+const MAX_FORMS = 20;
+
+/** Short names for fields, so that messages can refer to them. */
+function createFieldRefs() {
+  const names = new WeakMap<Element, string>();
+  let elements = new Map<string, WeakRef<FieldElement>>();
+  let count = 0;
+  return {
+    refOf(field: FieldElement): string {
+      const known = names.get(field);
+      if (known !== undefined) return known;
+      // Fields of closed forms would otherwise pile up in a long session.
+      elements = new Map([...elements].filter(([, it]) => it.deref() !== undefined));
+      const ref = `f${++count}`;
+      names.set(field, ref);
+      elements.set(ref, new WeakRef(field));
+      return ref;
+    },
+    find: (ref: string) => elements.get(ref)?.deref(),
+  };
+}
+
+const isBetter = (a: FormField, b: FormField | undefined) =>
+  b === undefined || a.classification.score > b.classification.score;
+
+/** Which fields of a form take which part of an item. `origin` is the field the user started in. */
+export function planFill(
+  form: Form,
+  itemKinds: readonly FieldKind[],
+  origin?: FieldElement,
+): Planned[] {
+  const best = new Map<FieldKind, FormField>();
+  for (const entry of form.entries) {
+    const { element, kind, classification, codeIndex = 0 } = entry;
+    if (kind === null || codeIndex > 0) continue;
+    // The user pointed at this field. All other uncertain fields stay empty.
+    if (classification.ambiguous && element !== origin) continue;
+    const current = best.get(kind);
+    const isPointedAt = current !== undefined && current.element === origin;
+    if (element === origin || (!isPointedAt && isBetter(entry, current))) best.set(kind, entry);
+  }
+  const plan = new Map<FieldKind, FormField>();
+  for (const kind of itemKinds) {
+    const entry = best.get(kind);
+    if (entry !== undefined) plan.set(kind, entry);
+  }
+  // Sites that sign in with an email address or phone number call it that, not a user name.
+  if (form.intent === "sign-in" && itemKinds.includes("username") && !plan.has("username")) {
+    const identifier = IDENTIFIERS.find((kind) => best.has(kind) && !plan.has(kind));
+    const entry = identifier && best.get(identifier);
+    if (entry) plan.set("username", entry);
+  }
+  return form.entries.flatMap((entry) => {
+    const [kind] = [...plan].find(([, it]) => it === entry) ?? [];
+    if (kind === undefined || entry.kind === null) return [];
+    const { element: field, kind: fieldKind } = entry;
+    if (entry.codeIndex === undefined) return [{ field, kind, fieldKind }];
+    const start = form.entries.indexOf(entry);
+    const rest = form.entries.slice(start + 1);
+    const end = rest.findIndex(({ codeIndex = 0 }) => codeIndex === 0);
+    const boxes = [entry, ...(end < 0 ? rest : rest.slice(0, end))].map(({ element }) => element);
+    return [{ field, kind, fieldKind, boxes: boxes as HTMLInputElement[] }];
+  });
+}
+
+/** A saved login must not end up in the form for new accounts next to it. */
+const isMeantFor = ({ intent }: Form, itemKinds: readonly FieldKind[]) =>
+  intent !== null && !(intent === "sign-up" && itemKinds.includes("currentPassword"));
+
+/** The form that takes most of an item. The first one wins a tie. */
+function chooseForm(itemKinds: readonly FieldKind[], classifier: Classifier): Form | undefined {
+  const seen = new Set<FieldElement>();
+  let best: Form | undefined;
+  let bestCount = 0;
+  let forms = 0;
+  for (const field of fieldsWithin(document.documentElement)) {
+    if (seen.has(field)) continue;
+    if (++forms > MAX_FORMS) break;
+    const form = readForm(field, classifier);
+    for (const it of form.fields) seen.add(it);
+    if (!isMeantFor(form, itemKinds)) continue;
+    const count = planFill(form, itemKinds).length;
+    if (count > bestCount) [best, bestCount] = [form, count];
+  }
+  return best;
+}
+
+/** Messages come from our own background, but a wrong shape must not break the page. */
+function isEvent(message: unknown): message is ContentEvent {
+  if (typeof message !== "object" || message === null) return false;
+  const { v, type, payload } = message as Partial<ContentEvent>;
+  return v === 1 && typeof type === "string" && typeof payload === "object" && payload !== null;
+}
+
+export interface TargetOptions {
+  readonly connect: () => BackgroundPort;
+  readonly classifier: () => Classifier;
+  readonly lifecycle: () => Lifecycle;
+  /** Replaced only in tests, which run inside a frame of their own. */
+  readonly gate?: Gate;
+}
+
+export function createTarget({ connect, classifier, lifecycle, gate = checkGate }: TargetOptions) {
+  const refs = createFieldRefs();
+  let port: BackgroundPort | null = null;
+  let messages = 0;
+  let turns = 0;
+  let pending: PendingFill | null = null;
+  let lastFocused: FieldElement | null = null;
+
+  /** One port per document. The browser closes it together with the document. */
+  function open(): BackgroundPort {
+    if (port !== null) return port;
+    const opened = connect();
+    port = opened;
+    opened.onMessage.addListener((message) => {
+      if (port === opened && isEvent(message)) void receive(message);
+    });
+    const leaving = new AbortController();
+    const forget = () => {
+      leaving.abort();
+      if (port !== opened) return;
+      port = null;
+      pending = null;
+    };
+    // The background was suspended or restarted, and knows nothing of a fill in progress.
+    opened.onDisconnect.addListener(forget);
+    // The browser closes the ports of a page that it keeps for the back button, without telling the
+    // page. When the page comes back, it needs a new one.
+    addEventListener(
+      "pagehide",
+      () => {
+        forget();
+        opened.disconnect();
+      },
+      { signal: leaving.signal },
+    );
+    return opened;
+  }
+  function send<T extends Outgoing>(type: T, payload: Payload<T>): void {
+    open().postMessage({ v: 1, id: `c${++messages}`, type, payload });
+  }
+
+  type Prepare = Extract<ContentEvent, { type: "fill/prepare" }>["payload"];
+  type Values = Extract<ContentEvent, { type: "fill/values" }>["payload"];
+
+  function formFor({ itemKinds, fieldRef }: Prepare): [Form | undefined, FieldElement?] {
+    const origin = fieldRef === undefined ? undefined : refs.find(fieldRef);
+    if (fieldRef !== undefined) {
+      return origin?.isConnected ? [readForm(origin, classifier()), origin] : [undefined];
+    }
+    const [current] = lifecycle().form?.fields.filter((field) => field.isConnected) ?? [];
+    const form = current && readForm(current, classifier());
+    return form && isMeantFor(form, itemKinds) && planFill(form, itemKinds).length > 0
+      ? [form]
+      : [chooseForm(itemKinds, classifier())];
+  }
+
+  async function prepare(request: Prepare): Promise<void> {
+    const { fillId, itemKinds } = request;
+    // A new request replaces an unfinished one, whose values are then ignored.
+    pending = null;
+    const turn = ++turns;
+    const asked = port;
+    const [form, origin] = formFor(request);
+    const planned = new Map<string, Planned>();
+    const skipped: Skip[] = [];
+    for (const it of form === undefined ? [] : planFill(form, itemKinds, origin)) {
+      const reason = await gate(it.field);
+      if (reason === null) planned.set(refs.refOf(it.field), it);
+      else skipped.push({ kind: it.kind, reason });
+    }
+    if (asked !== port || turn !== turns) return;
+    if (planned.size === 0) {
+      send("fill/result", { fillId, filled: [], skipped, failed: [] });
+      return;
+    }
+    pending = { fillId, planned, skipped };
+    send("fill/ready", {
+      fillId,
+      fields: [...planned].map(([fieldRef, { kind }]) => ({ fieldRef, kind })),
+    });
+  }
+
+  /** The field that took the place of one that a new rendering removed. */
+  function replacementOf(gone: Planned, planned: readonly Planned[]): Planned | undefined {
+    const others = planned.filter(({ field }) => field !== gone.field && field.isConnected);
+    const near = others[0]?.field ?? lifecycle().form?.fields.find((it) => it.isConnected);
+    const form = near ? readForm(near, classifier()) : chooseForm([gone.kind], classifier());
+    const [found] = form === undefined ? [] : planFill(form, [gone.kind]);
+    return found?.fieldKind === gone.fieldKind &&
+      !planned.some(({ field }) => field === found.field)
+      ? found
+      : undefined;
+  }
+
+  async function fillAll(
+    planned: readonly Planned[],
+    values: ReadonlyMap<Planned, string>,
+  ): Promise<Map<Planned, SkipReason | null>> {
+    const results = new Map<Planned, SkipReason | null>();
+    const simple = planned.filter(({ boxes }) => boxes === undefined);
+    const reasons = await setValues(
+      simple.map((it) => ({ field: it.field, kind: it.kind, value: values.get(it) ?? "" })),
+      gate,
+    );
+    for (const [index, it] of simple.entries()) results.set(it, reasons[index] ?? null);
+    for (const it of planned) {
+      if (it.boxes === undefined) continue;
+      let reason: SkipReason | null = null;
+      for (const box of it.boxes) reason ??= await gate(box);
+      results.set(it, reason ?? (await setSplitCode(it.boxes, values.get(it) ?? "")));
+    }
+    return results;
+  }
+
+  async function fill({ fillId, values }: Values): Promise<void> {
+    const current = pending;
+    if (current === null || current.fillId !== fillId) return;
+    // Values are accepted once.
+    pending = null;
+    const accepted = new Map<Planned, string>();
+    for (const { fieldRef, kind, value } of values) {
+      const it = current.planned.get(fieldRef);
+      if (it?.kind === kind) accepted.set(it, value);
+    }
+    const planned = [...accepted.keys()];
+    const focused = deepestFocus(document.activeElement);
+    const listen = lifecycle().ignoreFocus();
+    const release = lifecycle().hold();
+    let results: Map<Planned, SkipReason | null>;
+    try {
+      results = await fillAll(planned, accepted);
+      for (const [gone, reason] of results) {
+        if (reason !== "FieldGone") continue;
+        const found = replacementOf(gone, planned);
+        if (found === undefined) continue;
+        const value = accepted.get(gone) ?? "";
+        results.set(gone, (await fillAll([found], new Map([[found, value]]))).get(found) ?? null);
+      }
+    } finally {
+      if (focused instanceof HTMLElement && focused.isConnected && focused !== document.body) {
+        focused.focus({ preventScroll: true });
+      }
+      release();
+      listen();
+    }
+    const failed = [...results].flatMap(([{ kind }, reason]) =>
+      reason === null ? [] : [{ kind, reason }],
+    );
+    const filled = [...results].flatMap(([{ kind }, reason]) => (reason === null ? [kind] : []));
+    send("fill/result", { fillId, filled, skipped: [...current.skipped], failed });
+  }
+
+  function receive(event: ContentEvent): Promise<void> | undefined {
+    if (event.type === "fill/prepare") return prepare(event.payload);
+    // Submitting belongs to agent fills and is not part of this build.
+    if (event.type === "fill/values") return fill(event.payload);
+    return undefined;
+  }
+
+  return {
+    /** Tells the background about a field that the user is in. */
+    focused({ element, kind, classification }: FormField, { intent }: Form): void {
+      if (kind === null || intent === null) return;
+      const { signals } = classification;
+      const scoreOf = (it: FieldKind) =>
+        signals.reduce((sum, signal) => sum + (signal.kind === it ? signal.weight : 0), 0);
+      const kinds = [...new Set([kind, ...signals.map((signal) => signal.kind)])]
+        .map((it) => ({ kind: it, score: Math.max(0, Math.min(1000, scoreOf(it))) }))
+        .slice(0, 8);
+      const autocomplete = element.getAttribute("autocomplete") ?? "";
+      send("field/focused", {
+        ...{ fieldRef: refs.refOf(element), kinds, intent },
+        webauthn: autocomplete.toLowerCase().split(/\s+/).includes("webauthn"),
+      });
+      lastFocused = element;
+    },
+    released(): void {
+      if (lastFocused !== null && port !== null) {
+        send("field/released", { fieldRef: refs.refOf(lastFocused) });
+      }
+      lastFocused = null;
+    },
+  };
+}

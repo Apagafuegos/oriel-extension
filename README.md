@@ -6,12 +6,20 @@ Requirements, design and tasks live in the `p4-browser-extension` change of `pas
 
 ## Layout
 
-| Path            | Content                                                                         |
-| --------------- | ------------------------------------------------------------------------------- |
-| `entrypoints/`  | Background, page scripts and extension pages                                    |
-| `src/protocol/` | Messages to the background: schemas, permitted senders, sender identity, router |
-| `build/`        | Manifest per browser, bundle boundary check, size gate                          |
-| `test/vitest/`  | Unit tests                                                                      |
+| Path             | Content                                                                         |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `entrypoints/`   | Background, page scripts and extension pages                                    |
+| `src/protocol/`  | Messages to the background: schemas, permitted senders, sender identity, router |
+| `src/engine/`    | Autofill in the page: classification, visibility, lifecycle, filling            |
+| `src/vault/`     | Background: which document may receive a value, and the order of a fill         |
+| `build/`         | Manifest per browser, bundle boundary check, size gate                          |
+| `test/vitest/`   | Unit tests                                                                      |
+| `test/browser/`  | Tests with real layout and events, in Chromium and Firefox                      |
+| `test/e2e/`      | The page and background code as an extension in Chromium, with a fake vault     |
+| `test/corpus/`   | Tools for the fixtures: checks, server, scoring                                 |
+| `test/fixtures/` | Pages with expected results, see its [README](test/fixtures/README.md)          |
+| `test/holdout/`  | Fixtures that authors of the engine must not read                               |
+| `vendor/`        | Pinned lexicon from `pk-design`, see its [README](vendor/README.md)             |
 
 ## Development
 
@@ -22,7 +30,12 @@ pnpm install --frozen-lockfile
 pnpm dev                 # Chromium; pnpm dev:firefox for Firefox
 pnpm lint
 pnpm typecheck
-pnpm test
+pnpm exec playwright install chromium firefox   # once, for the tests below
+pnpm test                # unit and browser tests; --project unit for the first only
+pnpm test:e2e
+pnpm vectors             # classifier against the shared test vectors
+pnpm corpus:check --allow-incomplete
+pnpm corpus:score        # accuracy; --gate enforces the limits, --holdout prints totals only
 pnpm build:all           # .output/{chrome,firefox,safari}-mv3
 pnpm size                # gzipped budgets from size-limit.json, needs the builds
 pnpm web-ext lint -s .output/firefox-mv3
@@ -33,3 +46,4 @@ pnpm web-ext lint -s .output/firefox-mv3
 - Code that runs in web pages (`entrypoints/content`, `entrypoints/webauthn-main.ts`, `src/engine`, `src/overlay`) must not load a UI framework, Valibot, WASM or vault code. Lint checks direct imports, and the build checks everything that reaches the bundle.
 - Only `src/vault/net.ts` may use the network. HTML-parsing sinks and `eval` are banned everywhere. Inline comments cannot switch these rules off.
 - A new message to the background needs an entry in `MESSAGES` (`src/protocol/messages.ts`), a sample in `test/vitest/support/samples.ts`, and no field that says who sent it. The browser reports the sender.
+- Only `src/vault/` decides where a value may go. The page side names fields and never receives a value before that decision.

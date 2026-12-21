@@ -58,6 +58,7 @@ function setup(overrides: Handlers = {}) {
       postMessage: vi.fn((reply: unknown) => answer(reply as Reply<unknown>)),
       disconnect: vi.fn(),
       onMessage: { addListener: (listener: (message: unknown) => void) => (deliver = listener) },
+      onDisconnect: { addListener: vi.fn() },
     } satisfies ClientPort;
     router.onConnect(port);
     const send = (message: unknown) =>

@@ -41,7 +41,8 @@ export async function startServer(respond: (url: URL) => string | undefined): Pr
     const html = respond(new URL(request.url ?? "/", `https://${request.headers.host}`));
     response.writeHead(html === undefined ? 404 : 200, {
       "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
+      // `no-store` would also keep pages out of the back/forward cache.
+      "cache-control": "no-cache",
     });
     response.end(html);
   });
