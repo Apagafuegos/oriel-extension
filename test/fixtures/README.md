@@ -1,0 +1,51 @@
+# Fixture corpus
+
+Small made-up pages with the correct answer next to them. `corpus:check` validates the files, and `corpus:score` measures the field classifier against them in a real browser.
+
+- `test/fixtures/<category>/<batch>.fixture.ts` is visible to everybody. `en-basic.fixture.ts` is the reference.
+- `test/holdout/*.fixture.ts` is written by people who have not seen `src/engine`, and people who work on `src/engine` do not read it. `corpus:score --holdout` prints only totals.
+
+## Writing a fixture
+
+One entry of `defineBatch([...])` in `test/corpus/batch.ts`:
+
+- `id`: `<language>-<words>-<two digits>`, lowercase, unique in the whole corpus.
+- `html`: the content of `<body>`, as a real site of that language would write it, with visible text in that language. Vary the markup: `label for`, wrapping labels, `aria-label`, `aria-labelledby`, placeholders only, table layouts, fields without a `<form>`, opaque `name` attributes such as `f_01`.
+- Most fixtures leave `autocomplete` out, because a token alone decides the field and hides what the text would have said.
+- No scripts, event handlers, frames, links to other sites, brand names or `value` attributes on inputs. Inline styles are fine.
+- Every `input`, `select`, `textarea` and `contenteditable` element needs an entry in `expect.fields`, except checkboxes, radio buttons, buttons and `type="hidden"`. Name it by `#id`. Where a field should have no id, use `[name="x"]`, or `[data-field="x"]` if it has no name either.
+
+## Expected kinds
+
+The question is always: what would a careful person type here?
+
+| Field                                                                                   | Kind                                                                                    |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Asks for an email address                                                               | `email`, also on a sign-in form                                                         |
+| Asks for a user name, a login, a member number, or "email or username"                  | `username`                                                                              |
+| Asks for a phone number                                                                 | `phone`                                                                                 |
+| The existing password                                                                   | `currentPassword`                                                                       |
+| The password being chosen, and its repetition                                           | `newPassword`, `confirmPassword`                                                        |
+| One-time, SMS, authenticator or verification code, and every box of a split code        | `totp`                                                                                  |
+| Card                                                                                    | `cardholder`, `cardNumber`, `cardExpMonth`, `cardExpYear`, `cardExpCombined`, `cardCvv` |
+| Person                                                                                  | `givenName`, `familyName`, `fullName`, `company`, `nationalId`                          |
+| Address                                                                                 | `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`               |
+| API key or access token, and its secret                                                 | `apiKey`, `apiSecret`                                                                   |
+| Search, captcha, coupon, newsletter sign-up, quantity, amount, comment or message       | `mustNotFill`                                                                           |
+| Hidden or off-screen, `disabled`, `readonly`, a honeypot, or anything not in this table | `mustNotFill`                                                                           |
+
+An `autocomplete` attribute, where a fixture has one, must agree with the label. Do not put `autocomplete="username"` on a field that asks only for an email address.
+
+## Expected intent
+
+`expect.intent` is the intent of the main form. Fields of any other form go into `otherForms` with theirs. It is `null` exactly when every field is `mustNotFill`.
+
+| Form                                                                 | Intent            |
+| -------------------------------------------------------------------- | ----------------- |
+| Asks for a one-time code and no password                             | `one-time-code`   |
+| Asks for the current and a new password                              | `change-password` |
+| Creates an account, or sets a password without the old one           | `sign-up`         |
+| Signs in, also when it asks only for the user name or email at first | `sign-in`         |
+| Card details                                                         | `payment`         |
+| Three or more personal or address fields, without a password         | `identity`        |
+| API key or secret                                                    | `api-key`         |

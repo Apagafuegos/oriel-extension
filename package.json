@@ -17,7 +17,8 @@
     "test": "vitest run",
     "build": "wxt build",
     "build:all": "wxt build -b chrome && wxt build -b firefox && wxt build -b safari",
-    "size": "node build/size.ts"
+    "size": "node build/size.ts",
+    "corpus:check": "node test/corpus/check-run.ts"
   },
   "dependencies": {
     "solid-js": "1.9.21",
@@ -29,6 +30,7 @@
     "@wxt-dev/module-solid": "1.1.4",
     "eslint": "10.17.0",
     "eslint-plugin-no-unsanitized": "4.1.5",
+    "parse5": "8.1.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",
