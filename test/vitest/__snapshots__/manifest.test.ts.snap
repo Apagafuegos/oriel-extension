@@ -1,0 +1,147 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`chrome manifest > matches the snapshot 1`] = `
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Password Keeper",
+  },
+  "background": {
+    "service_worker": "background.js",
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
+  },
+  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "manifest_version": 3,
+  "minimum_chrome_version": "120",
+  "name": "Password Keeper",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "optional_permissions": [
+    "nativeMessaging",
+    "clipboardRead",
+  ],
+  "options_ui": {
+    "open_in_tab": true,
+    "page": "options.html",
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab",
+    "contextMenus",
+    "clipboardWrite",
+    "idle",
+    "offscreen",
+    "sidePanel",
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html",
+  },
+  "version": "0.0.0",
+}
+`;
+
+exports[`firefox manifest > matches the snapshot 1`] = `
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Password Keeper",
+  },
+  "background": {
+    "scripts": [
+      "background.js",
+    ],
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "data_collection_permissions": {
+        "required": [
+          "none",
+        ],
+      },
+      "id": "pk-extension@password-keeper",
+      "strict_min_version": "140.0",
+    },
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
+  },
+  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "manifest_version": 3,
+  "name": "Password Keeper",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "optional_permissions": [
+    "nativeMessaging",
+    "clipboardRead",
+  ],
+  "options_ui": {
+    "open_in_tab": true,
+    "page": "options.html",
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab",
+    "contextMenus",
+    "clipboardWrite",
+    "idle",
+  ],
+  "sidebar_action": {
+    "default_panel": "sidepanel.html",
+    "default_title": "Password Keeper",
+    "open_at_install": false,
+  },
+  "version": "0.0.0",
+}
+`;
+
+exports[`safari manifest > matches the snapshot 1`] = `
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Password Keeper",
+  },
+  "background": {
+    "service_worker": "background.js",
+  },
+  "browser_specific_settings": {
+    "safari": {
+      "strict_min_version": "17.0",
+    },
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
+  },
+  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "manifest_version": 3,
+  "name": "Password Keeper",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "optional_permissions": [
+    "nativeMessaging",
+  ],
+  "options_ui": {
+    "page": "options.html",
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab",
+    "contextMenus",
+    "clipboardWrite",
+  ],
+  "version": "0.0.0",
+}
+`;

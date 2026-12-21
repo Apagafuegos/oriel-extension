@@ -1,0 +1,17 @@
+[
+  { "name": "main content script", "path": "content.js", "limit": 30720 },
+  {
+    "name": "page-world WebAuthn script",
+    "path": "webauthn-main.js",
+    "limit": 3072,
+    "targets": ["chrome", "firefox"]
+  },
+  { "name": "inline menu document", "path": "menu.html", "limit": 25600 },
+  {
+    "name": "popup initial JavaScript",
+    "path": "popup.html",
+    "scriptsOnly": true,
+    "limit": 92160
+  },
+  { "name": "cryptographic module", "path": "*.wasm", "limit": 921600, "pending": true }
+]
