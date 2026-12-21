@@ -169,6 +169,8 @@ export function createAutofill(options: AutofillOptions) {
   const saves = createSaveDetection({
     ...background,
     isSameSite: (a, b) => site(a) === site(b),
+    // Not known while the vault is locked. Then the offer decides after unlocking.
+    isWanted: async (origin) => !(await sites.get(hostOf(origin))).neverSave,
     documentsIn: documents.inTab,
     ...{ expect, wake: options.wake },
     onAccepted: (tabId, candidate, isUnclear) => void offerToSave(tabId, candidate, isUnclear),

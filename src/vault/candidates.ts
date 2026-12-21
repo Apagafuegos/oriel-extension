@@ -24,9 +24,11 @@ export interface CandidatesOptions {
   readonly now: () => number;
   readonly wakeAt: (name: string, time: number | null) => void;
   readonly onExpired: (tabId: number) => void;
+  /** Whether the user may want to save anything from an origin. */
+  readonly isWanted: (origin: string) => Promise<boolean>;
 }
 
-export function createCandidates({ area, now, wakeAt, onExpired }: CandidatesOptions) {
+export function createCandidates({ area, now, wakeAt, onExpired, isWanted }: CandidatesOptions) {
   const store = createTabStore<Candidate>({
     ...{ area, key: "saveCandidates", now, wakeAt },
     onExpired,
@@ -36,26 +38,29 @@ export function createCandidates({ area, now, wakeAt, onExpired }: CandidatesOpt
     get: store.get,
     delete: store.delete,
     clear: store.clear,
-    /** Keeps the latest credentials of a tab. `isSameSite` compares two origins. */
-    async put(
+    /**
+     * Keeps the latest credentials of a tab, unless nobody wants them. `isSameSite` compares two
+     * origins. A fast page is gone and replaced while this runs, and both events ask for the result.
+     */
+    put(
       tabId: number,
       captured: Omit<Candidate, "expiresAt">,
       isSameSite: (a: string, b: string) => boolean,
-    ): Promise<Candidate> {
-      const before = await store.get(tabId);
-      // A password step seldom repeats the user name from the step before it.
-      const username =
-        captured.username ??
-        (before !== undefined && isSameSite(before.origin, captured.origin)
-          ? before.username
-          : undefined);
-      const candidate: Candidate = {
-        ...captured,
-        ...(username === undefined ? {} : { username }),
-        expiresAt: now() + KEEP_MS,
-      };
-      await store.set(tabId, candidate);
-      return candidate;
+    ): Promise<Candidate | undefined> {
+      return store.update(tabId, async (before) => {
+        if (!(await isWanted(captured.origin))) return undefined;
+        // A password step seldom repeats the user name from the step before it.
+        const username =
+          captured.username ??
+          (before !== undefined && isSameSite(before.origin, captured.origin)
+            ? before.username
+            : undefined);
+        return {
+          ...captured,
+          ...(username === undefined ? {} : { username }),
+          expiresAt: now() + KEEP_MS,
+        };
+      });
     },
   };
 }

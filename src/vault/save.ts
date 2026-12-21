@@ -76,6 +76,8 @@ export interface SaveDetectionOptions {
   readonly now: () => number;
   readonly wakeAt: (name: string, time: number | null) => void;
   readonly isSameSite: (a: string, b: string) => boolean;
+  /** Whether the user may want to save anything from an origin. */
+  readonly isWanted: (origin: string) => Promise<boolean>;
   readonly documentsIn: (tabId: number) => readonly FillDocument[];
   /** Asks a document to report what it shows. */
   readonly expect: (document: FillDocument) => void;
@@ -161,8 +163,10 @@ export function createSaveDetection(options: SaveDetectionOptions) {
       stopTimer(tabId);
       offered.delete(tabId);
       sentIn.set(tabId, document.port);
-      await candidates.put(tabId, { ...captured, origin, frameId }, isSameSite);
-      expect(document);
+      const kept = await candidates.put(tabId, { ...captured, origin, frameId }, isSameSite);
+      if (kept !== undefined) return expect(document);
+      forget(tabId);
+      onDropped(tabId);
     },
     /** Whether a result is still open in a tab. Its documents are asked what they show then. */
     isWaiting: async (tabId: number) => (await candidates.get(tabId)) !== undefined,

@@ -132,6 +132,30 @@ describe("save", () => {
     expect(background.session.text()).toBe("[]");
   });
 
+  it("asks the next page also when it loads while the credentials are being stored", async () => {
+    const wake = vi.fn(async () => true);
+    const background = createBackground({ wake });
+    const page = await background.page();
+    // A fast page and a busy background, which finds all of this waiting at once.
+    void page.send("save/candidate", SIGN_IN);
+    void page.leave();
+    void background.autofill.tabLoaded(1);
+    await settle();
+    expect(wake).toHaveBeenCalled();
+    const next = await background.page();
+    expect(next.of("form/expect")).toHaveLength(1);
+  });
+
+  it("keeps nothing for a site where the user never wants to save", async () => {
+    const background = createBackground({});
+    await background.sites.set("shop.example", { neverSave: true });
+    const write = vi.spyOn(background.session, "set");
+    const page = await background.page();
+    await page.send("save/candidate", SIGN_IN);
+    expect(write).not.toHaveBeenCalled();
+    expect(page.of("form/expect")).toEqual([]);
+  });
+
   it("waits longer when the password field comes back in the meantime", async () => {
     const { background, page } = await submitted();
     await page.shows();

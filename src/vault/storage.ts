@@ -46,24 +46,39 @@ export function createTabStore<T extends Expiring>(options: {
     else await area.set({ [key]: all });
     wakeAt(name, times.length === 0 ? null : Math.min(...times));
   }
-  const change = (run: (all: Record<string, T>) => void) =>
+  const change = (run: (all: Record<string, T>) => void | Promise<void>) =>
     enqueue(async () => {
       const all = await load();
-      run(all);
+      await run(all);
       await save(all);
     });
+  const current = (value: T | undefined) =>
+    value !== undefined && value.expiresAt > now() ? value : undefined;
 
   return {
     name,
     get: (tabId: number): Promise<T | undefined> =>
-      enqueue(async () => {
-        const value = (await load())[tabId];
-        return value !== undefined && value.expiresAt > now() ? value : undefined;
-      }),
+      enqueue(async () => current((await load())[tabId])),
     set: (tabId: number, value: T) =>
       change((all) => {
         all[tabId] = value;
       }),
+    /**
+     * Makes a new value from the old one, or deletes it. Whoever reads after this call gets the
+     * result, which `get` and then `set` do not guarantee.
+     */
+    async update(
+      tabId: number,
+      run: (before: T | undefined) => Promise<T | undefined>,
+    ): Promise<T | undefined> {
+      let value: T | undefined;
+      await change(async (all) => {
+        value = await run(current(all[tabId]));
+        if (value === undefined) delete all[tabId];
+        else all[tabId] = value;
+      });
+      return value;
+    },
     delete: (tabId: number) =>
       change((all) => {
         delete all[tabId];
