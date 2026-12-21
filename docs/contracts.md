@@ -2,7 +2,7 @@
 
 Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-7 of `p4-browser-extension` design.md section 12. The Backend Master agreed to all seven. None was refused, so no fallback is in use.
 
-"Agreed" means the name, direction and semantics are fixed. "Provider state" is what the provider repository contained on 2026-12-21, at `pk-core` `4659694` and `pk-server` `691f6fd`. Neither repository has tracker issues, so rows reference OpenSpec tasks.
+"Agreed" means the name, direction and semantics are fixed. "Provider state" is what the provider repository contained on 2026-12-21, at `pk-core` `4659694` and `pk-server` `f5754d8`. Neither repository has tracker issues, so rows reference OpenSpec tasks.
 
 | #    | Provider                        | Agreed | Provider task      | Provider state                           | Unblocks   |
 | ---- | ------------------------------- | ------ | ------------------ | ---------------------------------------- | ---------- |
@@ -12,7 +12,7 @@ Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-7 of `p
 | CR-4 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started                              | 8.6        |
 | CR-5 | `pk-ipc-proto`, `p7`            | Yes    | `p1` 4.3, `p7` 4.2 | Not started                              | 8.5, 8.6   |
 | CR-6 | `pk-domain`, `@pk/core-wasm`    | Yes    | `p1` 3.4, 5.1      | Not started                              | 7.2        |
-| CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Partial, see below                       | 2.7        |
+| CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Implemented, not mounted yet, see below  | 2.7        |
 
 ## Versions
 
@@ -110,7 +110,8 @@ type AgentFillResult =
 ## CR-7 WebSocket ticket
 
 ```text
-POST /api/v1/sync/ws-ticket            authenticated, issues a ticket
+POST /api/v1/sync/ws-ticket            Authorization: Bearer <token>
+  200 { "ticket": string, "expires_in_secs": 30 }
 GET  /api/v1/sync/ws?ticket=<opaque>   upgrades without custom headers
 ```
 
@@ -120,4 +121,4 @@ GET  /api/v1/sync/ws?ticket=<opaque>   upgrades without custom headers
   - `{ "type": "agent_revoked", "seq": number }`
 - Client frames carry no meaning. The server closes the socket when the device is revoked.
 
-**Provider state.** The ticket store (`src/ws/tickets.rs`), the hub and `GET /api/v1/sync/ws` (`src/ws/mod.rs`) exist. The `POST /api/v1/sync/ws-ticket` route is not mounted in `src/app.rs`, so no client can obtain a ticket yet, and its response body is not defined. Task 2.7 needs both.
+**Provider state.** Both endpoints are implemented and tested together (`src/ws/`, `src/vault/mod.rs`, `tests/vault_sync.rs`). `vault_router`, which holds the ticket route, is so far mounted only in tests, not in the application router in `src/app.rs`. Task 2.7 can build on the interface, but a running server does not issue tickets yet.
