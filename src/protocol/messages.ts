@@ -1,0 +1,358 @@
+import * as v from "valibot";
+import type { ErrorCode } from "./errors.ts";
+import { FIELD_KINDS, type FieldKind, FORM_INTENTS, SKIP_REASONS } from "./kinds.ts";
+import type { SenderClass } from "./sender.ts";
+
+// Building blocks. Every string and array has a limit, and every object refuses extra properties.
+
+/** `strictObject` alone also accepts arrays and maps when no property is required. */
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+const object = <const T extends v.ObjectEntries>(entries: T) =>
+  v.pipe(v.custom<object>(isPlainObject), v.strictObject(entries));
+const text = (maxLength: number) => v.pipe(v.string(), v.maxLength(maxLength));
+const integer = (min: number, max: number) =>
+  v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max));
+const list = <T extends v.GenericSchema>(item: T, maxLength: number) =>
+  v.pipe(v.array(item), v.maxLength(maxLength));
+const pattern = (maxLength: number, regex: RegExp) =>
+  v.pipe(v.string(), v.maxLength(maxLength), v.regex(regex));
+
+/** Identifiers that the extension makes up itself: requests, fills, menus and fields. */
+const reference = pattern(64, /^[A-Za-z0-9_-]+$/);
+const itemId = v.pipe(v.string(), v.maxLength(36), v.uuid());
+const tabId = integer(0, 2 ** 31 - 1);
+const revision = integer(0, Number.MAX_SAFE_INTEGER);
+const fieldKind = v.picklist(FIELD_KINDS);
+const base64url = (maxLength: number) => pattern(maxLength, /^[A-Za-z0-9_-]+$/);
+const nothing = object({});
+
+// WebAuthn options in the JSON form of the standard. The page chooses their content. Options that
+// do not fit these schemas are left to the browser's own implementation.
+
+const credentialDescriptor = object({
+  type: v.literal("public-key"),
+  id: base64url(1364),
+  transports: v.exactOptional(list(text(32), 8)),
+});
+const userVerification = v.picklist(["required", "preferred", "discouraged"]);
+const ceremony = {
+  challenge: base64url(8192),
+  timeout: v.exactOptional(integer(0, 2 ** 32 - 1)),
+  hints: v.exactOptional(list(text(32), 8)),
+  extensions: v.exactOptional(object({ credProps: v.exactOptional(v.boolean()) })),
+};
+const creationOptions = object({
+  ...ceremony,
+  rp: object({ id: v.exactOptional(text(253)), name: text(1024) }),
+  user: object({ id: base64url(86), name: text(1024), displayName: text(1024) }),
+  pubKeyCredParams: list(
+    object({ type: v.literal("public-key"), alg: integer(-(2 ** 31), 2 ** 31 - 1) }),
+    32,
+  ),
+  excludeCredentials: v.exactOptional(list(credentialDescriptor, 64)),
+  authenticatorSelection: v.exactOptional(
+    object({
+      authenticatorAttachment: v.exactOptional(v.picklist(["platform", "cross-platform"])),
+      residentKey: v.exactOptional(v.picklist(["required", "preferred", "discouraged"])),
+      requireResidentKey: v.exactOptional(v.boolean()),
+      userVerification: v.exactOptional(userVerification),
+    }),
+  ),
+  attestation: v.exactOptional(v.picklist(["none", "indirect", "direct", "enterprise"])),
+});
+const requestOptions = object({
+  ...ceremony,
+  rpId: v.exactOptional(text(253)),
+  allowCredentials: v.exactOptional(list(credentialDescriptor, 64)),
+  userVerification: v.exactOptional(userVerification),
+});
+
+const settings = {
+  lockAfterMinutes: v.exactOptional(integer(1, 10_080)),
+  /** 0 turns clearing off. */
+  clipboardClearSeconds: v.exactOptional(integer(0, 600)),
+  inlineMenu: v.exactOptional(v.boolean()),
+  accessibleMenu: v.exactOptional(v.boolean()),
+  continueSignIn: v.exactOptional(v.boolean()),
+  copyTotpAfterFill: v.exactOptional(v.boolean()),
+  passkeyUpgrades: v.exactOptional(v.boolean()),
+  lockWithDesktop: v.exactOptional(v.boolean()),
+};
+
+const generatorOptions = v.variant("style", [
+  v.strictObject({
+    style: v.literal("password"),
+    length: integer(5, 128),
+    uppercase: v.boolean(),
+    lowercase: v.boolean(),
+    digits: v.boolean(),
+    symbols: v.boolean(),
+  }),
+  v.strictObject({
+    style: v.literal("passphrase"),
+    words: integer(3, 20),
+    separator: text(4),
+    capitalize: v.boolean(),
+  }),
+]);
+
+const skipped = list(object({ kind: fieldKind, reason: v.picklist(SKIP_REASONS) }), 64);
+
+const message = <const From extends SenderClass, Schema extends v.GenericSchema>(
+  from: readonly From[],
+  payload: Schema,
+) => ({ from, payload });
+
+const CONTENT = ["content"] as const;
+const VAULT_UI = ["popup", "sidepanel"] as const;
+const PAGES = ["popup", "sidepanel", "options"] as const;
+
+/**
+ * Every message the background accepts, who may send it, and what it must look like. A message
+ * without an entry is refused. Identity never comes from a payload: no schema has an origin, and
+ * extra properties are errors.
+ */
+export const MESSAGES = {
+  "field/focused": message(
+    CONTENT,
+    object({
+      fieldRef: reference,
+      kinds: list(object({ kind: fieldKind, score: integer(0, 1000) }), 8),
+      intent: v.picklist(FORM_INTENTS),
+      webauthn: v.boolean(),
+    }),
+  ),
+  /** The form was abandoned. */
+  "field/released": message(CONTENT, object({ fieldRef: reference })),
+  "fill/ready": message(
+    CONTENT,
+    object({
+      fillId: reference,
+      fields: list(object({ fieldRef: reference, kind: fieldKind }), 64),
+    }),
+  ),
+  "fill/result": message(
+    CONTENT,
+    object({ fillId: reference, filled: list(fieldKind, 64), skipped, failed: skipped }),
+  ),
+  "save/candidate": message(
+    CONTENT,
+    object({
+      username: v.exactOptional(text(1024)),
+      password: text(4096),
+      previousPassword: v.exactOptional(text(4096)),
+      formIntent: v.picklist(["sign-in", "sign-up", "change-password"]),
+    }),
+  ),
+  /** Focus stays in the page field, so the content script passes the menu keys on. */
+  "menu/key": message(
+    CONTENT,
+    object({ token: reference, key: v.picklist(["ArrowDown", "ArrowUp", "Enter"]) }),
+  ),
+  "menu/filter": message(CONTENT, object({ token: reference, text: text(256) })),
+  "menu/closed": message(
+    CONTENT,
+    object({
+      token: reference,
+      reason: v.picklist(["dismissed", "blurred", "out-of-view", "tampered", "removed"]),
+    }),
+  ),
+  "webauthn/create": message(
+    CONTENT,
+    object({
+      requestId: reference,
+      mediation: v.picklist(["optional", "conditional"]),
+      options: creationOptions,
+    }),
+  ),
+  "webauthn/get": message(
+    CONTENT,
+    object({
+      requestId: reference,
+      mediation: v.picklist(["optional", "silent", "required", "conditional"]),
+      options: requestOptions,
+    }),
+  ),
+  "webauthn/cancel": message(CONTENT, object({ requestId: reference })),
+
+  "menu/claim": message(["menu"], object({ token: reference })),
+  "menu/activate": message(
+    ["menu"],
+    object({ optionId: reference, via: v.picklist(["pointer", "keyboard"]) }),
+  ),
+  "menu/dismiss": message(["menu"], nothing),
+  "notice/claim": message(["notice"], object({ token: reference })),
+  "notice/respond": message(
+    ["notice"],
+    object({ action: v.picklist(["save", "update", "never", "dismiss", "undo", "stop-agent"]) }),
+  ),
+
+  "session/state": message(PAGES, nothing),
+  "session/unlock": message(PAGES, object({ password: text(1024) })),
+  "session/lock": message(PAGES, nothing),
+  "auth/sign-in": message(
+    PAGES,
+    object({ serverUrl: text(2048), email: text(320), password: text(1024) }),
+  ),
+  "auth/second-factor": message(
+    PAGES,
+    object({ method: v.picklist(["totp", "recovery-code"]), code: text(64) }),
+  ),
+  "settings/get": message(PAGES, nothing),
+  "settings/update": message(["options"], object(settings)),
+
+  "items/suggest": message(VAULT_UI, object({ tabId })),
+  "items/search": message(
+    VAULT_UI,
+    object({ query: text(256), offset: integer(0, 1_000_000), limit: integer(1, 200) }),
+  ),
+  "items/get": message(VAULT_UI, object({ itemId })),
+  "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
+  "items/copy": message(VAULT_UI, object({ itemId, field: text(256) })),
+  /** `item` is the JSON that `encrypt_item` takes, so `pk-domain` validates its content. */
+  "items/save": message(
+    VAULT_UI,
+    object({
+      itemId: v.exactOptional(itemId),
+      expectedRevision: v.exactOptional(revision),
+      item: text(200_000),
+    }),
+  ),
+  "items/delete": message(VAULT_UI, object({ itemId, expectedRevision: revision })),
+  "fill/request": message(VAULT_UI, object({ tabId, itemId })),
+  "generator/generate": message(VAULT_UI, object({ options: generatorOptions })),
+} as const;
+
+export type MessageType = keyof typeof MESSAGES;
+export type Payload<T extends MessageType> = v.InferOutput<(typeof MESSAGES)[T]["payload"]>;
+export type SendersOf<T extends MessageType> = (typeof MESSAGES)[T]["from"][number];
+
+export const PROTOCOL_VERSION = 1;
+
+export const envelopeSchema = object({
+  v: v.literal(PROTOCOL_VERSION),
+  id: reference,
+  type: text(64),
+  payload: v.unknown(),
+});
+
+export interface Envelope<T extends string, P> {
+  readonly v: 1;
+  readonly id: string;
+  readonly type: T;
+  readonly payload: P;
+}
+/** `id` is empty when the request had no usable one. */
+export type Reply<P> =
+  | { readonly v: 1; readonly id: string; readonly ok: true; readonly payload: P }
+  | { readonly v: 1; readonly id: string; readonly ok: false; readonly code: ErrorCode };
+
+export interface SessionState {
+  readonly status: "signed-out" | "locked" | "unlocked";
+  readonly mode: "full" | "minimal";
+  readonly offline: boolean;
+}
+export type Settings = Required<Payload<"settings/update">>;
+/** Never holds a secret. */
+export interface ItemSummary {
+  readonly itemId: string;
+  readonly itemType: "login" | "apiKey" | "paymentCard" | "identity" | "secureNote" | "sshKey";
+  readonly name: string;
+  readonly subtitle: string;
+  /** Set when the item matches only by registrable domain. */
+  readonly savedHost?: string;
+}
+/** A secret field has no value here. It takes `items/reveal`. */
+export type ItemField =
+  | { readonly field: string; readonly label: string; readonly secret: true }
+  | {
+      readonly field: string;
+      readonly label: string;
+      readonly secret: false;
+      readonly value: string;
+    };
+export interface MenuOption {
+  readonly optionId: string;
+  readonly kind: "login" | "passkey" | "card" | "identity" | "totp" | "generated";
+  readonly title: string;
+  readonly subtitle: string;
+  readonly savedHost?: string;
+}
+export interface MenuView {
+  readonly state: "ready" | "locked" | "empty";
+  readonly options: readonly MenuOption[];
+}
+/** `native` tells the page script to call the browser's own implementation. */
+export type WebAuthnOutcome =
+  | { readonly outcome: "native" }
+  | { readonly outcome: "credential"; readonly credential: Readonly<Record<string, unknown>> };
+
+interface ReplyPayloads {
+  "webauthn/create": WebAuthnOutcome;
+  "webauthn/get": WebAuthnOutcome;
+  "menu/claim": MenuView;
+  "session/state": SessionState;
+  "session/unlock": SessionState;
+  "auth/sign-in": { readonly next: "second-factor" | "done" };
+  "settings/get": Settings;
+  "items/suggest": readonly ItemSummary[];
+  "items/search": { readonly total: number; readonly items: readonly ItemSummary[] };
+  "items/get": {
+    readonly item: ItemSummary;
+    readonly revision: number;
+    readonly fields: readonly ItemField[];
+  };
+  "items/reveal": { readonly value: string };
+  "items/save": { readonly itemId: string; readonly revision: number };
+  "generator/generate": { readonly value: string };
+}
+/** Messages without an entry are answered with `null`. */
+export type ReplyPayload<T extends MessageType> = T extends keyof ReplyPayloads
+  ? ReplyPayloads[T]
+  : null;
+
+/** Background to content script, over the document's own port. */
+export type ContentEvent =
+  | Envelope<
+      "menu/open",
+      {
+        readonly fieldRef: string;
+        readonly token: string;
+        readonly size: { readonly width: number; readonly height: number };
+      }
+    >
+  | Envelope<"menu/close", { readonly token: string }>
+  /** Carries no values. The background decrypts only after `fill/ready`. */
+  | Envelope<
+      "fill/prepare",
+      {
+        readonly fillId: string;
+        readonly itemKinds: readonly FieldKind[];
+        readonly mode: "user" | "continuation" | "agent";
+      }
+    >
+  | Envelope<
+      "fill/values",
+      {
+        readonly fillId: string;
+        readonly values: readonly {
+          readonly fieldRef: string;
+          readonly kind: FieldKind;
+          readonly value: string;
+        }[];
+        readonly submit: boolean;
+      }
+    >;
+
+/** Background to menu frame, over the port that claimed the token. */
+export type MenuEvent =
+  | Envelope<"menu/view", MenuView>
+  | Envelope<"menu/key", { readonly key: Payload<"menu/key">["key"] }>
+  | Envelope<"menu/filter", { readonly text: string }>;
+
+/** Background to all extension views. */
+export type BroadcastEvent = Envelope<"session/changed", SessionState>;
