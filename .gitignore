@@ -1,0 +1,20 @@
+# Dependencies and local build outputs
+node_modules/
+/.output/
+/.wxt/
+/coverage/
+/web-ext.config.ts
+web-ext-artifacts/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Tracked here even when a user's global gitignore excludes them
+!build/
+!*.lock
+!pnpm-lock.yaml
