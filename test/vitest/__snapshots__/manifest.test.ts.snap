@@ -43,6 +43,18 @@ exports[`chrome manifest > matches the snapshot 1`] = `
     "default_path": "sidepanel.html",
   },
   "version": "0.0.0",
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*",
+      ],
+      "resources": [
+        "menu.html",
+      ],
+      "use_dynamic_url": true,
+    },
+  ],
 }
 `;
 
@@ -101,6 +113,17 @@ exports[`firefox manifest > matches the snapshot 1`] = `
     "open_at_install": false,
   },
   "version": "0.0.0",
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*",
+      ],
+      "resources": [
+        "menu.html",
+      ],
+    },
+  ],
 }
 `;
 
@@ -143,5 +166,16 @@ exports[`safari manifest > matches the snapshot 1`] = `
     "clipboardWrite",
   ],
   "version": "0.0.0",
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*",
+      ],
+      "resources": [
+        "menu.html",
+      ],
+    },
+  ],
 }
 `;

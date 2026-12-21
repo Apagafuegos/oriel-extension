@@ -167,7 +167,6 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
     if (target instanceof ShadowRoot) {
       if (known.has(target)) return;
       known.add(target);
-      target.addEventListener("focusin", onFocusIn, { signal: it.listeners.signal });
     }
     target.addEventListener("focusout", onFocusOut, {
       capture: true,
@@ -313,14 +312,29 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
     else release();
   }
 
+  /**
+   * The window learns when the focus moves into a shadow root, but not when it moves on inside, for
+   * example from a button to a field. So every root that had the focus once gets a listener.
+   */
+  const followed = new WeakSet<ShadowRoot>();
+  function follow(element: Element): void {
+    for (let root = element.getRootNode(); isShadowRoot(root); root = root.host.getRootNode()) {
+      if (followed.has(root)) continue;
+      followed.add(root);
+      root.addEventListener("focusin", onFocusIn, passive);
+    }
+  }
+
   /** The window and a shadow root both report focus that moves into the root. */
   const handled = new WeakSet<Event>();
   function onFocusIn(event: Event): void {
-    if (!event.isTrusted || ignoring > 0 || handled.has(event)) return;
+    if (!event.isTrusted || handled.has(event)) return;
     handled.add(event);
     const target = event.composedPath()[0];
     const element = target instanceof Element ? deepestFocus(target) : null;
-    if (element !== null && isField(element)) enter(element);
+    if (element === null) return;
+    follow(element);
+    if (ignoring === 0 && isField(element)) enter(element);
   }
 
   function onFocusOut(event: Event): void {
@@ -369,6 +383,7 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
   addEventListener("submit", onSubmit, passive);
   if (onLikelyLogin !== undefined && document.querySelector(LIKELY_LOGIN) !== null) onLikelyLogin();
   const focused = deepestFocus(document.activeElement);
+  if (focused !== null) follow(focused);
   if (focused !== null && isField(focused)) enter(focused);
 
   const counted = (change: (by: 1 | -1) => void) => () => {

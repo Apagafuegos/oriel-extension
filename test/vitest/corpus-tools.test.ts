@@ -4,8 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Fixture } from "../corpus/batch.ts";
-import { type CorpusEntry, checkCorpus, checkFixture } from "../corpus/check.ts";
-import { loadCorpus } from "../corpus/load.ts";
+import {
+  type CorpusEntry,
+  checkCorpus,
+  checkFixture,
+  checkRoute,
+  type RouteEntry,
+} from "../corpus/check.ts";
+import { loadCorpus, loadRoutes } from "../corpus/load.ts";
 import { materialize } from "../corpus/page.ts";
 import { type FieldResult, gateFailures, scoreCorpus } from "../corpus/score.ts";
 import { startServer } from "../corpus/server.ts";
@@ -67,6 +73,34 @@ describe("fixture check", () => {
   });
 });
 
+describe("route check", () => {
+  const route = (more: Partial<RouteEntry["route"]> = {}): RouteEntry => ({
+    ...{ framework: "react", file: "react/expect.ts" },
+    route: {
+      ...{ id: "de-react-dialog-05", lang: "de", route: "dialog", intent: "sign-in" },
+      ...{ fields: { "#user": "username" }, submitState: { username: "jane" } },
+      ...more,
+    },
+  });
+
+  it.each([
+    ["an id of another route", { route: "delayed" }, /id has to be de-react-delayed-/],
+    ["an unknown route", { route: "drawer" as "dialog" }, /route/],
+    ["a filled field that the application does not send", { submitState: {} }, /submitState/],
+    ["an application that sends nothing", { submitState: { username: "" } }, /submitState/],
+  ])("rejects %s", (_, more, message) => {
+    expect(checkRoute(route())).toEqual([]);
+    expect(checkRoute(route(more as Partial<RouteEntry["route"]>)).join()).toMatch(message);
+  });
+
+  it("reports missing pages", () => {
+    const { gaps, categories } = checkCorpus([], [route()]);
+    expect(categories.framework).toBe(1);
+    expect(gaps).toContain("react: no shadow page");
+    expect(gaps).not.toContain("react: no dialog page");
+  });
+});
+
 describe("corpus check", () => {
   it("reports duplicate ids and missing categories, languages and holdout", () => {
     const { errors, gaps } = checkCorpus([entry(fixture(USER)), entry(fixture(USER))]);
@@ -78,7 +112,7 @@ describe("corpus check", () => {
 
   it("finds the real corpus valid, with every language in both parts", async () => {
     const [visible, holdout] = await Promise.all([loadCorpus("without"), loadCorpus("only")]);
-    const report = checkCorpus([...visible, ...holdout]);
+    const report = checkCorpus([...visible, ...holdout], await loadRoutes());
     expect(report.errors).toEqual([]);
     expect(report.categories.plain).toBeGreaterThanOrEqual(86);
     for (const part of [visible, holdout]) {

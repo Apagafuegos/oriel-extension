@@ -33,5 +33,10 @@
     "test",
     ".wxt/wxt.d.ts"
   ],
-  "exclude": ["node_modules", ".output"]
+  "exclude": [
+    "node_modules",
+    ".output",
+    "test/fixtures/framework/angular",
+    "test/fixtures/framework/stencil"
+  ]
 }

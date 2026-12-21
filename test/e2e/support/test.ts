@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { type BrowserContext, test as base, chromium, type Worker } from "@playwright/test";
 import { HOST_RULES, startServer, type TestServer } from "../../corpus/server.ts";
 import type { Harness } from "../extension/background.ts";
-import { buildExtension } from "./build.ts";
+import { buildExtension, type Variant } from "./build.ts";
 
 type Scope = typeof globalThis & { harness: Harness };
 /** Controls the background of the test extension. */
@@ -22,15 +22,16 @@ interface TestFixtures {
   background: Background;
 }
 interface WorkerFixtures {
+  variant: Variant;
   extension: string;
   server: { readonly server: TestServer; pages: Map<string, string> };
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
+  variant: ["protected", { scope: "worker", option: true }],
   extension: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
-    async ({}, use) => {
-      const directory = await buildExtension();
+    async ({ variant }, use) => {
+      const directory = await buildExtension(variant);
       await use(directory);
       await rm(directory, { recursive: true, force: true });
     },

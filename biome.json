@@ -23,6 +23,17 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.vue", "**/*.svelte", "test/fixtures/framework/stencil/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" },
+          "style": { "useConst": "off" }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double"
