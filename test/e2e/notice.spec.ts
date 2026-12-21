@@ -105,7 +105,7 @@ test.describe("notice", () => {
     await page.getByRole("link", { name: "Next" }).click();
     await page.waitForURL(/next/);
     const notice = await noticeSaying(page, "Save this login?");
-    await notice.getByRole("button", { name: "Close" }).click();
+    await press(page, notice, "Close");
     await noNotice(page);
     const { session } = await background.worker.evaluate(() =>
       (globalThis as Scope).harness.stored(),

@@ -1,5 +1,5 @@
 import { expect, type Frame, type Page } from "@playwright/test";
-import { until } from "./test.ts";
+import { unlessStuck, until } from "./test.ts";
 
 const isNotice = (frame: Frame) => frame.url().endsWith("/notice.html") && !frame.isDetached();
 
@@ -26,5 +26,5 @@ export async function press(page: Page, notice: Frame, name: string): Promise<vo
   await button.hover();
   // The pointer has jumped, after which a choice counts only when the notice was visible for a while.
   await page.waitForTimeout(500);
-  await button.click();
+  await unlessStuck(button.click());
 }

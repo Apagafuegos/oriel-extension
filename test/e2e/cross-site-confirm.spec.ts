@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { expect, outcomeOf, type Scope, test } from "./support/test.ts";
+import { expect, outcomeOf, type Scope, test, unlessStuck } from "./support/test.ts";
 
 const LOGIN = `<!doctype html><title>Sign in</title><form>
   <label>Username <input name="username" autocomplete="username"></label>
@@ -39,7 +39,7 @@ test.describe("cross-site-confirm", () => {
     await expect(window.locator("main")).toContainText(inner);
     // Nothing is decrypted before the answer.
     expect(await background.worker.evaluate(() => (globalThis as Scope).harness.asked)).toBe(0);
-    await window.getByRole("button", { name: "Fill anyway" }).click();
+    await unlessStuck(window.getByRole("button", { name: "Fill anyway" }).click());
     expect(await outcomeOf(background.worker)).toMatchObject({
       ...{ status: "done", filled: ["username", "currentPassword"] },
     });
@@ -51,15 +51,11 @@ test.describe("cross-site-confirm", () => {
     [
       "the user says no",
       // The window closes under the click. What counts is the outcome.
-      (window: Page) =>
-        window
-          .getByRole("button", { name: "Do not" })
-          .click()
-          .catch(() => {}),
+      (window: Page) => unlessStuck(window.getByRole("button", { name: "Do not" }).click()),
     ],
     [
       "the user presses Enter at once",
-      (window: Page) => window.keyboard.press("Enter").catch(() => {}),
+      (window: Page) => unlessStuck(window.keyboard.press("Enter")),
     ],
     ["the window is closed", (window: Page) => window.close()],
   ] as const) {
@@ -88,7 +84,7 @@ test.describe("cross-site-confirm", () => {
   test("forgets the question when the page is left", async ({ context, page, background, url }) => {
     const window = await ask(context, () => background.worker.evaluate(start));
     await page.goto(url("blog.pk.test", "/"));
-    await window.getByRole("button", { name: "Fill anyway" }).click();
+    await unlessStuck(window.getByRole("button", { name: "Fill anyway" }).click());
     expect(await outcomeOf(background.worker)).toEqual({
       ...{ status: "cancelled", code: "TargetChanged" },
     });

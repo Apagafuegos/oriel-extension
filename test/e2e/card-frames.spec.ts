@@ -25,7 +25,8 @@ test.describe("card-frames", () => {
       await Promise.all(
         page
           .frames()
-          .slice(1)
+          // The extension has frames of its own, and one that still loads has no address.
+          .filter((it) => it !== page.mainFrame() && it.url().includes("pk.test"))
           .map(async (frame) => [
             `${new URL(frame.url()).hostname.split(".")[0]}${new URL(frame.url()).pathname}`,
             await frame.locator("input").inputValue(),
