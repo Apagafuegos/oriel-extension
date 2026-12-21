@@ -1,10 +1,12 @@
 import { defineConfig } from "wxt";
 import { contentBoundary } from "./build/content-boundary.ts";
+import { manifest } from "./build/manifest.ts";
 
 export default defineConfig({
   modules: ["@wxt-dev/module-solid"],
   imports: false,
   manifestVersion: 3,
+  manifest: ({ browser }) => manifest(browser),
   hooks: {
     // WXT wraps content scripts in a context that announces itself to the page, can be stopped by a
     // forged page event, and watches the location. The background registers our script by itself,

@@ -1,0 +1,69 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { build } from "wxt";
+import { manifest, TARGETS, type Target } from "../../build/manifest.ts";
+
+interface Build {
+  manifest: { permissions: string[] };
+  files: string[];
+}
+
+// Real builds, because WXT adds entries for the entrypoints it finds.
+const builds = {} as Record<Target, Build>;
+let outDir: string;
+
+beforeAll(async () => {
+  outDir = await mkdtemp(join(tmpdir(), "pk-manifest-"));
+  for (const browser of TARGETS) {
+    await build({ browser, outDir, mode: "production", logger: silent });
+    const root = join(outDir, `${browser}-mv3`);
+    builds[browser] = {
+      manifest: JSON.parse(await readFile(join(root, "manifest.json"), "utf8")),
+      files: await readdir(root, { recursive: true }),
+    };
+  }
+}, 60_000);
+
+afterAll(() => rm(outDir, { recursive: true, force: true }));
+
+const noop = () => {};
+const silent = {
+  ...{ debug: noop, log: noop, info: noop, warn: noop },
+  ...{ error: console.error, fatal: console.error, success: noop, level: 0 },
+};
+
+describe.each(TARGETS)("%s manifest", (target) => {
+  it("matches the snapshot", () => {
+    expect({ ...builds[target].manifest, version: "0.0.0" }).toMatchSnapshot();
+  });
+
+  it("asks for no site access and registers no script at install", () => {
+    const built = builds[target].manifest;
+    expect(built).not.toHaveProperty("host_permissions");
+    expect(built).not.toHaveProperty("content_scripts");
+    expect(built).not.toHaveProperty("externally_connectable");
+    expect(built.permissions).not.toContain("nativeMessaging");
+    expect(built.permissions).not.toContain("clipboardRead");
+  });
+});
+
+describe("browser differences", () => {
+  it("leaves the WebAuthn script and the side panel out of Safari", () => {
+    const has = (target: Target, file: string) => builds[target].files.includes(file);
+    expect(TARGETS.filter((target) => has(target, "webauthn-main.js"))).toEqual([
+      "chrome",
+      "firefox",
+    ]);
+    expect(TARGETS.filter((target) => has(target, "sidepanel.html"))).toEqual([
+      "chrome",
+      "firefox",
+    ]);
+    expect(TARGETS.filter((target) => has(target, "content.js"))).toEqual([...TARGETS]);
+  });
+
+  it("refuses a browser without a manifest", () => {
+    expect(() => manifest("opera")).toThrow('No manifest for "opera"');
+  });
+});
