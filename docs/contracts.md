@@ -4,15 +4,15 @@ Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-7 of `p
 
 "Agreed" means the name, direction and semantics are fixed. "Provider state" is what the provider repository contained on 2026-12-21, at `pk-core` `4659694` and `pk-server` `691f6fd`. Neither repository has tracker issues, so rows reference OpenSpec tasks.
 
-| # | Provider | Agreed | Provider task | Provider state | Unblocks |
-| --- | --- | --- | --- | --- | --- |
-| CR-1 | `@pk/core-wasm` | Yes | `p1` 5.1 | Not started, `pk-wasm` is an empty crate | 2.6, 6.x |
-| CR-2 | `@pk/core-wasm` | Yes | `p1` 5.1 | Not started | 2.5 |
-| CR-3 | `@pk/core-wasm`, `pk-ipc-proto` | Yes | `p1` 4.3, 5.1 | Not started | 8.2 to 8.6 |
-| CR-4 | `@pk/core-wasm` | Yes | `p1` 5.1 | Not started | 8.6 |
-| CR-5 | `pk-ipc-proto`, `p7` | Yes | `p1` 4.3, `p7` 4.2 | Not started | 8.5, 8.6 |
-| CR-6 | `pk-domain`, `@pk/core-wasm` | Yes | `p1` 3.4, 5.1 | Not started | 7.2 |
-| CR-7 | `pk-server` | Yes | `p2` 3.2 | Partial, see below | 2.7 |
+| #    | Provider                        | Agreed | Provider task      | Provider state                           | Unblocks   |
+| ---- | ------------------------------- | ------ | ------------------ | ---------------------------------------- | ---------- |
+| CR-1 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started, `pk-wasm` is an empty crate | 2.6, 6.x   |
+| CR-2 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started                              | 2.5        |
+| CR-3 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | `p1` 4.3, 5.1      | Not started                              | 8.2 to 8.6 |
+| CR-4 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started                              | 8.6        |
+| CR-5 | `pk-ipc-proto`, `p7`            | Yes    | `p1` 4.3, `p7` 4.2 | Not started                              | 8.5, 8.6   |
+| CR-6 | `pk-domain`, `@pk/core-wasm`    | Yes    | `p1` 3.4, 5.1      | Not started                              | 7.2        |
+| CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Partial, see below                       | 2.7        |
 
 ## Versions
 
@@ -67,18 +67,38 @@ Grants are signed with Ed25519 and ML-DSA-65. The extension calls this itself, w
 type FillOpen = { v: 1; request_id: string; item_id: string; uri: string; expires_at: number };
 
 type AgentFillRequest = {
-  v: 1; request_id: string; pk_ref: string; item_id: string;
+  v: 1;
+  request_id: string;
+  pk_ref: string;
+  item_id: string;
   fields: FieldKind[];
   target_tab_selector: { active: true } | { origin: string } | { tab_id: number };
   policy: "fill-and-submit" | "fill-only";
-  grant: SignedAgentGrant;   // principal, item scope, allowed_etld1, ops, expiry, max_uses
+  grant: SignedAgentGrant; // principal, item scope, allowed_etld1, ops, expiry, max_uses
 };
 type AgentFillResult =
-  | { ok: true; origin: string; title?: string; filled_field_kinds: FieldKind[];
-      submitted: boolean; exposure: "dom-readable" }
-  | { ok: false; code: "OriginMismatch" | "PolicyDenied" | "VaultLocked" | "TargetNotFound"
-        | "TargetAmbiguous" | "GrantExpired" | "UntrustedPeer" | "NoticeBlocked"
-        | "AutomationControlled" | "FieldsNotFound" };
+  | {
+      ok: true;
+      origin: string;
+      title?: string;
+      filled_field_kinds: FieldKind[];
+      submitted: boolean;
+      exposure: "dom-readable";
+    }
+  | {
+      ok: false;
+      code:
+        | "OriginMismatch"
+        | "PolicyDenied"
+        | "VaultLocked"
+        | "TargetNotFound"
+        | "TargetAmbiguous"
+        | "GrantExpired"
+        | "UntrustedPeer"
+        | "NoticeBlocked"
+        | "AutomationControlled"
+        | "FieldsNotFound";
+    };
 ```
 
 `fill/open` carries no secret. `filled_field_kinds` is the canonical name. The `blind-exec-and-browser-fill` spec in `p7` still calls it `filled` and omits `exposure`, and needs a correction there.
