@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { checkCorpus } from "./check.ts";
-import { loadCorpus } from "./load.ts";
+import { loadCorpus, loadRoutes } from "./load.ts";
 
 const { values } = parseArgs({
   options: {
@@ -13,6 +13,7 @@ const { values } = parseArgs({
 
 const { errors, gaps, categories, languages, total, holdout } = checkCorpus(
   await loadCorpus(values.holdout ? "only" : "with"),
+  values.holdout ? [] : await loadRoutes(),
 );
 const list = (counts: Readonly<Record<string, number>>) =>
   Object.entries(counts)

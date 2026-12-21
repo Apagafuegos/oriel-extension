@@ -1,8 +1,9 @@
 import { globSync } from "node:fs";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { FRAMEWORKS, type RouteExpectation } from "../fixtures/framework/contract.ts";
 import type { Category, Fixture } from "./batch.ts";
-import type { CorpusEntry } from "./check.ts";
+import type { CorpusEntry, RouteEntry } from "./check.ts";
 
 export const REPO_ROOT = join(import.meta.dirname, "../..");
 
@@ -25,4 +26,18 @@ export async function loadCorpus(holdout: "only" | "without" | "with"): Promise<
     }),
   );
   return batches.flat();
+}
+
+/** The pages of the framework applications. Only a browser can check their fields. */
+export async function loadRoutes(): Promise<RouteEntry[]> {
+  const suites = await Promise.all(
+    FRAMEWORKS.map(async (framework) => {
+      const file = `test/fixtures/framework/${framework}/expect.ts`;
+      const module = await import(pathToFileURL(join(REPO_ROOT, file)).href);
+      return (module.default as readonly RouteExpectation[]).map((route) => ({
+        ...{ framework, file, route },
+      }));
+    }),
+  );
+  return suites.flat();
 }

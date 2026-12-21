@@ -1,6 +1,12 @@
 import * as v from "valibot";
 import { FIELD_KINDS, FORM_INTENTS } from "../../src/protocol/kinds.ts";
 import {
+  FRAMEWORKS,
+  type Framework,
+  ROUTES,
+  type RouteExpectation,
+} from "../fixtures/framework/contract.ts";
+import {
   CATEGORY_MINIMUMS,
   type Category,
   type Fixture,
@@ -90,6 +96,40 @@ export function checkFixture(value: unknown): string[] {
   return errors;
 }
 
+const routeSchema = v.strictObject({
+  id: v.string(),
+  lang: v.picklist(LANGUAGES),
+  route: v.picklist(ROUTES),
+  intent,
+  fields: v.record(selector, v.union([fieldKind, v.literal("mustNotFill")])),
+  submitState: v.record(v.string(), v.pipe(v.string(), v.nonEmpty())),
+});
+
+export interface RouteEntry {
+  readonly framework: Framework;
+  readonly file: string;
+  readonly route: RouteExpectation;
+}
+
+/** What can be wrong with the description of one framework page. The page itself needs a browser. */
+export function checkRoute({ framework, route: value }: RouteEntry): string[] {
+  const parsed = v.safeParse(routeSchema, value);
+  if (!parsed.success) {
+    return parsed.issues.map((issue) => `${v.getDotPath(issue) ?? "route"}: ${issue.message}`);
+  }
+  const { id, lang, route, fields, submitState } = parsed.output;
+  const errors: string[] = [];
+  const name = `${lang}-${framework}-${route}-`;
+  if (!id.startsWith(name) || !/^\d{2}$/.test(id.slice(name.length))) {
+    errors.push(`id has to be ${name} and two digits`);
+  }
+  const fillable = Object.values(fields).filter((kind) => kind !== "mustNotFill").length;
+  if (fillable === 0 || fillable !== Object.keys(submitState).length) {
+    errors.push("submitState needs one entry for each field that gets a value");
+  }
+  return errors;
+}
+
 export interface CorpusEntry {
   readonly category: Category;
   readonly file: string;
@@ -113,34 +153,49 @@ const countBy = <K extends string>(keys: readonly K[], values: readonly K[]) =>
     number
   >;
 
-export function checkCorpus(entries: readonly CorpusEntry[]): CorpusReport {
-  const errors = entries.flatMap(({ file, fixture }, index) =>
-    checkFixture(fixture).map((error) => `${file} ${fixture?.id ?? `#${index}`}: ${error}`),
-  );
+export function checkCorpus(
+  entries: readonly CorpusEntry[],
+  routes: readonly RouteEntry[] = [],
+): CorpusReport {
+  const errors = [
+    ...entries.flatMap(({ file, fixture }, index) =>
+      checkFixture(fixture).map((error) => `${file} ${fixture?.id ?? `#${index}`}: ${error}`),
+    ),
+    ...routes.flatMap((it) => checkRoute(it).map((error) => `${it.file} ${it.route.id}: ${error}`)),
+  ];
   const seen = new Map<string, string>();
-  for (const { file, fixture } of entries) {
-    const first = seen.get(fixture.id);
-    if (first !== undefined) errors.push(`${file} ${fixture.id}: id is already used in ${first}`);
-    else seen.set(fixture.id, file);
+  const ids = [
+    ...entries.map(({ file, fixture }) => ({ file, id: fixture.id })),
+    ...routes.map(({ file, route }) => ({ file, id: route.id })),
+  ];
+  for (const { file, id } of ids) {
+    const first = seen.get(id);
+    if (first !== undefined) errors.push(`${file} ${id}: id is already used in ${first}`);
+    else seen.set(id, file);
   }
   const names = Object.keys(CATEGORY_MINIMUMS) as Category[];
-  const categories = countBy(
-    names,
-    entries.map(({ category }) => category),
-  );
-  const languages = countBy(
-    LANGUAGES,
-    entries.map(({ fixture }) => fixture.lang),
-  );
+  const categories = countBy(names, [
+    ...entries.map(({ category }) => category),
+    ...routes.map(() => "framework" as const),
+  ]);
+  const languages = countBy(LANGUAGES, [
+    ...entries.map(({ fixture }) => fixture.lang),
+    ...routes.map(({ route }) => route.lang),
+  ]);
+  const total = entries.length + routes.length;
   const holdout = entries.filter((entry) => entry.holdout).length;
   const gaps = [
     ...names
       .filter((name) => categories[name] < CATEGORY_MINIMUMS[name])
       .map((name) => `${name}: ${categories[name]} of ${CATEGORY_MINIMUMS[name]} fixtures`),
     ...LANGUAGES.filter((language) => languages[language] === 0).map((it) => `${it}: no fixture`),
-    ...(holdout * 5 < entries.length || entries.length === 0
-      ? [`holdout: ${holdout} of ${entries.length} fixtures, at least 20 percent are needed`]
+    ...FRAMEWORKS.flatMap((framework) => {
+      const own = routes.filter((it) => it.framework === framework).map(({ route }) => route.route);
+      return ROUTES.filter((it) => !own.includes(it)).map((it) => `${framework}: no ${it} page`);
+    }),
+    ...(holdout * 5 < total || total === 0
+      ? [`holdout: ${holdout} of ${total} fixtures, at least 20 percent are needed`]
       : []),
   ];
-  return { errors, gaps, categories, languages, total: entries.length, holdout };
+  return { errors, gaps, categories, languages, total, holdout };
 }
