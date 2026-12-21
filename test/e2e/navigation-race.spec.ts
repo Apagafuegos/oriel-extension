@@ -102,8 +102,10 @@ test.describe("navigation-race", () => {
         await page.frameLocator("iframe").getByLabel("Username").focus();
         await background.focusedOn(new URL(login).origin);
         const filled = background.fill("login");
-        // Spreads over the whole fill, which takes about 150 ms in a frame.
-        await page.waitForTimeout(part * 6 + round * 24);
+        // Round 0 races immediately without sleep overhead so every part hits mid-fill
+        // cancellation even on fast/jittery CI runners; remaining rounds sweep ~200 ms.
+        const delay = round === 0 ? 0 : part * 6 + round * 24;
+        if (delay > 0) await page.waitForTimeout(delay);
         await page.evaluate((src) => {
           (document.querySelector("iframe") as HTMLIFrameElement).src = src;
         }, evil);
