@@ -20,14 +20,17 @@ export interface Session {
 type Outgoing = "menu/claim" | "menu/activate" | "menu/handoff";
 
 /** Waits for the token that the content script sends. A page can send one too, to no effect. */
-export function connect(onSession: (session: Session) => void): void {
+export function receiveToken(claim: (token: string, line: MessagePort) => void): void {
   const onMessage = ({ source, data, ports: [line] }: MessageEvent) => {
     if (source !== parent || typeof data !== "string" || line === undefined) return;
     removeEventListener("message", onMessage);
-    claim(data, line, onSession);
+    claim(data, line);
   };
   addEventListener("message", onMessage);
 }
+
+export const connect = (onSession: (session: Session) => void): void =>
+  receiveToken((token, line) => claim(token, line, onSession));
 
 function claim(token: string, line: MessagePort, onSession: (session: Session) => void): void {
   const port = browser.runtime.connect();

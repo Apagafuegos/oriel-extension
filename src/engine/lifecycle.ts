@@ -1,4 +1,5 @@
 import type { Classifier } from "./classify.ts";
+import { mayHoldField } from "./continuation.ts";
 import {
   composedClosest,
   composedContains,
@@ -11,6 +12,7 @@ import {
 } from "./dom.ts";
 import { type Form, type FormField, readForm } from "./form.ts";
 import { BUTTONS } from "./group.ts";
+import { siteRules } from "./overrides.ts";
 
 // Decides when to look at the page at all. Three passive listeners wait for the user. Observers and
 // timers exist only while a recognized form is in use, and all of them end in `release`.
@@ -38,6 +40,10 @@ export interface LifecycleOptions {
   readonly onFocused: (field: FormField, form: Form) => void;
   /** Fields of the form in use appeared, disappeared or changed. */
   readonly onChanged?: (form: Form) => void;
+  /** The user is in any field, also one without a kind. Called first. */
+  readonly onEntered?: () => void;
+  /** The user sends the form. Often called more than once, for the button and for the form. */
+  readonly onSubmitted?: (form: Form) => void;
   /** The form is no longer in use. Nothing observes the page anymore. */
   readonly onReleased?: () => void;
   /** The page has something like a login field at startup. */
@@ -51,6 +57,8 @@ export interface Lifecycle {
   hold(): () => void;
   /** Ignores focus until the returned function runs. Filling moves the focus itself. */
   ignoreFocus(): () => void;
+  /** Reads the field in use again, because the rules for this page have changed. */
+  refresh(): void;
   stop(): void;
 }
 
@@ -95,15 +103,8 @@ const isSame = (a: Form, b: Form) =>
       element === b.entries[index]?.element && kind === b.entries[index]?.kind,
   );
 
-const hasFieldIn = (node: Node): boolean =>
-  node instanceof Element &&
-  (isField(node) ||
-    // A custom element may put fields into its shadow root.
-    node.localName.includes("-") ||
-    (node.firstElementChild !== null && fieldsWithin(node).length > 0));
-
 export function startLifecycle(options: LifecycleOptions): Lifecycle {
-  const { onFocused, onChanged, onReleased, onLikelyLogin } = options;
+  const { onFocused, onChanged, onReleased, onLikelyLogin, onEntered, onSubmitted } = options;
   const always = new AbortController();
   let active: Active | null = null;
   let holds = 0;
@@ -191,7 +192,7 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
       const isRelevant =
         [...removedNodes].some(
           (node) => it.watched.has(node) || it.chain.includes(node as Element),
-        ) || [...addedNodes].some(hasFieldIn);
+        ) || [...addedNodes].some(mayHoldField);
       if (!isRelevant) continue;
       // Structure is worth a prompt look, however slow the passes have become.
       if (it.passInterval > PASS_MS) {
@@ -291,6 +292,7 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
 
   /** A field got focus, or was focused before anything was listening. */
   function enter(field: FieldElement): void {
+    onEntered?.();
     if (active !== null) {
       touch(active);
       clearTimeout(active.blurTimer);
@@ -351,19 +353,27 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
     });
   }
 
+  function submit(it: Active): void {
+    it.pending = true;
+    onSubmitted?.(it.form);
+  }
+
   function onKeyDown(it: Active, event: KeyboardEvent): void {
     if (!event.isTrusted || !isInside(it, event.composedPath()[0] ?? null)) return;
     touch(it);
-    if (event.key === "Enter") it.pending = true;
+    if (event.key === "Enter") submit(it);
   }
 
   function onPointerDown(event: Event): void {
     if (!event.isTrusted) return;
     const [target] = event.composedPath();
     if (!(target instanceof Element)) return;
-    if (active !== null && isInside(active, target)) {
+    const { submit: button } = siteRules();
+    if (active !== null && button !== undefined && composedClosest(target, button) !== null) {
+      submit(active);
+    } else if (active !== null && isInside(active, target)) {
       touch(active);
-      if (composedClosest(target, BUTTONS) !== null) active.pending = true;
+      if (composedClosest(target, BUTTONS) !== null) submit(active);
     } else if (active === null && ignoring === 0 && isField(target)) {
       // After an idle release the field still has focus, so a click causes no focus event.
       if (target === deepestFocus(document.activeElement)) enter(target);
@@ -371,10 +381,16 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
   }
 
   function onSubmit(event: Event): void {
-    if (!event.isTrusted || active === null) return;
-    if (!isInside(active, event.composedPath()[0] ?? null)) return;
-    touch(active);
-    active.pending = true;
+    const [target] = event.composedPath();
+    if (!event.isTrusted || !(target instanceof Element)) return;
+    if (active !== null && isInside(active, target)) {
+      touch(active);
+      submit(active);
+      return;
+    }
+    // The user took so long that the form is no longer observed.
+    const [field] = onSubmitted === undefined ? [] : fieldsWithin(target);
+    if (field !== undefined) onSubmitted?.(read(field));
   }
 
   const passive = { capture: true, passive: true, signal: always.signal };
@@ -382,9 +398,12 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
   addEventListener("pointerdown", onPointerDown, passive);
   addEventListener("submit", onSubmit, passive);
   if (onLikelyLogin !== undefined && document.querySelector(LIKELY_LOGIN) !== null) onLikelyLogin();
-  const focused = deepestFocus(document.activeElement);
-  if (focused !== null) follow(focused);
-  if (focused !== null && isField(focused)) enter(focused);
+  function enterFocused(): void {
+    const focused = deepestFocus(document.activeElement);
+    if (focused !== null) follow(focused);
+    if (focused !== null && isField(focused)) enter(focused);
+  }
+  enterFocused();
 
   const counted = (change: (by: 1 | -1) => void) => () => {
     change(1);
@@ -405,6 +424,10 @@ export function startLifecycle(options: LifecycleOptions): Lifecycle {
     ignoreFocus: counted((by) => {
       ignoring += by;
     }),
+    refresh() {
+      release();
+      enterFocused();
+    },
     stop() {
       release();
       always.abort();

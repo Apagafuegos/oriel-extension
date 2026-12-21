@@ -7,6 +7,8 @@ const CARD: readonly FieldKind[] = [
   ...(["cardholder", "cardNumber", "cardExpMonth", "cardExpYear"] as const),
   ...(["cardExpCombined", "cardCvv"] as const),
 ];
+/** Never asked for on their own, except in the frame of a payment provider. */
+const CARD_DETAILS: readonly FieldKind[] = CARD.filter((kind) => kind !== "cardholder");
 const IDENTITY: readonly FieldKind[] = [
   ...(["email", "phone", "givenName", "familyName", "fullName", "company"] as const),
   ...(["addressLine1", "addressLine2", "city", "region", "postalCode", "country"] as const),
@@ -33,6 +35,7 @@ export function intentOf(
   if (has("currentPassword")) return "sign-in";
   if (has("apiKey", "apiSecret")) return "api-key";
   if (has("cardNumber") || count(CARD) >= 2) return "payment";
+  if (kinds.length > 0 && kinds.every((kind) => CARD_DETAILS.includes(kind))) return "payment";
   if (kinds.length > 0 && kinds.every((kind) => IDENTIFIERS.includes(kind))) {
     if (action === "signUp") return "sign-up";
     if (action === "signIn" || action === "next" || has("username")) return "sign-in";

@@ -84,8 +84,8 @@ function isTooLarge(message: unknown): boolean {
 }
 
 const isMessageType = (type: string): type is MessageType => Object.hasOwn(MESSAGES, type);
-const isPage = (sender: Sender): sender is PageSender =>
-  sender.class === "popup" || sender.class === "sidepanel" || sender.class === "options";
+const PAGE_CLASSES: readonly SenderClass[] = ["popup", "sidepanel", "options", "confirm"];
+const isPage = (sender: Sender): sender is PageSender => PAGE_CLASSES.includes(sender.class);
 
 /**
  * Single entry for messages to the background. Checks run in a fixed order: sender, size,

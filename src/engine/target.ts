@@ -1,12 +1,17 @@
-import type { FieldKind, SkipReason } from "@/src/protocol/kinds.ts";
+import type { FieldKind, Part, SkipReason } from "@/src/protocol/kinds.ts";
 import type { ContentEvent, Payload } from "@/src/protocol/messages.ts";
 import type { Classifier } from "./classify.ts";
-import { deepestFocus, type FieldElement, fieldsWithin } from "./dom.ts";
+import { createStepWatch } from "./continuation.ts";
+import { matchCustom } from "./custom-fields.ts";
+import { deepestFocus, type FieldElement, fieldsWithin, isField } from "./dom.ts";
 import { type Form, type FormField, readForm } from "./form.ts";
 import { IDENTIFIERS } from "./intent.ts";
 import type { Lifecycle } from "./lifecycle.ts";
+import { selectorOf, setSiteRules } from "./overrides.ts";
+import { submittedLogin } from "./save-detect.ts";
 import { type Gate, setSplitCode, setValues } from "./set-value.ts";
-import { checkGate } from "./visibility.ts";
+import { readField } from "./signals.ts";
+import { blockedReason, checkGate } from "./visibility.ts";
 
 // The page's side of a fill. The background first asks what could be filled, without values. This
 // script answers with the exact fields that the user can see. Only then does the background check
@@ -21,16 +26,17 @@ export interface BackgroundPort {
 }
 type Outgoing =
   | ("field/focused" | "field/released" | "fill/ready" | "fill/result")
-  | ("menu/key" | "menu/filter" | "menu/closed");
+  | ("menu/key" | "menu/filter" | "menu/closed")
+  | ("page/ready" | "form/shown" | "field/located" | "save/candidate");
 type Skip = Payload<"fill/result">["skipped"][number];
 
 /** A field that was offered for one fill. */
 interface Planned {
   readonly field: FieldElement;
   /** What the item is asked for. A login's user name may go into an email field. */
-  readonly kind: FieldKind;
+  readonly kind: Part;
   /** What the field is, to find it again when the page replaces it. */
-  readonly fieldKind: FieldKind;
+  readonly fieldKind: Part;
   /** All boxes of a code that is split into one per character. */
   readonly boxes?: readonly HTMLInputElement[];
 }
@@ -67,11 +73,7 @@ const isBetter = (a: FormField, b: FormField | undefined) =>
   b === undefined || a.classification.score > b.classification.score;
 
 /** Which fields of a form take which part of an item. `origin` is the field the user started in. */
-export function planFill(
-  form: Form,
-  itemKinds: readonly FieldKind[],
-  origin?: FieldElement,
-): Planned[] {
+export function planFill(form: Form, itemKinds: readonly Part[], origin?: FieldElement): Planned[] {
   const best = new Map<FieldKind, FormField>();
   for (const entry of form.entries) {
     const { element, kind, classification, codeIndex = 0 } = entry;
@@ -82,9 +84,9 @@ export function planFill(
     const isPointedAt = current !== undefined && current.element === origin;
     if (element === origin || (!isPointedAt && isBetter(entry, current))) best.set(kind, entry);
   }
-  const plan = new Map<FieldKind, FormField>();
+  const plan = new Map<Part, FormField>();
   for (const kind of itemKinds) {
-    const entry = best.get(kind);
+    const entry = best.get(kind as FieldKind);
     if (entry !== undefined) plan.set(kind, entry);
   }
   // Sites that sign in with an email address or phone number call it that, not a user name.
@@ -93,10 +95,15 @@ export function planFill(
     const entry = identifier && best.get(identifier);
     if (entry) plan.set("username", entry);
   }
+  for (const part of itemKinds) {
+    const entry = part.startsWith("custom:") ? matchCustom(form.entries, part) : undefined;
+    if (entry !== undefined && ![...plan.values()].includes(entry)) plan.set(part, entry);
+  }
   return form.entries.flatMap((entry) => {
     const [kind] = [...plan].find(([, it]) => it === entry) ?? [];
-    if (kind === undefined || entry.kind === null) return [];
-    const { element: field, kind: fieldKind } = entry;
+    if (kind === undefined) return [];
+    const { element: field } = entry;
+    const fieldKind = entry.kind ?? kind;
     if (entry.codeIndex === undefined) return [{ field, kind, fieldKind }];
     const start = form.entries.indexOf(entry);
     const rest = form.entries.slice(start + 1);
@@ -107,25 +114,56 @@ export function planFill(
 }
 
 /** A saved login must not end up in the form for new accounts next to it. */
-const isMeantFor = ({ intent }: Form, itemKinds: readonly FieldKind[]) =>
+const isMeantFor = ({ intent }: Form, itemKinds: readonly Part[]) =>
   intent !== null && !(intent === "sign-up" && itemKinds.includes("currentPassword"));
 
-/** The form that takes most of an item. The first one wins a tie. */
-function chooseForm(itemKinds: readonly FieldKind[], classifier: Classifier): Form | undefined {
+function readForms(classifier: Classifier): Form[] {
   const seen = new Set<FieldElement>();
-  let best: Form | undefined;
-  let bestCount = 0;
-  let forms = 0;
+  const forms: Form[] = [];
   for (const field of fieldsWithin(document.documentElement)) {
     if (seen.has(field)) continue;
-    if (++forms > MAX_FORMS) break;
+    if (forms.length >= MAX_FORMS) break;
     const form = readForm(field, classifier);
     for (const it of form.fields) seen.add(it);
+    forms.push(form);
+  }
+  return forms;
+}
+
+/** The form that takes most of an item. The first one wins a tie. */
+function chooseForm(itemKinds: readonly Part[], classifier: Classifier): Form | undefined {
+  let best: Form | undefined;
+  let bestCount = 0;
+  for (const form of readForms(classifier)) {
     if (!isMeantFor(form, itemKinds)) continue;
     const count = planFill(form, itemKinds).length;
     if (count > bestCount) [best, bestCount] = [form, count];
   }
   return best;
+}
+
+/** What the page demands of a new password. */
+function limitsOf(field: FieldElement) {
+  const { minLength = -1, maxLength = -1 } = field as Partial<HTMLInputElement>;
+  const rules = field.getAttribute("passwordrules")?.slice(0, 512);
+  return {
+    ...(rules ? { rules } : {}),
+    ...(minLength < 0 ? {} : { minlength: minLength }),
+    ...(maxLength < 0 ? {} : { maxlength: maxLength }),
+  };
+}
+
+/** What the background needs to write a value the way the page wants it. */
+function formatOf({ field, kind }: Planned) {
+  const { type, maxlength, placeholder, ariaLabel, label } = readField(field);
+  // The type comes first, because a month input takes only one format.
+  const texts = [type, placeholder, field.getAttribute("pattern"), ariaLabel, label];
+  return {
+    ...(maxlength === undefined ? {} : { maxlength }),
+    ...(kind.startsWith("cardExp") || kind === "country"
+      ? { hint: texts.filter(Boolean).join(" ").slice(0, 200) }
+      : {}),
+  };
 }
 
 /** Messages come from our own background, but a wrong shape must not break the page. */
@@ -147,6 +185,11 @@ export interface TargetOptions {
     ): Promise<void>;
     close(): void;
   };
+  /** The notice in the corner, see `src/overlay/notice.ts`. */
+  readonly notice?: () => {
+    open(request: Extract<ContentEvent, { type: "notice/open" }>["payload"]): Promise<void>;
+    close(): void;
+  };
   /** Replaced only in tests, which run inside a frame of their own. */
   readonly gate?: Gate;
 }
@@ -156,6 +199,7 @@ export function createTarget({
   classifier,
   lifecycle,
   menu,
+  notice,
   gate = checkGate,
 }: TargetOptions) {
   const refs = createFieldRefs();
@@ -164,6 +208,8 @@ export function createTarget({
   let turns = 0;
   let pending: PendingFill | null = null;
   let lastFocused: FieldElement | null = null;
+  /** The path that the background knows. */
+  let path: string | null = null;
 
   /** One port per document. The browser closes it together with the document. */
   function open(): BackgroundPort {
@@ -179,6 +225,7 @@ export function createTarget({
       if (port !== opened) return;
       port = null;
       pending = null;
+      path = null;
     };
     // The background was suspended or restarted, and knows nothing of a fill in progress.
     opened.onDisconnect.addListener(forget);
@@ -188,6 +235,7 @@ export function createTarget({
       "pagehide",
       () => {
         forget();
+        steps.stop();
         opened.disconnect();
       },
       { signal: leaving.signal },
@@ -197,6 +245,17 @@ export function createTarget({
   function send<T extends Outgoing>(type: T, payload: Payload<T>): void {
     open().postMessage({ v: 1, id: `c${++messages}`, type, payload });
   }
+
+  const steps = createStepWatch(
+    () => [
+      ...new Set(
+        readForms(classifier())
+          .flatMap(({ entries }) => entries)
+          .flatMap(({ kind }) => kind ?? []),
+      ),
+    ],
+    (kinds) => send("form/shown", { kinds: [...kinds] }),
+  );
 
   type Prepare = Extract<ContentEvent, { type: "fill/prepare" }>["payload"];
   type Values = Extract<ContentEvent, { type: "fill/values" }>["payload"];
@@ -229,6 +288,15 @@ export function createTarget({
       if (reason === null) planned.set(refs.refOf(it.field), it);
       else skipped.push({ kind: it.kind, reason });
     }
+    // Fields that would fit, if only the page let anybody write into them.
+    for (const { element, kind, classification } of form?.entries ?? []) {
+      const wanted = kind === null ? classification.kind : null;
+      const reason = blockedReason(element);
+      const isKnown = [...planned.values(), ...skipped].some((it) => it.kind === wanted);
+      if (wanted !== null && reason !== null && itemKinds.includes(wanted) && !isKnown) {
+        skipped.push({ kind: wanted, reason });
+      }
+    }
     if (asked !== port || turn !== turns) return;
     if (planned.size === 0) {
       send("fill/result", { fillId, filled: [], skipped, failed: [] });
@@ -237,7 +305,7 @@ export function createTarget({
     pending = { fillId, planned, skipped };
     send("fill/ready", {
       fillId,
-      fields: [...planned].map(([fieldRef, { kind }]) => ({ fieldRef, kind })),
+      fields: [...planned].map(([fieldRef, it]) => ({ fieldRef, kind: it.kind, ...formatOf(it) })),
     });
   }
 
@@ -320,6 +388,18 @@ export function createTarget({
       return undefined;
     }
     if (event.type === "menu/close") menu?.().close();
+    if (event.type === "notice/open") return notice?.().open(event.payload);
+    if (event.type === "notice/close") notice?.().close();
+    if (event.type === "form/expect") steps.start();
+    if (event.type === "page/rules") {
+      setSiteRules(event.payload);
+      lifecycle().refresh();
+    }
+    if (event.type === "field/locate") {
+      const field = deepestFocus(document.activeElement);
+      const selector = field !== null && isField(field) ? selectorOf(field) : undefined;
+      send("field/located", selector === undefined ? {} : { selector });
+    }
     if (event.type === "fill/prepare") return prepare(event.payload);
     // Submitting belongs to agent fills and is not part of this build.
     if (event.type === "fill/values") return fill(event.payload);
@@ -328,6 +408,16 @@ export function createTarget({
 
   return {
     send,
+    /** Introduces this document to the background, which may know something about the page. */
+    hello(): void {
+      if (path === location.pathname) return;
+      path = location.pathname;
+      send("page/ready", { path: path.slice(0, 2048) });
+    },
+    submitted(form: Form): void {
+      const login = submittedLogin(form);
+      if (login !== null) send("save/candidate", login);
+    },
     /** Tells the background about a field that the user is in. */
     focused({ element, kind, classification }: FormField, { intent }: Form): void {
       if (kind === null || intent === null) return;
@@ -341,6 +431,9 @@ export function createTarget({
       send("field/focused", {
         ...{ fieldRef: refs.refOf(element), kinds, intent },
         webauthn: autocomplete.toLowerCase().split(/\s+/).includes("webauthn"),
+        ...(kind === "newPassword" || kind === "confirmPassword"
+          ? { limits: limitsOf(element) }
+          : {}),
       });
       lastFocused = element;
     },

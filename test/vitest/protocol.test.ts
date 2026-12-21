@@ -27,6 +27,7 @@ const SENDERS: Record<SenderClass, BrowserSender> = {
   popup: { id: ID, url: `${ORIGIN}/popup.html`, origin: ORIGIN },
   sidepanel: { id: ID, url: `${ORIGIN}/sidepanel.html`, origin: ORIGIN },
   options: { id: ID, url: `${ORIGIN}/options.html#sites`, origin: ORIGIN, frameId: 0, tab: site },
+  confirm: { id: ID, url: `${ORIGIN}/confirm.html#c1`, origin: ORIGIN, frameId: 0, tab: site },
 };
 const CLASSES = Object.keys(SENDERS) as SenderClass[];
 const USES_PORT: ReadonlySet<SenderClass> = new Set(["content", "menu", "notice"]);

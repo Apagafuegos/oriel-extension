@@ -52,6 +52,13 @@ An `autocomplete` attribute, where a fixture has one, must agree with the label.
 
 ## Security fixtures
 
+A fixture in `flow` also has a `flow`: what the page shows after its `html`, one stage after the other. `test/e2e/flow.spec.ts` plays it.
+
+- `how` says how a stage gets there: `page` and `redirect` load a new document (the second one on another host of the same login), `route` swaps the content and the address, `replace` only the content, and `insert` adds to `[data-slot]`.
+- The user reaches a stage with the `[data-next]` button of the stage before. With `on: "focus"` it comes by itself, soon after the user has entered the first field.
+- `expect.steps` lists the kinds of all stages in order. A code that is split into boxes is one step.
+- Without `saves`, the user chooses a saved login once, which has to fill every stage. With it, the user types everything in, and `saves` is the login that is offered afterwards, or `null`.
+
 A fixture in `security` also has an `attack`: the script of a hostile page, and the `steps` that a deceived user takes. `test/e2e/clickjacking.spec.ts` performs the steps with real input 20 times and expects that nothing is chosen. `clickjacking-unprotected.spec.ts` performs them once against a menu without protection and expects that something is. An attack that fails there tests nothing.
 
 - `test/fixtures/security/hostile.ts` holds the form and the helpers. The form has a fixed layout, so a script knows where the menu will be.

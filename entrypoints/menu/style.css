@@ -81,6 +81,16 @@ main {
   color: var(--muted);
   font-size: 0.75rem;
 }
+.countdown {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.countdown.ending {
+  color: var(--fg);
+  font-weight: 600;
+}
 .footer {
   flex: none;
   height: 28px;

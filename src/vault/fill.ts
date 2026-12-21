@@ -1,11 +1,16 @@
-import type { FieldKind } from "@/src/protocol/kinds.ts";
-import type { ContentEvent, Payload } from "@/src/protocol/messages.ts";
+import { formatValue } from "@/src/engine/format/index.ts";
+import type { Part } from "@/src/protocol/kinds.ts";
+import type {
+  ConfirmQuestion,
+  ContentEvent,
+  FillOutcome,
+  Payload,
+} from "@/src/protocol/messages.ts";
 import type { ClientPort, Handlers } from "@/src/protocol/router.ts";
 import type { ContentSender } from "@/src/protocol/sender.ts";
 import {
   type AllowedFrame,
   decideTarget,
-  type RefusalCode,
   type TargetRequest,
   type UriMatch,
   type Verdict,
@@ -19,12 +24,14 @@ export interface FillVault {
   /** `null` when the item is gone. Throws while the vault is locked. */
   describe(itemId: string): Promise<{
     readonly purpose: TargetRequest["purpose"];
-    readonly kinds: readonly FieldKind[];
+    readonly kinds: readonly Part[];
+    /** Parts that need the user to confirm who they are, by the setting of the item. */
+    readonly guarded?: readonly Part[];
   } | null>;
   /** Compares the addresses of an item with an origin. `null` for items without addresses. */
   match(itemId: string, origin: string): Promise<UriMatch | null>;
   /** Decrypts the named parts of one item. */
-  reveal(itemId: string, kinds: readonly FieldKind[]): Promise<ReadonlyMap<FieldKind, string>>;
+  reveal(itemId: string, kinds: readonly Part[]): Promise<ReadonlyMap<Part, string>>;
 }
 
 /** A document that a content script speaks for. */
@@ -39,21 +46,21 @@ export interface FillRequest {
   /** The field whose menu was used. */
   readonly fieldRef?: string;
   readonly fromPopup?: boolean;
+  /** Fills nothing else, whatever the item has. */
+  readonly kinds?: readonly Part[];
+  /** What the user has agreed to for this same choice. Covers only the sites it names. */
+  readonly confirmed?: Pick<ConfirmQuestion, "origin" | "topOrigin">;
+  /** Values that belong to no saved item, such as a new password. */
+  readonly source?: FillVault;
 }
-
-type Result = Payload<"fill/result">;
-export type FillOutcome =
-  | ({ readonly status: "done" } & Omit<Result, "fillId">)
-  | {
-      readonly status: "cancelled";
-      readonly code: RefusalCode | "TargetChanged" | "NotConfirmed" | "NotFound" | "NoResponse";
-    };
 
 export interface FillOptions {
   readonly vault: FillVault;
   readonly registrableDomain: (host: string) => string | null;
   /** Asks the user in an extension window. */
-  readonly confirm: (question: Extract<Verdict, { verdict: "confirm" }>) => Promise<boolean>;
+  readonly confirm: (question: ConfirmQuestion) => Promise<boolean>;
+  /** Lets the user confirm who they are. Without it, guarded parts are never filled. */
+  readonly verify?: (itemId: string) => Promise<boolean>;
   readonly allowedFrames?: readonly AllowedFrame[];
 }
 
@@ -62,7 +69,7 @@ const RESPONSE_MS = 10_000;
 
 interface Pending {
   readonly document: FillDocument;
-  readonly kinds: readonly FieldKind[];
+  readonly kinds: readonly Part[];
   readonly release: (ready: Payload<"fill/ready">) => Promise<void>;
   readonly finish: (outcome: FillOutcome) => void;
   state: "prepared" | "releasing" | "sent";
@@ -73,7 +80,8 @@ const cancelled = (code: Extract<FillOutcome, { status: "cancelled" }>["code"]):
   code,
 });
 
-export function createFills({ vault, registrableDomain, confirm, allowedFrames }: FillOptions) {
+export function createFills(options: FillOptions) {
+  const { registrableDomain, confirm, verify, allowedFrames } = options;
   const pending = new Map<string, Pending>();
   const watched = new WeakSet<ClientPort>();
 
@@ -104,6 +112,7 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
 
   async function decide(request: FillRequest, purpose: TargetRequest["purpose"]) {
     const { sender } = request.document;
+    const vault = request.source ?? options.vault;
     const match = sender.origin === null ? null : await vault.match(request.itemId, sender.origin);
     return decideTarget({
       ...{ sender, purpose, match, registrableDomain, fromPopup: request.fromPopup === true },
@@ -115,19 +124,36 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
   async function fill(request: FillRequest): Promise<FillOutcome> {
     const { document, itemId, mode, fieldRef } = request;
     watch(document.port);
+    const vault = request.source ?? options.vault;
     const item = await vault.describe(itemId);
     if (item === null) return cancelled("NotFound");
     const first = await decide(request, item.purpose);
     if (first.verdict === "refuse") return cancelled(first.code);
     const isConfirmed = first.verdict === "confirm";
-    if (isConfirmed && !(await confirm(first))) return cancelled("NotConfirmed");
+    if (isConfirmed) {
+      const { reasons, origin, topOrigin } = first;
+      const { confirmed } = request;
+      const isKnown = confirmed?.origin === origin && confirmed.topOrigin === topOrigin;
+      // Nobody asked for this step of a sign-in just now, so nobody is asked about it either.
+      if (!isKnown && mode !== "user") return cancelled("NotConfirmed");
+      if (!isKnown && !(await confirm({ reasons, origin, topOrigin }))) {
+        return cancelled("NotConfirmed");
+      }
+    }
     if (gone.has(document.port)) return cancelled("TargetChanged");
 
     const kindsFor = (verdict: Verdict) =>
-      verdict.verdict === "allow" && verdict.kinds !== undefined
-        ? item.kinds.filter((kind) => verdict.kinds?.includes(kind))
-        : item.kinds;
+      item.kinds.filter(
+        (kind) =>
+          (request.kinds?.includes(kind) ?? true) &&
+          (verdict.verdict !== "allow" ||
+            verdict.kinds === undefined ||
+            (verdict.kinds as readonly Part[]).includes(kind)),
+      );
     const itemKinds = kindsFor(first);
+
+    const guarded = itemKinds.filter((kind) => item.guarded?.includes(kind));
+    let unverified: readonly Part[] = [];
 
     const fillId = crypto.randomUUID();
     return new Promise<FillOutcome>((resolve, reject) => {
@@ -144,9 +170,26 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
         end();
         resolve(outcome);
       };
+      const finishWith = (outcome: FillOutcome) =>
+        finish(
+          outcome.status === "cancelled"
+            ? outcome
+            : { ...outcome, skipped: [...outcome.skipped, ...guarded.flatMap(refused)] },
+        );
 
+      const refused = (kind: Part) =>
+        unverified.includes(kind) ? [{ kind, reason: "NotVerified" as const }] : [];
       const release = async ({ fields }: Payload<"fill/ready">) => {
         try {
+          if (fields.some(({ kind }) => guarded.includes(kind))) {
+            // The user takes as long as they need.
+            clearTimeout(timer);
+            if (!(await verify?.(itemId))) {
+              unverified = guarded.filter((kind) => fields.some((it) => it.kind === kind));
+            }
+            if (!pending.has(fillId)) return;
+            wait();
+          }
           // The item or its match rules may have changed since the user chose it.
           const verdict = await decide(request, item.purpose);
           if (verdict.verdict === "refuse") return finish(cancelled(verdict.code));
@@ -157,11 +200,13 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
             ({ kind, fieldRef: ref }, index) =>
               itemKinds.includes(kind) &&
               allowed.includes(kind) &&
+              !unverified.includes(kind) &&
               // Each part of an item goes to one field.
               fields.findIndex((it) => it.kind === kind || it.fieldRef === ref) === index,
           );
           if (wanted.length === 0) {
-            return finish({ status: "done", filled: [], skipped: [], failed: [] });
+            const skipped = fields.flatMap(({ kind }) => refused(kind));
+            return finish({ status: "done", filled: [], skipped, failed: [] });
           }
           if (!pending.has(fillId)) return;
           const values = await vault.reveal(
@@ -174,9 +219,11 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
           current.state = "sent";
           const payload = {
             fillId,
-            values: wanted.flatMap(({ fieldRef: ref, kind }) => {
-              const value = values.get(kind);
-              return value === undefined ? [] : [{ fieldRef: ref, kind, value }];
+            values: wanted.flatMap((field) => {
+              const raw = values.get(field.kind);
+              if (raw === undefined) return [];
+              const { fieldRef: ref, kind } = field;
+              return [{ fieldRef: ref, kind, value: formatValue(raw, field) }];
             }),
             submit: false,
           };
@@ -190,7 +237,13 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
         }
       };
 
-      pending.set(fillId, { document, kinds: itemKinds, release, finish, state: "prepared" });
+      pending.set(fillId, {
+        document,
+        kinds: itemKinds,
+        release,
+        finish: finishWith,
+        state: "prepared",
+      });
       wait();
       const payload = {
         ...{ fillId, itemKinds, mode },
@@ -225,7 +278,7 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
       const it = own(fillId, document);
       // Before values were sent, a document can only report that it has no field for them.
       if (it === undefined || it.state === "releasing") return null;
-      const known = (kind: FieldKind) => it.kinds.includes(kind);
+      const known = (kind: Part) => it.kinds.includes(kind);
       it.finish({
         status: "done",
         filled: it.state === "sent" ? filled.filter(known) : [],
@@ -236,5 +289,12 @@ export function createFills({ vault, registrableDomain, confirm, allowedFrames }
     },
   } satisfies Handlers;
 
-  return { fill, handlers };
+  return {
+    fill,
+    handlers,
+    /** Whether an item may be offered to a document at all. */
+    async isAllowed(request: FillRequest, purpose: TargetRequest["purpose"]): Promise<boolean> {
+      return (await decide(request, purpose)).verdict !== "refuse";
+    },
+  };
 }

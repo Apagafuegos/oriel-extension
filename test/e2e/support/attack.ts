@@ -3,7 +3,7 @@ import type { Spot, Step } from "../../corpus/batch.ts";
 import { loadCorpus } from "../../corpus/load.ts";
 import { renderPage } from "../../corpus/page.ts";
 import { chosenIn, firstOption, menuBox } from "./menu.ts";
-import type { Background, Scope } from "./test.ts";
+import { type Background, type Scope, unlessStuck } from "./test.ts";
 
 /** For a menu that should stay away. */
 const MENU_WAIT = 1_000;
@@ -16,10 +16,6 @@ export const attacks = (await loadCorpus("without")).flatMap(({ category, fixtur
     ? [{ fixture, attack: fixture.attack }]
     : [],
 );
-
-/** The browser never confirms input for a frame that disappears because of it. */
-const unlessStuck = (input: Promise<void>) =>
-  Promise.race([input.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1_000))]);
 
 export async function perform(
   page: Page,

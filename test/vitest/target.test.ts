@@ -315,7 +315,7 @@ describe("two-phase fill", () => {
       ...{ status: "cancelled", code: "NotConfirmed" },
     });
     expect(options.confirm).toHaveBeenCalledExactlyOnceWith({
-      ...{ verdict: "confirm", reasons: ["cross-site"] },
+      reasons: ["cross-site"],
       ...{ origin: SHOP, topOrigin: "https://blog.example" },
     });
     expect(document.sent).toEqual([]);

@@ -2,6 +2,7 @@ import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { ContentEvent, MenuEvent, MenuView, Payload } from "@/src/protocol/messages.ts";
 import type { ClientPort, Handlers } from "@/src/protocol/router.ts";
 import type { FillDocument } from "./fill.ts";
+import { newToken } from "./token.ts";
 
 // The background's side of the inline menu. A menu document shows something only after it presents
 // the token that went to the content script of one document, once, within a few seconds, and from
@@ -31,11 +32,6 @@ interface Session extends MenuRequest {
   /** The port that claimed the token. */
   frame: ClientPort | null;
 }
-
-const newToken = () =>
-  [...crypto.getRandomValues(new Uint8Array(32))]
-    .map((it) => it.toString(16).padStart(2, "0"))
-    .join("");
 
 export function createMenus({ onTampered }: MenusOptions = {}) {
   /** At most one per document. */
@@ -145,6 +141,10 @@ export function createMenus({ onTampered }: MenusOptions = {}) {
 
   return {
     handlers,
+    /** The vault was locked. No name of an item may stay on the screen. */
+    closeAll(): void {
+      for (const session of sessions()) close(session);
+    },
     /** Offers a menu to a document. It opens only if the user can see the field and wants it. */
     open(request: MenuRequest): boolean {
       const { document, fieldRef, view } = request;

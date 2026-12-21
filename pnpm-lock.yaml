@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@pk/autofill-lexicon':
-        specifier: file:vendor/pk-autofill-lexicon-0.0.0-a7b5bb1.tgz
-        version: file:vendor/pk-autofill-lexicon-0.0.0-a7b5bb1.tgz
+        specifier: file:vendor/pk-autofill-lexicon-0.1.0.tgz
+        version: file:vendor/pk-autofill-lexicon-0.1.0.tgz
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -642,9 +642,9 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.0.0-a7b5bb1.tgz':
-    resolution: {integrity: sha512-lJL58Oli9rZX6Ioq/qD32707MHHQplggGhnnqZvI+4YegC2X2Gq10ooYt81reIoQK9m24VHulMpPNeL/rPVMqg==, tarball: file:vendor/pk-autofill-lexicon-0.0.0-a7b5bb1.tgz}
-    version: 0.0.0-a7b5bb1
+  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz':
+    resolution: {integrity: sha512-sKKVpuU/aA/1Z+Aip/gndC7tNhNWr6i31WqBpspmriuS+YKJnfQkboTg2VQVXeP0AJwmFur2RpfrjVVEuKZBvQ==, tarball: file:vendor/pk-autofill-lexicon-0.1.0.tgz}
+    version: 0.1.0
 
   '@playwright/test@1.64.0':
     resolution: {integrity: sha512-oTN9FNYuN6bqQMwiho6jJKLCG2/QOYCixGXuCjRmzOq23eODeukuY2XiAVoVpAECbuezMt1MHQjAiQxK8F+Y+g==}
@@ -3334,7 +3334,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.0.0-a7b5bb1.tgz': {}
+  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz': {}
 
   '@playwright/test@1.64.0':
     dependencies:

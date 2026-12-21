@@ -99,6 +99,12 @@ export async function until<T>(read: () => Promise<T>, fits: (it: T) => boolean)
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
+/**
+ * For input that makes its own frame or window disappear. The browser never confirms it or reports
+ * an error, so a test has to look at what came of it.
+ */
+export const unlessStuck = (input: Promise<void>): Promise<unknown> =>
+  Promise.race([input.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1_000))]);
 export const outcomeOf = (worker: Worker) =>
   until(
     () => worker.evaluate(() => (globalThis as Scope).harness.outcome),

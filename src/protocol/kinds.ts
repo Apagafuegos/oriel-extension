@@ -11,6 +11,9 @@ export const FIELD_KINDS = [
 ] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
+/** One part of an item. Custom fields are named by the user, see `src/engine/custom-fields.ts`. */
+export type Part = FieldKind | `custom:${string}`;
+
 export const FORM_INTENTS = [
   ...(["sign-in", "sign-up", "change-password", "one-time-code"] as const),
   ...(["payment", "identity", "api-key"] as const),
@@ -21,5 +24,7 @@ export type FormIntent = (typeof FORM_INTENTS)[number];
 export const SKIP_REASONS = [
   ...(["Vetoed", "NotVisible", "Disabled", "ReadOnly", "TooLong"] as const),
   ...(["NoUniqueOption", "FieldGone", "TargetChanged", "ValueRejected"] as const),
+  /** The user did not confirm who they are, which the item asks for. */
+  "NotVerified",
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];

@@ -46,6 +46,24 @@ const attack = v.strictObject({
   outerPage: v.exactOptional(v.string()),
 });
 
+const fieldsSchema = v.record(selector, v.union([fieldKind, v.literal("mustNotFill")]));
+const flow = v.strictObject({
+  stages: v.pipe(
+    v.array(
+      v.strictObject({
+        how: v.picklist(["page", "redirect", "route", "replace", "insert"]),
+        on: v.exactOptional(v.literal("focus")),
+        html: v.pipe(v.string(), v.nonEmpty()),
+        fields: fieldsSchema,
+      }),
+    ),
+    v.nonEmpty(),
+  ),
+  saves: v.exactOptional(
+    v.nullable(v.strictObject({ username: v.string(), password: v.string() })),
+  ),
+});
+
 export const fixtureSchema = v.strictObject({
   id: v.pipe(v.string(), v.regex(/^[a-z]{2}(?:-[a-z0-9]+)+-\d{2}$/)),
   lang: v.picklist(LANGUAGES),
@@ -53,7 +71,7 @@ export const fixtureSchema = v.strictObject({
   expect: v.strictObject({
     intent: v.nullable(intent),
     fields: v.pipe(
-      v.record(selector, v.union([fieldKind, v.literal("mustNotFill")])),
+      fieldsSchema,
       v.check((fields) => Object.keys(fields).length > 0, "A fixture needs at least one field"),
     ),
     otherForms: v.exactOptional(v.record(selector, intent)),
@@ -61,6 +79,7 @@ export const fixtureSchema = v.strictObject({
     submitState: v.exactOptional(v.record(v.string(), v.string())),
   }),
   attack: v.exactOptional(attack),
+  flow: v.exactOptional(flow),
 });
 
 /** Companies whose names tend to slip into made-up pages. */
@@ -75,21 +94,9 @@ export function checkFixture(value: unknown): string[] {
   if (!parsed.success) {
     return parsed.issues.map((issue) => `${v.getDotPath(issue) ?? "fixture"}: ${issue.message}`);
   }
-  const { id, lang, html, expect } = parsed.output;
-  const errors: string[] = [];
+  const { id, lang, html, expect, flow } = parsed.output;
+  const errors = checkHtml(html, expect.fields);
   if (!id.startsWith(`${lang}-`)) errors.push(`id has to start with "${lang}-"`);
-
-  const { elements, fields } = parsePage(html);
-  const selectors = Object.keys(expect.fields);
-  for (const field of fields) {
-    const found = selectors.filter((it) => matches(field, it));
-    if (found.length === 0) errors.push(`${describeField(field)} is missing from expect.fields`);
-    if (found.length > 1) errors.push(`${describeField(field)} is listed ${found.length} times`);
-  }
-  for (const it of selectors) {
-    const count = fields.filter((field) => matches(field, it)).length;
-    if (count !== 1) errors.push(`${it} matches ${count} fields instead of one`);
-  }
 
   const fillable = Object.values(expect.fields).some((kind) => kind !== "mustNotFill");
   if (fillable !== (expect.intent !== null)) {
@@ -99,6 +106,50 @@ export function checkFixture(value: unknown): string[] {
     const kind = expect.fields[it];
     if (kind === undefined) errors.push(`otherForms: ${it} is not in expect.fields`);
     if (kind === "mustNotFill") errors.push(`otherForms: ${it} is mustNotFill`);
+  }
+  if (flow !== undefined) errors.push(...checkFlow(parsed.output));
+  return errors;
+}
+
+/** A flow that stops halfway, or whose description disagrees with itself, would test too little. */
+function checkFlow({ html, expect, flow }: v.InferOutput<typeof fixtureSchema>): string[] {
+  const pages = [{ html, fields: expect.fields }, ...(flow?.stages ?? [])];
+  const errors = (flow?.stages ?? []).flatMap((it, index) =>
+    checkHtml(it.html, it.fields).map((error) => `stages[${index}]: ${error}`),
+  );
+  const kinds = pages.flatMap(({ fields }) =>
+    Object.values(fields).filter((kind) => kind !== "mustNotFill"),
+  );
+  // A code may be split into boxes, which are one step together.
+  const steps = kinds.filter((kind, index) => kind !== "totp" || kinds[index - 1] !== "totp");
+  if (steps.join() !== expect.steps?.join()) errors.push(`expect.steps has to be ${steps}`);
+  let shown = "";
+  for (const [index, { html: next }] of pages.entries()) {
+    const stage = flow?.stages[index - 1];
+    if (stage?.how === "insert" && !/data-slot/.test(shown)) {
+      errors.push(`stages[${index - 1}]: there is no [data-slot]`);
+    }
+    shown = stage?.how === "insert" ? shown + next : next;
+    const after = flow?.stages[index];
+    if (after !== undefined && after.on === undefined && !/data-next/.test(shown)) {
+      errors.push(`stages[${index}]: there is no [data-next] that leads to it`);
+    }
+  }
+  return errors;
+}
+
+function checkHtml(html: string, expected: Fixture["expect"]["fields"]): string[] {
+  const errors: string[] = [];
+  const { elements, fields } = parsePage(html);
+  const selectors = Object.keys(expected);
+  for (const field of fields) {
+    const found = selectors.filter((it) => matches(field, it));
+    if (found.length === 0) errors.push(`${describeField(field)} is missing from expect.fields`);
+    if (found.length > 1) errors.push(`${describeField(field)} is listed ${found.length} times`);
+  }
+  for (const it of selectors) {
+    const count = fields.filter((field) => matches(field, it)).length;
+    if (count !== 1) errors.push(`${it} matches ${count} fields instead of one`);
   }
 
   for (const element of elements) {
@@ -191,6 +242,9 @@ export function checkCorpus(
       .map(
         ({ file, fixture }) => `${file} ${fixture.id}: exactly security fixtures have an attack`,
       ),
+    ...entries
+      .filter(({ category, fixture }) => (category === "flow") !== (fixture.flow !== undefined))
+      .map(({ file, fixture }) => `${file} ${fixture.id}: exactly the category flow has a flow`),
     ...routes.flatMap((it) => checkRoute(it).map((error) => `${it.file} ${it.route.id}: ${error}`)),
   ];
   const seen = new Map<string, string>();

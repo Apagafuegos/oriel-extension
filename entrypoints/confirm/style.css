@@ -1,0 +1,88 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1b1b1f;
+  --muted: #4a4a52;
+  --hover: #f1f1f5;
+  --on: #e6efff;
+  --ring: #0b57d0;
+  --on-ring: #ffffff;
+  --error: #a50e0e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1f;
+    --fg: #f2f2f7;
+    --muted: #b9b9c6;
+    --hover: #26262e;
+    --on: #10315c;
+    --ring: #8ab4f8;
+    --on-ring: #10131a;
+    --error: #ffb4ab;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    0.875rem / 1.45 system-ui,
+    sans-serif;
+}
+.confirm {
+  padding: 1.25rem;
+}
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.0625rem;
+}
+p {
+  margin: 0 0 0.75rem;
+}
+.site {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+button,
+input,
+select {
+  box-sizing: border-box;
+  font: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.button {
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.button:hover {
+  background: var(--hover);
+}
+.button:disabled {
+  color: var(--muted);
+}
+.primary {
+  border-color: var(--ring);
+  background: var(--ring);
+  color: var(--on-ring);
+  font-weight: 600;
+}
+.primary:hover {
+  background: var(--ring);
+}
+.primary:disabled {
+  background: var(--bg);
+}

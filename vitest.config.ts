@@ -26,7 +26,7 @@ export default defineConfig({
       },
       {
         // Real layout, focus and events. Everything that touches the DOM is tested here.
-        plugins: [solid({ include: ["**/entrypoints/**/*.tsx", "**/test/vitest/**/*.tsx"] })],
+        plugins: [solid({ include: ["**/{entrypoints,src,test/vitest}/**/*.tsx"] })],
         resolve: { alias: { "@": root } },
         test: {
           name: "browser",

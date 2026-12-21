@@ -1,5 +1,6 @@
-import { Show } from "solid-js";
-import type { MenuOption } from "@/src/protocol/messages.ts";
+import { createSignal, onCleanup, Show } from "solid-js";
+import { MIN_LEFT_MS, secondsLeft } from "@/src/engine/totp.ts";
+import type { Countdown, MenuOption } from "@/src/protocol/messages.ts";
 
 export interface OptionProps {
   readonly option: MenuOption;
@@ -17,6 +18,27 @@ const ICONS: Record<MenuOption["kind"], string> = {
   totp: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M8 4.6V8l2.4 1.6",
   generated: "M8 2.2 9.4 6.6 13.8 8 9.4 9.4 8 13.8 6.6 9.4 2.2 8 6.6 6.6Z",
 };
+
+/** How long the code lasts. The code itself never comes here. */
+function TimeLeft(props: { readonly countdown: Countdown }) {
+  const [now, setNow] = createSignal(Date.now());
+  const timer = setInterval(() => setNow(Date.now()), 1_000);
+  onCleanup(() => clearInterval(timer));
+  const period = () => props.countdown.periodSeconds * 1_000;
+  /** The menu can stay open for longer than one code. */
+  const left = () => {
+    const { validUntil, periodSeconds } = props.countdown;
+    const passed = Math.max(0, Math.ceil((now() - validUntil) / period()));
+    return secondsLeft({ validUntil: validUntil + passed * period(), periodSeconds }, now());
+  };
+  return (
+    <span
+      class="countdown"
+      classList={{ ending: left() * 1_000 <= MIN_LEFT_MS }}
+      aria-hidden="true"
+    >{`${left()} s`}</span>
+  );
+}
 
 /** One row. The frame decides about pointer and keys, this only paints. */
 export function Option(props: OptionProps) {
@@ -41,6 +63,9 @@ export function Option(props: OptionProps) {
           <span class="saved">{`Saved for ${props.option.savedHost}`}</span>
         </Show>
       </span>
+      <Show when={props.option.countdown}>
+        {(countdown) => <TimeLeft countdown={countdown()} />}
+      </Show>
     </div>
   );
 }
