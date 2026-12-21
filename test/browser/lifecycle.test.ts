@@ -134,6 +134,18 @@ describe("activation", () => {
     expect(lifecycle.form?.intent).toBe("sign-up");
   });
 
+  it("notices a field that is reached from a button in the same shadow root", async () => {
+    render(`<x-a id="h"><template shadowrootmode="open"><button id="b">Open</button>
+      <dialog id="d">${LOGIN}</dialog></template></x-a>`);
+    start();
+    $("#h >>> #b").addEventListener("click", () => $<HTMLDialogElement>("#h >>> #d").showModal());
+    await userEvent.click($("#h >>> #b"));
+    // `showModal` moves the focus itself, and the window hears of neither step.
+    expect(events).toContain("focused a username");
+    await userEvent.keyboard("{Tab}");
+    expect(events.at(-1)).toBe("focused p currentPassword");
+  });
+
   it("follows focus inside a shadow root, which the window does not see", async () => {
     render(`<x-a id="h"><template shadowrootmode="open">${LOGIN}</template></x-a>`);
     start();
