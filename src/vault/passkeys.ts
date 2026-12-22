@@ -1,5 +1,6 @@
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type {
+  MenuOption,
   PasskeyOption,
   PasskeyQuestion,
   Payload,
@@ -11,7 +12,7 @@ import type { ContentSender } from "@/src/protocol/sender.ts";
 import type { CredentialJson } from "@/src/webauthn/channel.ts";
 import type { Confirmations } from "./confirm.ts";
 import type { Core } from "./core.ts";
-import type { Items } from "./items.ts";
+import type { Items, SavedPasskey } from "./items.ts";
 import type { Mutations } from "./mutations.ts";
 
 // Passkeys for websites. The page says what it wants, the browser says who the page is, and the
@@ -57,6 +58,25 @@ interface Prompt {
   outcome: WebAuthnOutcome;
 }
 
+/** A sign-in that waits until the user chooses a passkey next to a field. */
+interface Waiting {
+  readonly document: WebDocument;
+  readonly party: Party;
+  readonly wanted: Payload<"webauthn/get">["options"];
+  readonly request: Request;
+  /** What the menu has offered, by the name of the option. */
+  readonly offered: Map<string, SavedPasskey>;
+  readonly settle: (outcome: WebAuthnOutcome) => void;
+}
+/** A passkey that was added without a question. */
+export interface Upgrade {
+  readonly tabId: number;
+  /** Of the item. */
+  readonly name: string;
+  readonly username: string;
+  readonly undo: () => Promise<void>;
+}
+
 /** What the module answers, in the form of the standard. */
 interface Created {
   readonly credential_id: string;
@@ -87,7 +107,7 @@ const outcomeWith = (
 
 export interface PasskeysOptions {
   readonly loadCore: () => Promise<Pick<Core, "webauthn_validate_rp_id">>;
-  readonly items: Pick<Items, "passkeysFor" | "isProtected" | "sign" | "suggest">;
+  readonly items: Pick<Items, "passkeysFor" | "isProtected" | "sign" | "suggest" | "removePasskey">;
   readonly mutations: Pick<Mutations, "createPasskey">;
   readonly confirmations: Pick<Confirmations, "ask" | "isBusy">;
   readonly isLocked: () => Promise<boolean>;
@@ -97,15 +117,22 @@ export interface PasskeysOptions {
   /** Compares a password with that of the open vault. */
   readonly prove: (password: string) => Promise<Proof>;
   readonly now: () => number;
+  /** What the menu of a document can offer has changed. */
+  readonly onOffers: (sender: ContentSender, isMore: boolean) => void;
+  /** The login whose password was just filled in this tab, if the user allows upgrades. */
+  readonly upgradable: (sender: ContentSender) => Promise<string | null>;
+  readonly onUpgraded: (upgrade: Upgrade) => void;
 }
 
 export function createPasskeys(options: PasskeysOptions) {
   const { loadCore, items, mutations, confirmations, isLocked, isSignedOut } = options;
   const requests = new Map<ClientPort, Map<string, Request>>();
   const prompts = new Map<string, Prompt>();
+  const waiting = new Map<ClientPort, Waiting>();
   /** The request that has the attention of the user. A page cannot replace it by another one. */
   let current: Request | null = null;
   let messages = 0;
+  let offers = 0;
 
   /** `null` if only the browser can judge the request, for example one for a related origin. */
   async function identify(sender: ContentSender, rpId?: string): Promise<Party | null> {
@@ -183,7 +210,8 @@ export function createPasskeys(options: PasskeysOptions) {
 
   async function ask(
     document: WebDocument,
-    requestId: string,
+    /** `null` if the page script waits without a limit. */
+    requestId: string | null,
     request: Request,
     question: Omit<PasskeyQuestion, "options" | "isVerified">,
     choices: readonly Choice[],
@@ -191,7 +219,7 @@ export function createPasskeys(options: PasskeysOptions) {
   ): Promise<WebAuthnOutcome> {
     // The page has given up, and the browser has taken over.
     if (request.isCancelled) return NATIVE;
-    announce(document, requestId);
+    if (requestId !== null) announce(document, requestId);
     let name = "";
     const prompt: Prompt = {
       ...{ choices, answer: () => {}, isVerified: hasUnlocked, running: null },
@@ -232,27 +260,91 @@ export function createPasskeys(options: PasskeysOptions) {
     ...{ site, origin, ...(topOrigin === undefined ? {} : { topOrigin }) },
   });
   const wantsSecurityKey = (hints: readonly string[] = []) => hints[0] === "security-key";
+  const canCreate = (wanted: Payload<"webauthn/create">["options"]): boolean => {
+    const algorithms = wanted.pubKeyCredParams.map(({ alg }) => alg);
+    return (
+      wanted.authenticatorSelection?.authenticatorAttachment !== "cross-platform" &&
+      !wantsSecurityKey(wanted.hints) &&
+      // Only a security key can prove to an employer which one it is.
+      wanted.attestation !== "enterprise" &&
+      (algorithms.length === 0 || algorithms.some((it) => ALGORITHMS.includes(it)))
+    );
+  };
+  const isSameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const stopIfCancelled = (request: Request) => {
     if (request.isCancelled) throw new ProtocolError("NotFound");
   };
+
+  /** Resolves only after the passkey is stored. */
+  async function storeIn(
+    home: Parameters<Mutations["createPasskey"]>[0],
+    party: Party,
+    { challenge, rp, user, pubKeyCredParams, extensions }: Payload<"webauthn/create">["options"],
+    isVerified: boolean,
+  ): Promise<WebAuthnOutcome> {
+    const response = await mutations.createPasskey(home, {
+      ...{ ...clientData(party, challenge), rp_id: party.site, rp_name: rp.name },
+      ...{ user_handle: user.id, user_name: user.name, user_display_name: user.displayName },
+      algorithms: pubKeyCredParams.map(({ alg }) => alg),
+      // Always discoverable, which a site has to accept even if it would rather not have it.
+      ...{ user_verified: isVerified, discoverable: true },
+    });
+    const it = JSON.parse(response) as Created;
+    return outcomeWith(
+      it.credential_id,
+      {
+        ...{ clientDataJSON: it.client_data_json, authenticatorData: it.authenticator_data },
+        ...{ attestationObject: it.attestation_object, transports: ["internal", "hybrid"] },
+        ...{ publicKey: it.public_key, publicKeyAlgorithm: it.public_key_algorithm },
+      },
+      extensions?.credProps === true ? { credProps: { rk: true } } : {},
+    );
+  }
+
+  /**
+   * The site offers a passkey right after a sign-in with a password. It gets one without a
+   * question, but only if the user has turned that on, and only for the login that was filled.
+   */
+  async function upgrade(
+    { sender }: WebDocument,
+    party: Party,
+    wanted: Payload<"webauthn/create">["options"],
+    request: Request,
+  ): Promise<WebAuthnOutcome> {
+    const { user, excludeCredentials = [], authenticatorSelection } = wanted;
+    if (sender.frameId !== 0 || (await isLocked())) return NATIVE;
+    // Nobody is there to verify.
+    if (authenticatorSelection?.userVerification === "required") return NATIVE;
+    const itemId = await options.upgradable(sender);
+    if (itemId === null) return NATIVE;
+    const login = (await items.suggest(party.origin)).find((it) => it.itemId === itemId);
+    if (login?.itemType !== "login" || !isSameName(login.subtitle, user.name)) return NATIVE;
+    if (await items.isProtected(itemId)) return NATIVE;
+    const existing = await items.passkeysFor(party.site);
+    const hasOne = existing.some(
+      ({ credentialId, username }) =>
+        excludeCredentials.some(({ id }) => id === credentialId) || isSameName(username, user.name),
+    );
+    if (hasOne || request.isCancelled) return NATIVE;
+    const outcome = await storeIn({ itemId }, party, wanted, false);
+    const credentialId = outcome.outcome === "credential" ? String(outcome.credential["id"]) : "";
+    options.onUpgraded({
+      ...{ tabId: sender.tabId, name: login.name, username: login.subtitle },
+      undo: () => items.removePasskey(itemId, credentialId),
+    });
+    return outcome;
+  }
 
   async function create(
     { requestId, mediation, options: wanted }: Payload<"webauthn/create">,
     document: WebDocument,
     request: Request,
   ): Promise<WebAuthnOutcome> {
-    const { rp, user, pubKeyCredParams, authenticatorSelection: selection = {} } = wanted;
-    const algorithms = pubKeyCredParams.map(({ alg }) => alg);
-    const isPossible =
-      mediation === "optional" &&
-      selection.authenticatorAttachment !== "cross-platform" &&
-      !wantsSecurityKey(wanted.hints) &&
-      // Only a security key can prove to an employer which one it is.
-      wanted.attestation !== "enterprise" &&
-      (algorithms.length === 0 || algorithms.some((it) => ALGORITHMS.includes(it)));
-    if (!isPossible) return NATIVE;
+    if (!canCreate(wanted)) return NATIVE;
+    const { rp, user } = wanted;
     const party = await identify(document.sender, rp.id);
     if (party === null) return NATIVE;
+    if (mediation === "conditional") return upgrade(document, party, wanted, request);
     const begun = await begin(document, requestId, request);
     if (begun === null) return NATIVE;
 
@@ -276,26 +368,11 @@ export function createPasskeys(options: PasskeysOptions) {
 
     const store =
       (home: Parameters<Mutations["createPasskey"]>[0]) =>
-      async (isVerified: boolean): Promise<WebAuthnOutcome> => {
+      (isVerified: boolean): Promise<WebAuthnOutcome> => {
         stopIfCancelled(request);
-        const response = await mutations.createPasskey(home, {
-          ...{ ...clientData(party, wanted.challenge), rp_id: site, rp_name: rp.name, algorithms },
-          ...{ user_handle: user.id, user_name: user.name, user_display_name: user.displayName },
-          // Always discoverable, which a site has to accept even if it would rather not have it.
-          ...{ user_verified: isVerified, discoverable: true },
-        });
-        const it = JSON.parse(response) as Created;
-        return outcomeWith(
-          it.credential_id,
-          {
-            ...{ clientDataJSON: it.client_data_json, authenticatorData: it.authenticator_data },
-            ...{ attestationObject: it.attestation_object, transports: ["internal", "hybrid"] },
-            ...{ publicKey: it.public_key, publicKeyAlgorithm: it.public_key_algorithm },
-          },
-          wanted.extensions?.credProps === true ? { credProps: { rk: true } } : {},
-        );
+        return storeIn(home, party, wanted, isVerified);
       };
-    const isRequired = selection.userVerification === "required";
+    const isRequired = wanted.authenticatorSelection?.userVerification === "required";
     const logins = (await items.suggest(origin))
       .filter(({ itemType }) => itemType === "login")
       .slice(0, MAX_LOGINS);
@@ -315,8 +392,8 @@ export function createPasskeys(options: PasskeysOptions) {
       ...{ optionId: NEW_LOGIN, kind: "new-login", name: site, username: user.name },
       ...{ needsVerification: isRequired, run: store({ newItem }) },
     };
-    const isSame = ({ username }: Choice) => username.toLowerCase() === user.name.toLowerCase();
-    const suggested = choices.find(isSame)?.optionId ?? NEW_LOGIN;
+    const suggested =
+      choices.find(({ username }) => isSameName(username, user.name))?.optionId ?? NEW_LOGIN;
     return ask(
       ...([document, requestId, request, { ...question, passkey: "create", suggested }] as const),
       ...([[...choices, newLogin], begun.hasUnlocked] as const),
@@ -328,51 +405,80 @@ export function createPasskeys(options: PasskeysOptions) {
     document: WebDocument,
     request: Request,
   ): Promise<WebAuthnOutcome> {
-    if (mediation === "silent" || mediation === "conditional") return NATIVE;
-    if (wantsSecurityKey(wanted.hints)) return NATIVE;
+    if (mediation === "silent" || wantsSecurityKey(wanted.hints)) return NATIVE;
     const party = await identify(document.sender, wanted.rpId);
-    if (party === null) return NATIVE;
+    if (party === null || request.isCancelled) return NATIVE;
+    if (mediation === "conditional") return wait({ document, party, wanted, request });
     const begun = await begin(document, requestId, request);
     if (begun === null) return NATIVE;
 
-    const allowed = (wanted.allowCredentials ?? []).map(({ id }) => id);
-    const found = (await items.passkeysFor(party.site)).filter(
-      ({ credentialId, isDiscoverable }) =>
-        allowed.length === 0 ? isDiscoverable : allowed.includes(credentialId),
-    );
+    const found = await fitting(party, wanted);
     if (found.length === 0) return NATIVE;
-    const choices = await Promise.all(
+    const choices = await choicesFor(found, party, wanted, request);
+    const question = { ...about(party), passkey: "get" } as const;
+    return ask(document, requestId, request, question, choices, begun.hasUnlocked);
+  }
+
+  /** The passkeys that a site accepts for a sign-in. */
+  const fitting = async (
+    { site }: Party,
+    { allowCredentials = [] }: Payload<"webauthn/get">["options"],
+  ): Promise<SavedPasskey[]> =>
+    (await items.passkeysFor(site)).filter(({ credentialId, isDiscoverable }) =>
+      allowCredentials.length === 0
+        ? isDiscoverable
+        : allowCredentials.some(({ id }) => id === credentialId),
+    );
+  const choicesFor = (
+    found: readonly SavedPasskey[],
+    party: Party,
+    { challenge, allowCredentials = [], userVerification }: Payload<"webauthn/get">["options"],
+    request: Request,
+  ): Promise<Choice[]> =>
+    Promise.all(
       found.map(
         async ({ itemId, name, username, credentialId }, at): Promise<Choice> => ({
           ...{ optionId: `k${at}`, kind: "passkey", name, username },
-          needsVerification:
-            wanted.userVerification === "required" || (await items.isProtected(itemId)),
+          needsVerification: userVerification === "required" || (await items.isProtected(itemId)),
           async run(isVerified) {
             stopIfCancelled(request);
             const response = await items.sign(itemId, credentialId, {
-              ...{ ...clientData(party, wanted.challenge), rp_id: party.site },
-              ...{ allow_credentials: allowed, user_verified: isVerified },
+              ...{ ...clientData(party, challenge), rp_id: party.site, user_verified: isVerified },
+              allow_credentials: allowCredentials.map(({ id }) => id),
             });
             const it = JSON.parse(response) as Signed;
-            return outcomeWith(
-              it.credential_id,
-              {
-                ...{
-                  clientDataJSON: it.client_data_json,
-                  authenticatorData: it.authenticator_data,
-                },
-                ...{ signature: it.signature },
-                ...(it.user_handle === null ? {} : { userHandle: it.user_handle }),
-              },
-              {},
-            );
+            const { authenticator_data: authenticatorData, signature } = it;
+            const userHandle = it.user_handle === null ? {} : { userHandle: it.user_handle };
+            const parts = { clientDataJSON: it.client_data_json, authenticatorData, signature };
+            return outcomeWith(it.credential_id, { ...parts, ...userHandle }, {});
           },
         }),
       ),
     );
-    const question = { ...about(party), passkey: "get" } as const;
-    return ask(document, requestId, request, question, choices, begun.hasUnlocked);
+
+  /** Keeps a sign-in open for the inline menu. The browser offers its own passkeys meanwhile. */
+  async function wait(
+    it: Pick<Waiting, "document" | "party" | "wanted" | "request">,
+  ): Promise<WebAuthnOutcome> {
+    const { sender, port } = it.document;
+    const outcome = await new Promise<WebAuthnOutcome>((settle) => {
+      it.request.close = () => settle(NATIVE);
+      waiting.get(port)?.settle(NATIVE);
+      waiting.set(port, { ...it, settle, offered: new Map() });
+      options.onOffers(sender, true);
+    });
+    if (waiting.get(port)?.request === it.request) waiting.delete(port);
+    // The page may have withdrawn it while its passkeys are on the screen.
+    options.onOffers(sender, false);
+    return outcome;
   }
+  /** The scripts of a document have a port each, so the browser's names for it are compared. */
+  const waitingIn = (sender: ContentSender): Waiting | undefined =>
+    [...waiting.values()].find(({ document: { sender: it } }) =>
+      (["tabId", "frameId", "documentId", "origin"] as const).every(
+        (key) => it[key] === sender[key],
+      ),
+    );
 
   const handlers = {
     "webauthn/create": (payload, document) =>
@@ -413,6 +519,44 @@ export function createPasskeys(options: PasskeysOptions) {
     "passkey/acknowledge": ({ id }) => finish(find(id), denied("InvalidStateError")),
   } satisfies Handlers;
 
-  return { handlers };
+  return {
+    handlers,
+
+    /** What the inline menu of a document can offer. Empty unless its page asked for that. */
+    async offersFor(sender: ContentSender): Promise<MenuOption[]> {
+      const it = waitingIn(sender);
+      if (it === undefined) return [];
+      return (await fitting(it.party, it.wanted)).map((passkey) => {
+        const optionId = `passkey-${++offers}`;
+        it.offered.set(optionId, passkey);
+        const { name: title, username: subtitle } = passkey;
+        return { optionId, kind: "passkey", title, subtitle };
+      });
+    },
+    /**
+     * The user chose one of them. Asks in the window if they have to verify, or if the menu could
+     * not prove that they saw it. Whatever they decide there, the page only hears of a success.
+     */
+    async choose(sender: ContentSender, optionId: string, isProven: boolean): Promise<void> {
+      const it = waitingIn(sender);
+      const passkey = it?.offered.get(optionId);
+      if (it === undefined || passkey === undefined) return;
+      const { document, party, wanted, request } = it;
+      const choices = await choicesFor([passkey], party, wanted, request);
+      let outcome = NATIVE;
+      if (isProven && choices[0]?.needsVerification === false) {
+        outcome = await choices[0].run(false);
+      } else if (current === null && !confirmations.isBusy() && !request.isCancelled) {
+        current = request;
+        const question = { ...about(party), passkey: "get" } as const;
+        const close = request.close;
+        outcome = await ask(document, null, request, question, choices, false);
+        if (current === request) current = null;
+        request.close = close;
+        if (request.isCancelled) close();
+      }
+      if (outcome.outcome === "credential") it.settle(outcome);
+    },
+  };
 }
 export type Passkeys = ReturnType<typeof createPasskeys>;

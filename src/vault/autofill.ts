@@ -19,6 +19,7 @@ import type {
   SiteRules,
 } from "@/src/protocol/messages.ts";
 import type { ClientPort, Handlers } from "@/src/protocol/router.ts";
+import type { ContentSender } from "@/src/protocol/sender.ts";
 import type { CompleteCandidate } from "./candidates.ts";
 import { fillOtherFrames } from "./card-frames.ts";
 import { createContinuations } from "./continuation.ts";
@@ -32,10 +33,10 @@ import {
 } from "./fill.ts";
 import type { GeneratorHistory } from "./generator-history.ts";
 import { createMenus } from "./menu.ts";
-import { createNotices } from "./notice.ts";
+import { createNotices, type NoticeRequest } from "./notice.ts";
 import { compareLogins, createSaveDetection, type SavedLogin } from "./save.ts";
 import type { SiteSettingsStore } from "./site-settings.ts";
-import type { StorageArea } from "./storage.ts";
+import { createTabStore, type StorageArea } from "./storage.ts";
 import type { TargetRequest } from "./target.ts";
 
 // Everything that happens between a page and the vault. The parts decide for themselves. This file
@@ -82,6 +83,12 @@ export interface AutofillOptions
   readonly quirks: readonly Quirk[];
   /** `storage.session` */
   readonly session: StorageArea;
+  /** Passkeys that a page wants to have offered next to its fields. */
+  readonly passkeys?: {
+    offersFor(sender: ContentSender): Promise<readonly MenuOption[]>;
+    /** `isProven` says whether the menu could prove that the user saw it. */
+    choose(sender: ContentSender, optionId: string, isProven: boolean): Promise<void>;
+  };
   readonly wakeAt: (name: string, time: number | null) => void;
   /** Copies and clears again later, see the clipboard settings. */
   readonly copy: (text: string) => Promise<void>;
@@ -94,8 +101,17 @@ interface Focus {
   readonly kind: FieldKind;
   readonly intent: FormIntent;
   readonly limits: PasswordLimits;
+  /** The page wants passkeys to be offered here. */
+  readonly webauthn: boolean;
+}
+/** A password that was filled a short time ago. */
+interface FilledLogin {
+  readonly itemId: string;
+  readonly origin: string;
+  readonly expiresAt: number;
 }
 
+const RECENT_MS = 5 * 60_000;
 const GENERATED = "generated";
 const NEW_PASSWORDS = ["newPassword", "confirmPassword"] as const;
 const IDENTIFIERS: readonly FieldKind[] = ["username", "email", "phone"];
@@ -120,6 +136,7 @@ export function createAutofill(options: AutofillOptions) {
   const documents = createDocuments(options);
   const notices = createNotices(documents);
   const menus = createMenus();
+  const recent = createTabStore<FilledLogin>({ ...background, key: "filled" });
   const focuses = new Map<ClientPort, Focus>();
   const steps = new WeakMap<ClientPort, QuirkResult["step"]>();
   const expect = (document: FillDocument) =>
@@ -245,6 +262,11 @@ export function createAutofill(options: AutofillOptions) {
         ...{ fill: fills.fill, documents },
       });
     }
+    const { origin } = document.sender;
+    const hasPassword = outcome.status === "done" && outcome.filled.includes("currentPassword");
+    if (hasPassword && origin !== null && request.source === undefined) {
+      await recent.set(tabId, { itemId, origin, expiresAt: now() + RECENT_MS });
+    }
     let isCodeCopied = false;
     if (item?.purpose === "login" && request.source === undefined) {
       const { continueSignIn, copyTotpAfterFill } = await settings();
@@ -350,7 +372,10 @@ export function createAutofill(options: AutofillOptions) {
     const { inlineMenu, accessibleMenu: accessible } = await settings();
     if (!inlineMenu || (await sites.get(hostOf(sender.origin))).suggestionsOff) return;
     const isLocked = await vault.isLocked();
-    const found = isLocked ? [] : await optionsFor(document, focus);
+    const offered =
+      (isLocked || !focus.webauthn ? [] : await options.passkeys?.offersFor(sender)) ?? [];
+    const found = isLocked ? [] : [...offered, ...(await optionsFor(document, focus))];
+    const isPasskey = (id: string) => offered.some(({ optionId }) => optionId === id);
     // The user may be somewhere else by now.
     if (focuses.get(port) !== focus) return;
     menus.open({
@@ -360,10 +385,14 @@ export function createAutofill(options: AutofillOptions) {
         ...{ options: found, accessible },
       },
       onChosen(itemId) {
-        if (itemId === GENERATED) void generate(document, focus);
+        if (isPasskey(itemId)) void options.passkeys?.choose(sender, itemId, true);
+        else if (itemId === GENERATED) void generate(document, focus);
         else void fill({ document, itemId, fieldRef: focus.fieldRef, mode: "user" });
       },
-      onHandoff: (itemId) => openChooser(sender.tabId, itemId),
+      onHandoff(itemId) {
+        if (isPasskey(itemId)) void options.passkeys?.choose(sender, itemId, false);
+        else openChooser(sender.tabId, itemId);
+      },
     });
   }
 
@@ -499,11 +528,11 @@ export function createAutofill(options: AutofillOptions) {
       documents.ready(document, path);
       return null;
     },
-    "field/focused": ({ fieldRef, kinds, intent, limits = {} }, document) => {
+    "field/focused": ({ fieldRef, kinds, intent, webauthn, limits = {} }, document) => {
       documents.seen(document);
       const [first] = kinds;
       if (first === undefined) return null;
-      const focus = { fieldRef, kind: first.kind, intent, limits };
+      const focus = { fieldRef, kind: first.kind, intent, limits, webauthn };
       // The latest one is the last in the map.
       focuses.delete(document.port);
       focuses.set(document.port, focus);
@@ -546,6 +575,22 @@ export function createAutofill(options: AutofillOptions) {
     fill,
     fillBest,
     documents,
+    notify: (request: NoticeRequest) => notices.show(request),
+    /** The login whose password was filled in this tab and for this origin a short time ago. */
+    async recentlyFilled({ tabId, origin }: ContentSender): Promise<string | null> {
+      const it = await recent.get(tabId);
+      return it !== undefined && it.origin === origin ? it.itemId : null;
+    },
+    /** A page has begun or stopped to wait for a passkey. */
+    offersChanged({ tabId, frameId, origin }: ContentSender, isMore: boolean): void {
+      for (const document of documents.inTab(tabId)) {
+        const { sender, port } = document;
+        const focus = focuses.get(port);
+        if (sender.frameId !== frameId || sender.origin !== origin || !focus?.webauthn) continue;
+        // Without a menu, nothing has to disappear.
+        if (isMore || menus.isOpen(document)) void offerMenu(document, focus);
+      }
+    },
     async contextMenu(id: string | number, tabId: number, frameId: number): Promise<void> {
       const command = readMenuCommand(id);
       if (command !== null) await runMenuCommand(command, tabId, frameId);
@@ -558,13 +603,13 @@ export function createAutofill(options: AutofillOptions) {
     },
     async tabClosed(tabId: number): Promise<void> {
       notices.close(tabId);
-      await Promise.all([saves.drop(tabId), continuations.end(tabId)]);
+      await Promise.all([saves.drop(tabId), continuations.end(tabId), recent.delete(tabId)]);
     },
     /** The vault was locked. Nothing that came from it or was meant for it may stay. */
     async locked(): Promise<void> {
       menus.closeAll();
       notices.closeAll();
-      await Promise.all([saves.clear(), continuations.clear()]);
+      await Promise.all([saves.clear(), continuations.clear(), recent.clear()]);
     },
     async unlocked(): Promise<void> {
       await Promise.all(documents.all().map(sendRules));
@@ -574,6 +619,7 @@ export function createAutofill(options: AutofillOptions) {
       for (const sweep of [saves.sweep, continuations.sweep]) {
         if (sweep.name === name) await sweep.run();
       }
+      if (recent.name === name) await recent.sweep();
     },
   };
 }

@@ -486,6 +486,23 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       );
     },
 
+    /** The site keeps its half, which is of no use without this one. */
+    async removePasskey(itemId: string, credentialId: string): Promise<void> {
+      const { revision: expectedRevision } = await openOrThrow(itemId);
+      await mutations.save({
+        ...{ itemId, expectedRevision },
+        item(before) {
+          const item = JSON.parse(before ?? "") as VaultItem;
+          const { login } = item.data;
+          const passkeys = login?.passkeys?.filter((it) => it.credential_id !== credentialId);
+          return JSON.stringify({
+            ...{ ...item, item_version: item.item_version + 1, updated_at: now() },
+            data: { login: { ...login, passkeys } },
+          });
+        },
+      });
+    },
+
     /** Every word has to occur. Items whose name starts with the query come first. */
     async search(query: string, offset: number, limit: number) {
       const { sorted } = await load();

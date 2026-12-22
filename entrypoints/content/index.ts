@@ -28,6 +28,7 @@ export default defineUnlistedScript(() => {
     frameUrl: browser.runtime.getURL("/notice.html"),
     origin: browser.runtime.getURL("/"),
     send: target.send,
+    onEntered: () => menu.close("dismissed"),
   });
   const menu = createMenu({
     frameUrl: browser.runtime.getURL("/menu.html"),

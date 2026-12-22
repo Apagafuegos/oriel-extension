@@ -9,7 +9,7 @@ import { type Core, loadCore } from "../../src/vault/core.ts";
 import { createItems } from "../../src/vault/items.ts";
 import { createMutations } from "../../src/vault/mutations.ts";
 import { NetError } from "../../src/vault/net.ts";
-import { createPasskeys } from "../../src/vault/passkeys.ts";
+import { createPasskeys, type Upgrade } from "../../src/vault/passkeys.ts";
 import type { CredentialJson } from "../../src/webauthn/channel.ts";
 import { sessionBlob } from "../vitest/support/session-blob.ts";
 import {
@@ -57,7 +57,13 @@ function open() {
     },
     isLocked: async () => isLocked,
   };
-  const state = { isSignedOut: false, unlocks: true, unlockWindows: 0 };
+  const state = {
+    ...{ isSignedOut: false, unlocks: true, unlockWindows: 0 },
+    /** The login that was just filled. */
+    filled: null as string | null,
+  };
+  const upgrades: Upgrade[] = [];
+  const onOffers = vi.fn();
   const cache = createCache(DATABASE, () => items.changed());
   const request = async () => {
     throw new NetError(0);
@@ -83,6 +89,8 @@ function open() {
     },
     prove: async (password) => ({ isConfirmed: password === RIGHT, retryAt: null }),
     now: () => Date.now(),
+    ...{ onOffers, onUpgraded: (it) => void upgrades.push(it) },
+    upgradable: async () => state.filled,
   });
   const { handlers } = passkeys;
 
@@ -105,6 +113,9 @@ function open() {
     };
     return {
       events,
+      offers: () => passkeys.offersFor(document.sender),
+      choose: (optionId: string, isProven = true) =>
+        passkeys.choose(document.sender, optionId, isProven),
       leave: () => gone.forEach((run) => void run()),
       cancel: (requestId = "w1") => handlers["webauthn/cancel"]({ requestId }, document),
       create: (more: Partial<Create> = {}, mediation: "optional" | "conditional" = "optional") =>
@@ -115,7 +126,7 @@ function open() {
       get: (
         more: Partial<Get> = {},
         requestId = "w1",
-        mediation: "optional" | "silent" = "optional",
+        mediation: "optional" | "silent" | "conditional" = "optional",
       ) =>
         handlers["webauthn/get"](
           {
@@ -166,7 +177,7 @@ function open() {
   const expected = { challenge: CHALLENGE, origin: ORIGIN, rpId: "shop.example" };
   return {
     ...{ state, cache, items, mutations, confirmations, windows, connect, prompt, save, register },
-    expected,
+    ...{ expected, upgrades, onOffers },
   };
 }
 function credentialOf(outcome: WebAuthnOutcome): CredentialJson {
@@ -475,6 +486,117 @@ describe("webauthn: the way back to the browser", () => {
       expect(await cache.queue()).toEqual([]);
     },
   );
+});
+
+describe("webauthn: next to a field", () => {
+  const waitForOffers = async (page: { offers(): Promise<readonly { optionId: string }[]> }) => {
+    await vi.waitFor(async () => expect(await page.offers()).not.toEqual([]));
+    return (await page.offers())[0]?.optionId ?? "";
+  };
+
+  it("signs in with the chosen passkey, without a window", async () => {
+    const { connect, register, windows, expected, onOffers } = open();
+    const { credential, publicKey } = await register();
+    const page = connect();
+    const result = page.get({}, "w1", "conditional");
+    const optionId = await waitForOffers(page);
+    expect(onOffers).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: 1 }), true);
+    expect(await page.offers()).toMatchObject([{ kind: "passkey", subtitle: "jane" }]);
+    // Other documents do not get them, although they are at the same site.
+    expect(await connect({ frameId: 4 }).offers()).toEqual([]);
+    expect(await connect({ tabId: 2 }).offers()).toEqual([]);
+    await page.choose(optionId);
+    const signed = credentialOf(await result);
+    expect(signed.id).toBe(credential.id);
+    expect(await verifySignIn(signed, { ...expected, publicKey })).toMatchObject({ uv: false });
+    expect(onOffers).toHaveBeenLastCalledWith(expect.anything(), false);
+    expect(await page.offers()).toEqual([]);
+    expect(windows).toHaveLength(1);
+    expect(page.events).toEqual([]);
+  });
+
+  it.each([
+    ["the site requires verification", { userVerification: "required" as const }, true],
+    ["the menu could not prove that it was seen", {}, false],
+  ])("asks in the window when %s", async (_, more, isProven) => {
+    const { connect, prompt, register } = open();
+    await register();
+    const page = connect();
+    const result = page.get(more, "w1", "conditional");
+    const optionId = await waitForOffers(page);
+    const refused = page.choose(optionId, isProven);
+    (await prompt(2)).close();
+    await refused;
+    // Still possible, because the page did not hear of it.
+    void page.choose(optionId, isProven);
+    const window = await prompt(3);
+    expect(window.question).toMatchObject({ passkey: "get", site: "shop.example" });
+    await window.verify(RIGHT);
+    await window.choose(window.question.options[0]?.optionId ?? "");
+    credentialOf(await result);
+  });
+
+  it("ends when the page withdraws the request, also while the window is open", async () => {
+    const { connect, prompt, register, confirmations } = open();
+    await register();
+    const page = connect();
+    const result = page.get({ userVerification: "required" }, "w1", "conditional");
+    const optionId = await waitForOffers(page);
+    void page.choose(optionId);
+    await prompt(2);
+    page.cancel();
+    expect(await result).toEqual(NATIVE);
+    expect(confirmations.isBusy()).toBe(false);
+    expect(await page.offers()).toEqual([]);
+    await page.choose(optionId);
+    expect(confirmations.isBusy()).toBe(false);
+  });
+
+  it("offers nothing for a site that the browser has to judge", async () => {
+    const { connect } = open();
+    const page = connect();
+    expect(await page.get({ rpId: "other.example" }, "w1", "conditional")).toEqual(NATIVE);
+  });
+});
+
+describe("webauthn: after a sign-in with a password", () => {
+  it("adds a passkey to the login that was filled, tells the user, and can undo it", async () => {
+    const { connect, save, state, items, windows, upgrades, expected } = open();
+    const id = await save("Jane");
+    state.filled = id;
+    const credential = credentialOf(await connect().create({}, "conditional"));
+    const { flags } = await verifyCreation(credential, expected);
+    expect(flags.uv).toBe(false);
+    expect(windows).toEqual([]);
+    expect(upgrades).toMatchObject([{ tabId: 1, name: "Shop", username: "Jane" }]);
+    expect(await items.passkeysFor("shop.example")).toMatchObject([{ itemId: id }]);
+    // The site asks again, which must not add another one.
+    expect(await connect().create({}, "conditional")).toEqual(NATIVE);
+    await upgrades[0]?.undo();
+    expect(await items.passkeysFor("shop.example")).toEqual([]);
+    expect(await items.reveal(id, "/data/login/password")).toEqual({ value: "secret" });
+  });
+
+  it("does nothing if anything does not fit", async () => {
+    const { connect, save, state, cache } = open();
+    const id = await save("jane");
+    // Turned off, or nothing was filled.
+    expect(await connect().create({}, "conditional")).toEqual(NATIVE);
+    state.filled = id;
+    const user = { ...creation.user, name: "somebody" };
+    expect(await connect().create({ user }, "conditional")).toEqual(NATIVE);
+    const authenticatorSelection = { userVerification: "required" } as const;
+    expect(await connect().create({ authenticatorSelection }, "conditional")).toEqual(NATIVE);
+    const frame = connect({ frameId: 3 });
+    expect(await frame.create({}, "conditional")).toEqual(NATIVE);
+    state.filled = await save("jane", { reprompt: true });
+    expect(await connect().create({}, "conditional")).toEqual(NATIVE);
+    state.filled = id;
+    isLocked = true;
+    expect(await connect().create({}, "conditional")).toEqual(NATIVE);
+    expect(state.unlockWindows).toBe(0);
+    expect(await cache.queue()).toHaveLength(2);
+  });
 });
 
 it("webauthn: the test's own encoding works both ways", () => {

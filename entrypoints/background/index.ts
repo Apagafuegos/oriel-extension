@@ -165,11 +165,32 @@ export default defineBackground(() => {
     quirks: lexicon.quirks as readonly Quirk[],
     registrableDomain: (host) => core?.registrable_domain(host) ?? null,
     openChooser: (tabId) => void openPopup(tabId).catch(onError),
+    passkeys: {
+      offersFor: (sender) => passkeys.offersFor(sender),
+      choose: (sender, optionId, isProven) =>
+        passkeys.choose(sender, optionId, isProven).catch(onError),
+    },
   });
   const passkeys = createPasskeys({
     ...{ loadCore, items, mutations, confirmations, isLocked: session.isLocked },
     isSignedOut: async () => (await account.state()).isSignedOut,
     ...{ unlock: unlockWindow.ask, prove: reprompt.prove, now: () => Date.now() },
+    onOffers: autofill.offersChanged,
+    async upgradable(sender) {
+      const { passkeyUpgrades } = await settings.get();
+      return passkeyUpgrades ? autofill.recentlyFilled(sender) : null;
+    },
+    onUpgraded({ tabId, name, username, undo }) {
+      const view = { type: "passkey-added", name, username } as const;
+      const request = {
+        ...{ tabId, view, follows: true },
+        async onResponse() {
+          await undo();
+          return { type: "message", text: "passkey-removed" } as const;
+        },
+      };
+      void autofill.notify(request).catch(onError);
+    },
   });
   listenToBrowser(autofill);
   /** The browser tells the address only of tabs that the user has given access to. */

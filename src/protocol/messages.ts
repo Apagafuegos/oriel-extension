@@ -417,7 +417,12 @@ export type NoticeView =
       readonly isCodeCopied: boolean;
     }
   | { readonly type: "code-copied" }
-  | { readonly type: "message"; readonly text: "not-located" | "field-corrected" | "field-reset" };
+  /** A site got a passkey right after a sign-in with a password, see `passkeyUpgrades`. */
+  | { readonly type: "passkey-added"; readonly name: string; readonly username: string }
+  | {
+      readonly type: "message";
+      readonly text: "not-located" | "field-corrected" | "field-reset" | "passkey-removed";
+    };
 
 /** Why a document got nothing at all. */
 export type RefusalCode =

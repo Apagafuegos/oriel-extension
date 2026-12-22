@@ -39,6 +39,7 @@ const ACTIONS: Readonly<Record<NoticeView["type"], readonly Response["action"][]
   result: ["copy", "dismiss"],
   ...{ saved: ["dismiss"], continued: ["dismiss"], message: ["dismiss"] },
   "code-copied": ["dismiss"],
+  "passkey-added": ["undo", "dismiss"],
 };
 
 export function createNotices(documents: Documents) {
@@ -62,7 +63,7 @@ export function createNotices(documents: Documents) {
       ...{ type: "notice/close", payload: { token: session.token } },
     });
   }
-  const isBrief = ({ type }: NoticeView) => type !== "save" && type !== "result";
+  const isBrief = ({ type }: NoticeView) => !["save", "result", "passkey-added"].includes(type);
   const closeLater = (session: Session) =>
     setTimeout(() => {
       if (sessions.get(session.request.tabId) === session) close(session.request.tabId);

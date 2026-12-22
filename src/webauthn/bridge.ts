@@ -57,6 +57,12 @@ export function isPermitted(type: Ceremony): boolean {
 export function startBridge({ connect }: { readonly connect: () => BackgroundPort }): void {
   /** What the page waits for: our name of the request, and that of the page. */
   const pending = new Map<string, number>();
+  /**
+   * Requests that wait for a choice next to a field. The browser suspends the background long
+   * before that, so they are sent again as soon as the user comes to such a field.
+   */
+  const conditional = new Map<string, object>();
+  let isParked = false;
   let background: BackgroundPort | null = null;
   let page: MessagePort | undefined;
 
@@ -66,6 +72,7 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
     const id = pending.get(requestId);
     if (id === undefined) return;
     pending.delete(requestId);
+    conditional.delete(requestId);
     if (outcome?.outcome === "credential") {
       const credential = outcome.credential as unknown as CredentialJson;
       answer({ id, type: "credential", credential });
@@ -86,7 +93,8 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
   /** The background was suspended, or the extension was updated or removed. */
   function forget(): void {
     background = null;
-    for (const requestId of [...pending.keys()]) settle(requestId);
+    isParked = true;
+    for (const requestId of [...pending.keys()]) if (!conditional.has(requestId)) settle(requestId);
   }
 
   function open(): BackgroundPort {
@@ -107,6 +115,7 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
     const { id, type } = request;
     const requestId = `w${id}`;
     if (type === "cancel") {
+      conditional.delete(requestId);
       if (!pending.delete(requestId)) return;
       const payload = { requestId };
       background?.postMessage({ v: 1, id: `x${id}`, type: "webauthn/cancel", payload });
@@ -122,7 +131,9 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
     try {
       const { mediation, options } = request;
       const payload = { requestId, mediation, options };
-      open().postMessage({ v: 1, id: requestId, type: `webauthn/${type}`, payload });
+      const message = { v: 1, id: requestId, type: `webauthn/${type}`, payload };
+      if (type === "get" && mediation === "conditional") conditional.set(requestId, message);
+      open().postMessage(message);
     } catch {
       settle(requestId);
     }
@@ -146,6 +157,20 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
     };
   };
   addEventListener("message", onHandshake, true);
+  addEventListener(
+    "focusin",
+    ({ target }) => {
+      if (!isParked || conditional.size === 0 || !(target instanceof Element)) return;
+      if (!/\bwebauthn\b/i.test(target.getAttribute("autocomplete") ?? "")) return;
+      isParked = false;
+      try {
+        for (const message of conditional.values()) open().postMessage(message);
+      } catch {
+        for (const requestId of [...conditional.keys()]) settle(requestId);
+      }
+    },
+    true,
+  );
   // The browser closes the port of a page that it keeps for the back button without telling us.
   addEventListener("pagehide", () => {
     const opened = background;

@@ -18,6 +18,7 @@ const MESSAGES = {
   "not-located": ["Field not recognized", "Click into the field first, then try again."],
   "field-corrected": ["Got it", "This field is treated that way on this site from now on."],
   "field-reset": ["Got it", "This field is detected automatically again."],
+  "passkey-removed": ["Passkey removed", "You can also remove it in your account on this site."],
 } as const;
 
 /**
@@ -66,6 +67,21 @@ export function App(props: AppProps) {
                 <Show when={view().isCodeCopied}>
                   <p class="detail">The one-time code is in the clipboard.</p>
                 </Show>
+              </>
+            )}
+          </Match>
+          <Match when={of("passkey-added")}>
+            {(view) => (
+              <>
+                <p class="title">Passkey added</p>
+                <p class="detail">
+                  {`Next time you can sign in without a password: ${view().name} · ${view().username}`}
+                </p>
+                <div class="actions">
+                  <button type="button" class="button" data-option="undo" disabled={props.isBusy}>
+                    Undo
+                  </button>
+                </div>
               </>
             )}
           </Match>

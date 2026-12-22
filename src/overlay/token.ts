@@ -8,7 +8,7 @@ export type ToFrame = "moved" | "tampered";
 export type FromFrame =
   /** Whether Enter would choose something. */
   | { readonly active: boolean }
-  /** The user left the menu with the keyboard and wants to go back to the field. */
+  /** The user left the menu with the keyboard, or has moved the pointer to the notice. */
   | { readonly leave: true };
 
 export interface Line {
