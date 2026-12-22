@@ -44,15 +44,19 @@ async function register(context: BrowserContext, page: Page, button = "Save"): P
   return id;
 }
 
+/** Of all frames, because an empty one for the next menu can appear while a menu is open. */
 async function optionsIn(page: Page): Promise<string[]> {
-  const frame = page.frames().findLast((it) => it.url().includes("menu.html"));
-  return (
-    (await frame
-      ?.getByRole("option")
-      .locator(".title")
-      .allTextContents()
-      .catch(() => [])) ?? []
-  );
+  const titles = page
+    .frames()
+    .filter((it) => it.url().includes("menu.html"))
+    .map((it) =>
+      it
+        .getByRole("option")
+        .locator(".title")
+        .allTextContents()
+        .catch(() => []),
+    );
+  return (await Promise.all(titles)).flat();
 }
 /** Takes the first option of a field, like a user who looks at it before. */
 async function choose(page: Page, field: string, options: string[]): Promise<void> {
@@ -172,6 +176,8 @@ test.describe("conditional", () => {
     await press(page, notice, "Undo");
     await noticeSaying(page, "Passkey removed");
     await page.locator("[name=pass]").click();
+    // Once with the first menu already open, which a fast machine would never get to.
+    await menuOpened(page);
     await page.locator("[name=user]").click();
     await expect.poll(() => optionsIn(page)).toEqual(["My shop"]);
   });
