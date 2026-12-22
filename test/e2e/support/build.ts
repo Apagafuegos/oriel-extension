@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
@@ -64,10 +64,16 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
   session: {
     background: "test/e2e/extension/session/background.ts",
     content: "test/e2e/extension/unprotected/content.ts",
+    offscreen: "entrypoints/offscreen/main.ts",
   },
 };
 
 function manifestOf(variant: Variant, target: "chrome" | "firefox"): object {
+  if (variant === "session") {
+    // Reading is optional in the product.
+    const clipboard = ["offscreen", "clipboardWrite", "clipboardRead"];
+    return { ...MANIFEST, permissions: [...MANIFEST.permissions, ...clipboard] };
+  }
   if (variant !== "permissions") return MANIFEST;
   const { content_scripts: _, ...rest } = MANIFEST;
   const { permissions, optional_host_permissions, browser_specific_settings } = manifest(target);
@@ -108,6 +114,10 @@ export async function buildExtension(
     ),
   );
   await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.html`), page(name))));
+  if (variant === "session") {
+    const html = await readFile(join(REPO_ROOT, "entrypoints/offscreen/index.html"), "utf8");
+    await writeFile(join(outDir, "offscreen.html"), html.replace("./main.ts", "offscreen.js"));
+  }
   if (variant === "permissions") {
     await writeFile(join(outDir, "controls.css"), "");
     await writeFile(join(outDir, "controls.html"), page("controls"));

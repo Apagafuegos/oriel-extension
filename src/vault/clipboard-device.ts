@@ -1,17 +1,14 @@
 import { browser } from "wxt/browser";
+import type { ClipboardDevice } from "./clipboard.ts";
 import { createQueue } from "./storage.ts";
-
-export interface ClipboardDevice {
-  write(text: string): Promise<void>;
-  /** The text in the clipboard, or null if this browser or the user does not allow reading. */
-  read(): Promise<string | null>;
-}
 
 export type ClipboardRequest = { action: "write"; text: string } | { action: "read" };
 export type ClipboardAnswer = { ok: true; text: string } | { ok: false };
 
 const OFFSCREEN_URL = "/offscreen.html";
 const TIMEOUT_MS = 5_000;
+/** The text is still on its way to the system after "copy" returns. Closing too soon loses it. */
+const CLOSE_MS = 1_000;
 
 /** The few members of `clients` that are needed here. It is not in the DOM types. */
 interface OffscreenClient {
@@ -30,9 +27,15 @@ const clients = (globalThis as { clients?: ServiceWorkerClients }).clients;
 export function offscreenClipboard(): ClipboardDevice {
   const enqueue = createQueue();
 
-  async function closeStale(): Promise<void> {
+  let closing: ReturnType<typeof setTimeout> | undefined;
+
+  /** Also finds one that a suspended background has left open. */
+  async function isOpen(): Promise<boolean> {
     const contexts = await browser.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
-    if (contexts !== undefined && contexts.length > 0) await browser.offscreen.closeDocument();
+    return contexts !== undefined && contexts.length > 0;
+  }
+  async function close(): Promise<void> {
+    if (await isOpen()) await browser.offscreen.closeDocument();
   }
 
   async function findDocument(): Promise<OffscreenClient> {
@@ -46,12 +49,14 @@ export function offscreenClipboard(): ClipboardDevice {
   /** Never `runtime.sendMessage`: every page of the extension would receive the secret. */
   function ask(request: ClipboardRequest): Promise<ClipboardAnswer> {
     return enqueue(async () => {
-      await closeStale();
-      await browser.offscreen.createDocument({
-        url: OFFSCREEN_URL,
-        reasons: ["CLIPBOARD"],
-        justification: "Copy secrets and remove them again",
-      });
+      clearTimeout(closing);
+      if (!(await isOpen())) {
+        await browser.offscreen.createDocument({
+          url: OFFSCREEN_URL,
+          reasons: ["CLIPBOARD"],
+          justification: "Copy secrets and remove them again",
+        });
+      }
       const channel = new MessageChannel();
       try {
         const client = await findDocument();
@@ -68,7 +73,7 @@ export function offscreenClipboard(): ClipboardDevice {
         });
       } finally {
         channel.port1.close();
-        await browser.offscreen.closeDocument();
+        closing = setTimeout(() => void enqueue(close).catch(() => {}), CLOSE_MS);
       }
     });
   }

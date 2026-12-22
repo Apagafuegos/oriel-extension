@@ -8,6 +8,8 @@ interface Extension {
   /** Everything that the browser keeps for the extension. Reading it wakes nobody. */
   stored(): Promise<{ readonly session: object; readonly local: object }>;
   send(command: Command, input?: unknown): Promise<unknown>;
+  /** What the user would paste now. */
+  paste(): Promise<string>;
   /** Ends the background like the browser does when it was idle. */
   suspend(): Promise<void>;
 }
@@ -42,6 +44,17 @@ async function connect(context: BrowserContext): Promise<Extension> {
       if (!("value" in reply)) throw new Error(JSON.stringify(reply));
       return reply.value;
     },
+    async paste() {
+      await page.evaluate(() => {
+        document.querySelector("#paste")?.remove();
+        const field = document.createElement("textarea");
+        field.id = "paste";
+        document.body.append(field);
+      });
+      await page.focus("#paste");
+      await page.keyboard.press("ControlOrMeta+V");
+      return page.inputValue("#paste");
+    },
     async suspend() {
       const { targetInfos } = await devtools.send("Target.getTargets");
       const target = targetInfos.find(({ type }) => type === "service_worker");
@@ -56,6 +69,34 @@ async function connect(context: BrowserContext): Promise<Extension> {
     },
   };
 }
+
+test.describe("clipboard", () => {
+  test("gets a secret, and loses it after a while", async ({ extensionPage }) => {
+    const { send, paste } = extensionPage;
+    await send("copy", "secret ✓\nline 2");
+    expect(await paste()).toBe("secret ✓\nline 2");
+    await expect.poll(paste, { timeout: 5_000 }).toBe(" ");
+  });
+
+  test("loses the secret when the vault locks", async ({ extensionPage: { send, paste } }) => {
+    await send("unlock", KEY);
+    await send("copy", "secret");
+    expect(await paste()).toBe("secret");
+    await send("lock");
+    expect(await paste()).toBe(" ");
+  });
+
+  test("keeps what the user has copied since", async ({ extensionPage: { send, paste }, page }) => {
+    await send("unlock", KEY);
+    await send("copy", "secret");
+    await page.setContent("<input value='their own'>");
+    await page.focus("input");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("ControlOrMeta+C");
+    await send("lock");
+    expect(await paste()).toBe("their own");
+  });
+});
 
 test.describe("session", () => {
   test("survives a suspended background", async ({ extensionPage: { send, suspend } }) => {

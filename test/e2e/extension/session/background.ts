@@ -1,6 +1,8 @@
 import { browser } from "wxt/browser";
 import { startAutoLock } from "@/src/vault/auto-lock.ts";
 import { wakeAt } from "@/src/vault/browser.ts";
+import { createClipboard } from "@/src/vault/clipboard.ts";
+import { offscreenClipboard } from "@/src/vault/clipboard-device.ts";
 import { loadCore } from "@/src/vault/core.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
 import { createSession } from "@/src/vault/session.ts";
@@ -13,6 +15,11 @@ const RECORD = ["jane", "a", "item"] as const;
 let restored = 0;
 let idleMs = 60_000;
 
+const clipboard = createClipboard({
+  ...{ wakeAt, area: browser.storage.session, now: () => Date.now() },
+  ...{ device: offscreenClipboard(), clearAfterSeconds: async () => 2 },
+  onError: (error) => console.error(error),
+});
 const session = createSession({
   ...{ wakeAt, area: browser.storage.session, keys: createKeyStore() },
   async loadCore() {
@@ -27,7 +34,7 @@ const session = createSession({
   },
   now: () => Date.now(),
   idleMs: async () => idleMs,
-  onLocked: async () => {},
+  onLocked: () => clipboard.clear(),
   onUnlocked: async () => {},
 });
 
@@ -52,6 +59,7 @@ const commands = {
   decrypt: (bytes: number[]) =>
     session.run((core, handle) => core.decrypt_text(handle, new Uint8Array(bytes), ...RECORD)),
   restored: async () => restored,
+  copy: (text: string) => clipboard.copy(text),
 };
 export type Command = keyof typeof commands;
 

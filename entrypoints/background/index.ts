@@ -8,6 +8,8 @@ import { createAccount } from "@/src/vault/account.ts";
 import { startAutoLock } from "@/src/vault/auto-lock.ts";
 import { wakeAt } from "@/src/vault/browser.ts";
 import { createCache } from "@/src/vault/cache.ts";
+import { createClipboard } from "@/src/vault/clipboard.ts";
+import { offscreenClipboard, pageClipboard } from "@/src/vault/clipboard-device.ts";
 import { loadCore } from "@/src/vault/core.ts";
 import { GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
@@ -19,6 +21,7 @@ import { createSync } from "@/src/vault/sync.ts";
 import { createLive } from "@/src/vault/ws.ts";
 
 const IDLE_MS = 15 * 60 * 1000;
+const CLIPBOARD_SECONDS = 30;
 /**
  * The browser may suspend the background although its socket is open. Nothing keeps it awake, so
  * this alarm looks for changes from then on.
@@ -32,6 +35,11 @@ export default defineBackground(() => {
   void storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
   const onError = (error: unknown) => console.error("The background failed", error);
   const cache = createCache();
+  const clipboard = createClipboard({
+    ...{ wakeAt, onError, area: storage.session, now: () => Date.now() },
+    device: import.meta.env.BROWSER === "chrome" ? offscreenClipboard() : pageClipboard(),
+    clearAfterSeconds: async () => CLIPBOARD_SECONDS,
+  });
   const session = createSession({
     ...{ loadCore, wakeAt, area: storage.session, keys: createKeyStore() },
     now: () => Date.now(),
@@ -41,6 +49,8 @@ export default defineBackground(() => {
       void alarms.clear(SYNC_ALARM);
       account.cancel();
       void announce().catch(onError);
+      // Locking does not wait for this. If it fails, the clipboard tries again later.
+      void clipboard.clear().catch(onError);
     },
     async onUnlocked() {
       goLive();
@@ -77,6 +87,7 @@ export default defineBackground(() => {
     void alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_MINUTES });
   }
   alarms.onAlarm.addListener(({ name }) => {
+    if (name === clipboard.sweep.name) void clipboard.sweep.run().catch(onError);
     // Locked, offline and signed out are no errors here. The next time may be better.
     if (name === SYNC_ALARM) {
       sync.run().catch((error) => {

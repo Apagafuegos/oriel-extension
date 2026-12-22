@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from "./base64.ts";
 import { createQueue, type StorageArea } from "./storage.ts";
 
 const NAME = "clipboard";
@@ -26,9 +27,6 @@ export interface ClipboardOptions {
   readonly wakeAt: (name: string, time: number | null) => void;
   readonly onError: (error: unknown) => void;
 }
-
-const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const fromBase64 = (text: string) => Uint8Array.from(atob(text), (it) => it.charCodeAt(0));
 
 /** SHA-256 over the salt bytes followed by the UTF-8 text, so equal text only matches its salt. */
 async function digestOf(salt: Uint8Array, text: string): Promise<string> {
@@ -107,7 +105,8 @@ export function createClipboard(options: ClipboardOptions): {
         const pending = await load();
         if (pending === null) return;
         if (pending.dueAt > now()) {
-          wakeAt(NAME, pending.dueAt);
+          // Timers can also be a moment early, and the alarm alone may be half a minute late.
+          arm(pending.dueAt);
           return;
         }
         await runClear();
