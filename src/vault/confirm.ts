@@ -1,10 +1,11 @@
 import { ProtocolError } from "@/src/protocol/errors.ts";
-import type { ConfirmQuestion, ItemQuestion, Proof } from "@/src/protocol/messages.ts";
+import type { Proof, Question } from "@/src/protocol/messages.ts";
 import type { Handlers } from "@/src/protocol/router.ts";
 import { newToken } from "./token.ts";
 
 // Asks in a window of the extension before a value goes to a frame of another site or over an
-// insecure connection, and for the master password if an item wants that. No page can cover, move or restyle a window. Anything but a clear yes is a no.
+// insecure connection, for the master password if an item wants that, and before a site gets a
+// passkey. No page can cover, move or restyle a window. Anything but a clear yes is a no.
 
 const PATIENCE_MS = 120_000;
 
@@ -15,9 +16,8 @@ export interface ConfirmationsOptions {
   /** Checks the master password. */
   readonly prove: (password: string) => Promise<Proof>;
 }
-type Question = ConfirmQuestion | ItemQuestion;
 interface Pending {
-  readonly question: Question;
+  readonly question: () => Question;
   readonly answer: (allow: boolean) => void;
   windowId?: number | undefined;
 }
@@ -31,16 +31,16 @@ export function createConfirmations({ openWindow, closeWindow, prove }: Confirma
     return it;
   };
   const handlers = {
-    "confirm/claim": ({ id }) => find(id).question,
+    "confirm/claim": ({ id }) => find(id).question(),
     "confirm/answer": ({ id, allow }) => {
       const it = find(id);
-      // A click is not enough there.
-      if (allow && "item" in it.question) throw new ProtocolError("ConfirmationNeeded");
+      // A click is not enough for the others.
+      if (allow && !("reasons" in it.question())) throw new ProtocolError("ConfirmationNeeded");
       it.answer(allow);
       return null;
     },
     "confirm/prove": async ({ id, password }) => {
-      if (!("item" in find(id).question)) throw new ProtocolError("NotFound");
+      if (!("item" in find(id).question())) throw new ProtocolError("NotFound");
       const proof = await prove(password);
       // The user may have closed the window meanwhile.
       if (proof.isConfirmed) find(id).answer(true);
@@ -50,20 +50,27 @@ export function createConfirmations({ openWindow, closeWindow, prove }: Confirma
 
   return {
     handlers,
-    async ask(question: Question): Promise<boolean> {
+    /** Whether the user is already looking at a question. */
+    isBusy: () => pending.size > 0,
+    /** `onOpen` gets the name of the question, for those that have handlers of their own. */
+    async ask(
+      question: Question | (() => Question),
+      onOpen?: (id: string, answer: (allow: boolean) => void) => void,
+    ): Promise<boolean> {
       // Two questions at once would make the user answer the wrong one.
       for (const it of pending.values()) it.answer(false);
       const id = newToken();
       const isAllowed = await new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => resolve(false), PATIENCE_MS);
         const it: Pending = {
-          question,
+          question: typeof question === "function" ? question : () => question,
           answer(allow) {
             clearTimeout(timer);
             resolve(allow);
           },
         };
         pending.set(id, it);
+        onOpen?.(id, it.answer);
         openWindow(id).then(
           (windowId) => {
             it.windowId = windowId;

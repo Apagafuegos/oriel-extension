@@ -1,5 +1,5 @@
 import { browser } from "wxt/browser";
-import type { ToFrame } from "@/src/overlay/token.ts";
+import type { FromFrame, ToFrame } from "@/src/overlay/token.ts";
 import type { NoticeEvent, NoticeView, Payload, Reply } from "@/src/protocol/messages.ts";
 import { receiveToken } from "../menu/session.ts";
 
@@ -9,6 +9,7 @@ export interface Session {
   readonly view: NoticeView;
   /** Resolves to whether the background could do it. */
   respond(response: Payload<"notice/respond">): Promise<boolean>;
+  tell(message: FromFrame): void;
   listen(on: {
     readonly view: (view: NoticeView) => void;
     readonly around: (message: ToFrame) => void;
@@ -37,6 +38,7 @@ export const connect = (onSession: (session: Session) => void): void =>
           view: message.payload,
           respond: (response) =>
             new Promise((resolve) => waiting.set(send("notice/respond", response), resolve)),
+          tell: (it) => line.postMessage(it),
           listen(on) {
             onView = on.view;
             line.onmessage = ({ data }) => on.around(data as ToFrame);

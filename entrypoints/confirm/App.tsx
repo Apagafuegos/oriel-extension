@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, Show } from "solid-js";
-import type { ConfirmQuestion, ItemQuestion, Proof } from "@/src/protocol/messages.ts";
+import type { ConfirmQuestion, Proof, Question } from "@/src/protocol/messages.ts";
 import { ConfirmPassword } from "@/src/ui/ConfirmPassword.tsx";
 import { t } from "@/src/ui/i18n.ts";
 
@@ -8,7 +8,7 @@ export const ARM_MS = 500;
 
 export interface AppProps {
   /** `null` when the question is no longer open. */
-  readonly question: ConfirmQuestion | ItemQuestion | null;
+  readonly question: Question | null;
   readonly onAnswer: (allow: boolean) => void;
   readonly onPassword: (password: string) => Promise<Proof>;
 }

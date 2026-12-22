@@ -78,6 +78,9 @@ function start(root: HTMLElement, session: Session): void {
     around: (message: ToFrame) => gate[message](),
   });
 
+  // An open menu has to go, or the browser says that this document is covered. The page itself does
+  // not see the pointer when it comes here.
+  document.documentElement.addEventListener("pointerenter", () => session.tell({ leave: true }));
   addEventListener("keydown", (event) => {
     if (!event.isTrusted || event.repeat) return;
     if (event.key === "Escape") void session.respond({ action: "dismiss" });

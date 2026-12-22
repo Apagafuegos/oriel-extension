@@ -41,4 +41,6 @@ export type PageAnswer =
   | { readonly id: number; readonly type: "prompt" }
   /** The browser's own implementation has to handle the request. */
   | { readonly id: number; readonly type: "native" }
+  /** The user said no. */
+  | { readonly id: number; readonly type: "denied"; readonly error: string }
   | { readonly id: number; readonly type: "credential"; readonly credential: CredentialJson };

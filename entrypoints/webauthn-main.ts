@@ -47,6 +47,7 @@ export default defineUnlistedScript({
   main() {
     // Taken now, because scripts of the page may replace them later.
     const { AbortController, AbortSignal, MessageChannel, Promise: BrowserPromise } = globalThis;
+    const { DOMException } = globalThis;
     const { AuthenticatorAssertionResponse, AuthenticatorAttestationResponse } = globalThis;
     const { postMessage } = globalThis;
     const { CredentialsContainer, PublicKeyCredential } = globalThis;
@@ -168,6 +169,9 @@ export default defineUnlistedScript({
         waiting.set(id, (answer) => {
           if (answer.type === "prompt") return clearTimeout(timer);
           end();
+          if (answer.type === "denied") {
+            return reject(new DOMException("The operation was not allowed.", answer.error));
+          }
           try {
             resolve(answer.type === "credential" ? toCredential(answer.credential) : null);
           } catch {

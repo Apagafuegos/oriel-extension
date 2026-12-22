@@ -116,7 +116,10 @@ export function createCache(database = "pk-vault", onChanged: () => void = () =>
     try {
       const db = await open(database);
       try {
-        const transaction = db.transaction([...STORES], mode);
+        const transaction = db.transaction([...STORES], mode, {
+          // A site may only learn of a passkey that also survives a power failure.
+          durability: "strict",
+        });
         const done = new Promise<void>((resolve, reject) => {
           transaction.oncomplete = () => resolve();
           transaction.onabort = () => reject(transaction.error ?? aborted());

@@ -13,9 +13,11 @@ export interface NoticeOptions {
   /** Any address on the origin of the extension. */
   readonly origin: string;
   readonly send: (type: "menu/closed", payload: Payload<"menu/closed">) => void;
+  /** The user turns to the notice, which the browser reports as covered while a menu is open. */
+  readonly onEntered: () => void;
 }
 
-export function createNotice({ frameUrl, origin, send }: NoticeOptions) {
+export function createNotice({ frameUrl, origin, send, onEntered }: NoticeOptions) {
   let close = () => {};
   return {
     async open({
@@ -43,7 +45,7 @@ export function createNotice({ frameUrl, origin, send }: NoticeOptions) {
         host.show({ x: innerWidth - EDGE - width, y: EDGE, width, height });
       };
       show();
-      const line = connectFrame(host.frame, origin, token, () => {});
+      const line = connectFrame(host.frame, origin, token, onEntered);
       const guard = startGuard({
         host,
         onTampered: () => line.tell("tampered"),

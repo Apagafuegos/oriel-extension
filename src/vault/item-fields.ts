@@ -24,6 +24,7 @@ export interface VaultItem {
   readonly data: {
     readonly login?: Group<"username" | "password" | "totp"> & {
       readonly uris?: readonly LoginUri[];
+      readonly passkeys?: readonly { readonly credential_id: string }[];
     };
     readonly api_key?: Group<"service" | "key" | "secret" | "endpoint"> & {
       readonly bound_domains?: readonly string[];

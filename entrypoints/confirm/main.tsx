@@ -1,9 +1,10 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { browser } from "wxt/browser";
 import { client } from "@/src/ui/client.ts";
 import { loadTexts } from "@/src/ui/i18n.ts";
 import { App } from "./App.tsx";
+import { Passkey } from "./Passkey.tsx";
 import "@/src/ui/base.css";
 import "./style.css";
 
@@ -23,16 +24,31 @@ if (root) {
       if (it === null) setQuestion(null);
     });
   }, PING_MS);
+  const passkey = () => {
+    const it = question();
+    return it && "passkey" in it ? it : null;
+  };
   // The background closes this window as soon as it has the answer.
   const answer = (allow: boolean) =>
     void client.send("confirm/answer", { id, allow }).catch(() => setQuestion(null));
   render(
     () => (
-      <App
-        question={question()}
-        onAnswer={answer}
-        onPassword={(password) => client.send("confirm/prove", { id, password })}
-      />
+      <Show
+        when={passkey()}
+        fallback={
+          <App
+            question={question()}
+            onAnswer={answer}
+            onPassword={(password) => client.send("confirm/prove", { id, password })}
+          />
+        }
+      >
+        {(it) => (
+          <main class="question">
+            <Passkey id={id} question={it()} send={client.send} onGone={() => setQuestion(null)} />
+          </main>
+        )}
+      </Show>
     ),
     root,
   );
