@@ -2,110 +2,162 @@
 
 Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-7 of `p4-browser-extension` design.md section 12. The Backend Master agreed to all seven. None was refused, so no fallback is in use.
 
-"Agreed" means the name, direction and semantics are fixed. "Provider state" is what the provider repository contained on 2026-12-21, at `pk-core` `4659694` and `pk-server` `f5754d8`. Neither repository has tracker issues, so rows reference OpenSpec tasks.
+"Agreed" means the name, direction and semantics are fixed. "Provider state" is that of `pk-core` v0.1.1 and `pk-server` `f5754d8`, both on 2026-12-21. Neither repository has tracker issues, so rows reference OpenSpec tasks. "CWB" is the change `complete-wasm-bindings`.
 
-| #    | Provider                        | Agreed | Provider task      | Provider state                           | Unblocks   |
-| ---- | ------------------------------- | ------ | ------------------ | ---------------------------------------- | ---------- |
-| CR-1 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started, `pk-wasm` is an empty crate | 2.6, 6.x   |
-| CR-2 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started                              | 2.5        |
-| CR-3 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | `p1` 4.3, 5.1      | Not started                              | 8.2 to 8.6 |
-| CR-4 | `@pk/core-wasm`                 | Yes    | `p1` 5.1           | Not started                              | 8.6        |
-| CR-5 | `pk-ipc-proto`, `p7`            | Yes    | `p1` 4.3, `p7` 4.2 | Not started                              | 8.5, 8.6   |
-| CR-6 | `pk-domain`, `@pk/core-wasm`    | Yes    | `p1` 3.4, 5.1      | Not started                              | 7.2        |
-| CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Implemented, not mounted yet, see below  | 2.7        |
+| #    | Provider                        | Agreed | Provider task      | Provider state                          | Unblocks   |
+| ---- | ------------------------------- | ------ | ------------------ | --------------------------------------- | ---------- |
+| CR-1 | `@pk/core-wasm`                 | Yes    | CWB 1.3            | Released in v0.1.1                      | 2.6, 6.x   |
+| CR-2 | `@pk/core-wasm`                 | Yes    | CWB 1.2            | Released in v0.1.1                      | 2.5        |
+| CR-3 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | CWB 1.5            | Released in v0.1.1                      | 8.2 to 8.6 |
+| CR-4 | `@pk/core-wasm`                 | Yes    | `p1` 5.1, CWB 1.5  | Released in v0.1.1                      | 8.6        |
+| CR-5 | `pk-ipc-proto`, `p7`            | Yes    | `p1` 4.3, `p7` 4.2 | Messages in v0.1.1, `p7` not started    | 8.5, 8.6   |
+| CR-6 | `pk-domain`, `@pk/core-wasm`    | Yes    | CWB 1.4            | Released in v0.1.1                      | 7.2        |
+| CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Implemented, not mounted yet, see below | 2.7        |
 
 ## Versions
 
-- `@pk/core-wasm`: no release yet. The first release that contains CR-1 to CR-4 and CR-6 is pinned exactly, by version and SHA-256.
+- `@pk/core-wasm`: v0.1.1, the file `pk-core-wasm-0.1.1.tgz` of the `pk-core` release, SHA-256 `9c73948b02d3eebac3ce637e663caf13991e3ea5d29bd778096b510703ca9298`. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
 - `pk-ipc-proto`: every message carries `v: u16`. This document describes `v = 1`. Fields are only added within a version.
 - `pk-server`: the path prefix `/api/v1` is the version.
-- Binary values cross the WASM boundary as `Uint8Array`. A session is an opaque `SessionHandle(u32)`.
+- Binary values cross the WASM boundary as `Uint8Array`. Unix times in seconds and milliseconds cross as `bigint`. Sessions, logins, identities and connections are numeric handles that are never reused.
 
-## CR-1 Item encryption
+## CR-1 Items
 
 ```ts
-encrypt_item(handle: number, item_json: string, ctx): Uint8Array   // synchronous
+encrypt_item(session, item_json, tenant_id, item_id, field_path): Uint8Array
+update_item(session, previous, item_json, tenant_id, item_id, field_path): Uint8Array
+decrypt_item(session, ciphertext, tenant_id, item_id, field_path): string
+decrypt_item_field(session, ciphertext, tenant_id, item_id, field_path, field_name): string
+decrypt_text(session, ciphertext, tenant_id, item_id, field_path): string
+decrypt_item_summaries(session, records_json, ciphertexts): Promise<string>
 ```
 
-Returns a `CipherEnvelope`. `ctx` is the `EnvelopeContext` (`tenant_id`, `item_id`, `field_path`), which is bound as associated data. Used for save, update, passkeys and generator history.
+- `tenant_id`, `item_id` and `field_path` are bound to the ciphertext. Reading it as any other record fails.
+- `decrypt_item` returns passkeys with an empty `private_key`. Save the edited item with `update_item` and the ciphertext it came from. `encrypt_item` is for new items and refuses an empty key.
+- `field_name` is `username`, `password`, `totp`, `notes`, `summary`, or a JSON pointer such as `/data/payment_card/number`. Private keys are refused.
+- `decrypt_text` is for other records: folder names, settings, generator history.
+- `decrypt_item_summaries` returns `{ items, failed }`. `failed` lists the IDs of damaged items. The call blocks its thread, so split a large vault into chunks.
 
-## CR-2 OPAQUE client
+## CR-2 Account and unlocking
 
-```text
-opaque_register_start   opaque_register_finish
-opaque_login_start      opaque_login_finish      // all asynchronous
+```ts
+opaque_register_start(account_id, password, kdf_params): Promise<Step>
+opaque_register_finish(step, message2): Promise<Registration>
+opaque_login_start(account_id, password, kdf_params): Promise<Step>
+opaque_login_finish(step, message2): Promise<Step>
+opaque_login_confirm(step, message4): Promise<number>              // login handle
+unlock_with_account_wrap(login, account_wrap): Promise<number>     // session handle
+create_unlock_record(session, account_id, device_id, password, kdf_params): Promise<Uint8Array>
+unlock_with_password(account_id, device_id, password, record): Promise<number>
 ```
 
-The names and the asynchronous form are fixed. Parameter and result types are not written down in `p1` yet. The extension reaches them only through `src/vault`, so they can be settled when `p1` 5.1 lands.
+- Get `kdf_params` from `POST /api/v1/auth/kdf-params` before every online login, and never assume `default_kdf_params`, which is for registration. The server also answers for unknown accounts, with made-up parameters, and refuses a login that uses others.
+- `Step` is `{ handle, message }`. Send `message` and pass `handle` to the next function. Each handle works once, also if the call fails. `opaque_cancel` drops one that is not needed any more.
+- The login handle can wait for a second factor, because the server sends the account wrap only after that.
+- Store the result of `create_unlock_record` after the first login. `unlock_with_password` opens the vault with it while the server is unreachable.
+- A wrong password and an unknown account both fail with `authentication failed`.
+- `Registration.wrapped_keypair` has no place in the `pk-server` API yet. `p2` has to add one before registration can ship.
 
 ## CR-3 Desktop bridge endpoint
 
-```text
-bridge_identity_create   bridge_handshake_step
-bridge_seal              bridge_open              bridge_fingerprint      // all synchronous
+```ts
+bridge_identity_create(): number
+bridge_identity_export(identity): Uint8Array                       // secret
+bridge_identity_import(seeds): number
+bridge_handshake_start(): Step
+bridge_handshake_finish(state, identity, message2, pinned_peer?): Step
+bridge_fingerprint(connection): string
+bridge_peer_identity(connection): Uint8Array
+bridge_seal(connection, bytes): Uint8Array      bridge_open(connection, bytes): Uint8Array
+bridge_encode(message_json): Uint8Array         bridge_decode(bytes): string
+bridge_close(handle): boolean
 ```
 
 - Handshake: Noise-XX combined with X-Wing (`X25519 + ML-KEM-768`), end to end between extension and desktop. `pk-nm-host` relays ciphertext only.
-- `bridge_fingerprint` yields the five words that both applications show.
+- Wrap the exported identity with a non-extractable WebCrypto key before storing it, like the session blob.
+- Leave out `pinned_peer` only while pairing. Afterwards pass what `bridge_peer_identity` returned then. Another desktop fails with `untrusted peer`.
+- `bridge_fingerprint` returns the five words that both applications show, joined with hyphens.
 - Transport: native host `com.pk.bridge`, frames of at most 1 MB as base64 in JSON.
-- Messages in `pk-ipc-proto`: `bridge/hello`, `unlock/request`, `lock/broadcast`, `vault/changed`, `fill/open`, `agent/fill`.
-- As with CR-2, `p1` does not define parameter types yet.
+- Messages: `bridge/hello`, `unlock/request`, `unlock/response`, `lock/broadcast`, `vault/changed`, `fill/open`, `agent/fill`, `agent/fill-result`. In JSON, the name is the only key of the object: `{ "lock/broadcast": { "reason": "idle" } }`.
 
 ## CR-4 Agent grant verification
 
 ```ts
-verify_agent_grant(grant, principal_keys, now, target): Result<GrantScope, PolicyError>   // synchronous
+verify_agent_grant(
+  grant, signature, verifying_key, now_unix, op_json, item_id, item_tags, target_host, prior_uses,
+): string   // the grant as JSON, or an error
 ```
 
-Grants are signed with Ed25519 and ML-DSA-65. The extension calls this itself, whatever the desktop has approved. Checks on tab, frame and visibility stay in the extension.
+Grants are signed with Ed25519 and ML-DSA-65. The extension calls this itself, whatever the desktop has approved. It has to count `prior_uses` by `grant_id`. Checks on tab, frame and visibility stay in the extension.
 
-`p1` names the errors `GrantExpired` and `DomainNotAllowed`. The extension reports them in `agent/fill` results as `GrantExpired` and `OriginMismatch`, and any other `PolicyError` as `PolicyDenied`.
+The extension reports an expired grant (`agent grant expired`) in `agent/fill` results as `GrantExpired`, a host outside the grant (`domain not allowed by grant`) as `OriginMismatch`, and any other refusal as `PolicyDenied`.
 
 ## CR-5 Launcher and agent fill messages
 
+The JSON forms that `bridge_decode` returns and `bridge_encode` takes:
+
 ```ts
-type FillOpen = { v: 1; request_id: string; item_id: string; uri: string; expires_at: number };
+type FillOpen = {
+  "fill/open": { request_id: string; item_id: string; uri: string; expires_at: number };
+};
 
 type AgentFillRequest = {
-  v: 1;
-  request_id: string;
-  pk_ref: string;
-  item_id: string;
-  fields: FieldKind[];
-  target_tab_selector: { active: true } | { origin: string } | { tab_id: number };
-  policy: "fill-and-submit" | "fill-only";
-  grant: SignedAgentGrant; // principal, item scope, allowed_etld1, ops, expiry, max_uses
+  "agent/fill": {
+    request_id: string;
+    pk_ref: string;
+    item_id: string;
+    fields: FieldKind[];
+    target_tab_selector: "active" | { origin: string } | { tab_id: number };
+    policy: "fill-and-submit" | "fill-only";
+    grant_cbor: number[]; // principal, item scope, hosts, operations, expiry, max_uses
+    grant_signature: number[];
+  };
 };
-type AgentFillResult =
-  | {
-      ok: true;
-      origin: string;
-      title?: string;
-      filled_field_kinds: FieldKind[];
-      submitted: boolean;
-      exposure: "dom-readable";
-    }
-  | {
-      ok: false;
-      code:
-        | "OriginMismatch"
-        | "PolicyDenied"
-        | "VaultLocked"
-        | "TargetNotFound"
-        | "TargetAmbiguous"
-        | "GrantExpired"
-        | "UntrustedPeer"
-        | "NoticeBlocked"
-        | "AutomationControlled"
-        | "FieldsNotFound";
-    };
+
+type AgentFillResult = {
+  "agent/fill-result":
+    | {
+        Ok: {
+          origin: string;
+          title: string | null;
+          filled_field_kinds: FieldKind[];
+          submitted: boolean;
+          exposure: string; // always "dom-readable"
+        };
+      }
+    | {
+        Err: {
+          code:
+            | "OriginMismatch"
+            | "PolicyDenied"
+            | "VaultLocked"
+            | "TargetNotFound"
+            | "TargetAmbiguous"
+            | "GrantExpired"
+            | "UntrustedPeer"
+            | "NoticeBlocked"
+            | "AutomationControlled"
+            | "FieldsNotFound";
+        };
+      };
+};
 ```
 
 `fill/open` carries no secret. `filled_field_kinds` is the canonical name. The `blind-exec-and-browser-fill` spec in `p7` still calls it `filled` and omits `exposure`, and needs a correction there.
 
-## CR-6 User verification in WebAuthn
+## CR-6 Passkeys
 
-`webauthn_create` and `webauthn_get` take an explicit `user_verified: bool` that alone controls the `UV` bit. The background passes `true` only if the user was verified for that same request. `UP`, `BE` and `BS` are always set and `signCount` is 0.
+```ts
+webauthn_validate_rp_id(origin, rp_id?): string
+webauthn_create(session, tenant_id, item_id, field_path, ciphertext, new_item_json, request_json, now_ms): CreatedPasskey
+webauthn_get(session, ciphertext, tenant_id, item_id, field_path, credential_id, request_json): string
+webauthn_list(session, ciphertext, tenant_id, item_id, field_path): string
+```
+
+- `CreatedPasskey` is `{ ciphertext, response_json }`. Store `ciphertext` before the page gets the response. Pass either `ciphertext` of an existing login or `new_item_json`, not both.
+- Both requests take an explicit `user_verified: bool` that alone controls the `UV` bit. The background passes `true` only if the user was verified for that same request. `UP`, `BE` and `BS` are always set and `signCount` is 0.
+- `origin` in a request is the one that the browser reports, never one that the page names.
+- Binary members are unpadded base64url.
 
 ## CR-7 WebSocket ticket
 
