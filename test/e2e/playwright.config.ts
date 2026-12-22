@@ -9,4 +9,9 @@ export default defineConfig({
   timeout: 30_000,
   forbidOnly: process.env["CI"] !== undefined,
   reporter: "list",
+  projects: [
+    { name: "all", grepInvert: /@alone/ },
+    // Tests that measure time, after the others. Next to them, they would measure those as well.
+    { name: "alone", grep: /@alone/, dependencies: ["all"], workers: 1 },
+  ],
 });
