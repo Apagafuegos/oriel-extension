@@ -22,6 +22,7 @@
     "corpus:check": "node test/corpus/check-run.ts",
     "corpus:score": "node test/corpus/score-run.ts",
     "test:e2e": "playwright test -c test/e2e/playwright.config.ts",
+    "test:safety": "node test/e2e/safety.ts",
     "vectors": "vitest run --project unit classify-vectors"
   },
   "dependencies": {

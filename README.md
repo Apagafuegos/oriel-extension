@@ -37,6 +37,7 @@ pnpm typecheck
 pnpm exec playwright install chromium firefox   # once, for the tests below
 pnpm test                # unit and browser tests; --project unit for the first only
 pnpm test:e2e            # --grep clickjacking, overlay, react and so on for a part; @alone measures time
+pnpm test:safety         # clickjacking and wrong targets; --repeat 20 before a release
 pnpm vectors             # classifier against the shared test vectors
 pnpm corpus:check --allow-incomplete
 pnpm corpus:score        # accuracy; --gate enforces the limits, --holdout prints totals only
