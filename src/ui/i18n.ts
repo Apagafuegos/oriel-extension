@@ -6,6 +6,7 @@ import {
   type MessageKey,
 } from "@pk/i18n";
 import type { ErrorCode } from "@/src/protocol/errors.ts";
+import type { FieldKind } from "@/src/protocol/kinds.ts";
 import type en from "./locales/en.ts";
 
 // The text of the extension's pages. Every language is a file of its own, and only one is loaded.
@@ -91,3 +92,39 @@ const ERRORS: Partial<Record<ErrorCode, () => string>> = {
 };
 /** What to tell the user about a request that failed. */
 export const errorText = (code: ErrorCode): string => ERRORS[code]?.() ?? t("popup.failed");
+
+/** The same words as in the item form, because the user corrects a field to a part of an item. */
+const KIND_FIELDS: Readonly<Record<FieldKind, OwnKey | readonly OwnKey[]>> = {
+  username: "field.username",
+  email: "field.email",
+  phone: "field.phone",
+  currentPassword: "field.password",
+  newPassword: "field.password",
+  confirmPassword: "field.password",
+  totp: "field.totp",
+  cardholder: "field.cardholder_name",
+  cardNumber: "field.number",
+  cardExpMonth: "field.exp_month",
+  cardExpYear: "field.exp_year",
+  cardExpCombined: ["field.exp_month", "field.exp_year"],
+  cardCvv: "field.security_code",
+  givenName: "field.first_name",
+  familyName: "field.last_name",
+  fullName: ["field.first_name", "field.last_name"],
+  company: "field.company",
+  addressLine1: "field.address1",
+  addressLine2: "field.address2",
+  city: "field.city",
+  region: "field.state",
+  postalCode: "field.postal_code",
+  country: "field.country",
+  nationalId: "field.ssn",
+  apiKey: "field.key",
+  apiSecret: "field.secret",
+};
+/** What the user calls a kind of field on a website. */
+export const kindText = (kind: FieldKind): string =>
+  [KIND_FIELDS[kind]]
+    .flat()
+    .map((key) => texts?.own[key as OwnKey] ?? "")
+    .join(" / ");
