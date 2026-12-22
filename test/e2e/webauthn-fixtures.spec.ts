@@ -100,6 +100,9 @@ test.describe("webauthn-fixtures", () => {
       if (frame === undefined) throw new Error("There is no such page");
 
       for (const ceremony of passkeys.ceremonies) {
+        // It answers by itself, also a request that waits for the user next to a field.
+        const waits = ceremony.takesFrom !== undefined || ceremony.meanwhile !== undefined;
+        await authenticator.setPresent(!waits);
         const { id, error } = await play(page, frame, ceremony);
         const { ends } = ceremony;
         const isCredential = ends === "vault" || ends === "browser";
