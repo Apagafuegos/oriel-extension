@@ -156,7 +156,9 @@ type AgentFillResult = {
 };
 ```
 
-`fill/open` carries no secret. `filled_field_kinds` is the canonical name. The `blind-exec-and-browser-fill` spec in `p7` still calls it `filled` and omits `exposure`, and needs a correction there.
+`fill/open` carries no secret. `expires_at` is in Unix seconds, and the extension never waits longer than a minute. It opens `uri` in a new tab, takes only HTTP and HTTPS, and fills once, on a site that the item was saved for. Without access to all sites, the page opens but the user has to fill it from the toolbar button. No answer is sent.
+
+`filled_field_kinds` is the canonical name. The `blind-exec-and-browser-fill` spec in `p7` still calls it `filled` and omits `exposure`, and needs a correction there.
 
 ## CR-6 Passkeys
 

@@ -122,6 +122,7 @@ export function createBackground({ logins = [], hosts = ["shop.example"], ...opt
     wakeAt: (name, time) => (time === null ? alarms.delete(name) : alarms.set(name, time)),
     copy: async () => {},
     openChooser: () => {},
+    openTab: async () => 1,
     wake: async () => true,
     confirm: async () => true,
     registrableDomain: (host) => host.split(".").slice(-2).join("."),

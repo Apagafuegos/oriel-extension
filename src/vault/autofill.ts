@@ -34,6 +34,7 @@ import {
 import type { GeneratorHistory } from "./generator-history.ts";
 import { createMenus } from "./menu.ts";
 import { createNotices, type NoticeRequest } from "./notice.ts";
+import { createOpenAndFill } from "./open-and-fill.ts";
 import { compareLogins, createSaveDetection, type SavedLogin } from "./save.ts";
 import type { SiteSettingsStore } from "./site-settings.ts";
 import { createTabStore, type StorageArea } from "./storage.ts";
@@ -94,6 +95,8 @@ export interface AutofillOptions
   readonly copy: (text: string) => Promise<void>;
   /** Opens the toolbar popup, where the user chooses or unlocks. */
   readonly openChooser: (tabId: number, itemId?: string) => void;
+  /** Opens an address in front of the user. */
+  readonly openTab: (url: string) => Promise<number | undefined>;
 }
 
 interface Focus {
@@ -174,6 +177,14 @@ export function createAutofill(options: AutofillOptions) {
       await notices.show({ tabId: sender.tabId, view: { type: "continued", name, username } });
     },
   });
+  const opened = createOpenAndFill({
+    ...{ ...background, vault, documents, expect, openTab: options.openTab, fill },
+    async onRefused(tabId, code) {
+      const outcome = { status: "cancelled", code } as const;
+      const view = { type: "result", outcome, copyable: [], isCodeCopied: false } as const;
+      await notices.show({ tabId, view });
+    },
+  });
   const suggestionFor = async (origin: string | null, itemId: string) =>
     origin === null
       ? []
@@ -197,9 +208,12 @@ export function createAutofill(options: AutofillOptions) {
   documents.onReady(async (document) => {
     await sendRules(document);
     const { tabId } = document.sender;
-    // Both have to be asked, because the first may end a continuation on another site.
-    const [step, result] = [await continuations.isWaiting(document), await saves.isWaiting(tabId)];
-    if (step || result) expect(document);
+    // All have to be asked, because each may end something that was meant for another site.
+    const isExpected = [
+      ...[await continuations.isWaiting(document), await saves.isWaiting(tabId)],
+      await opened.isWaiting(document),
+    ];
+    if (isExpected.includes(true)) expect(document);
   });
   documents.onGone((document) => {
     focuses.delete(document.port);
@@ -246,10 +260,18 @@ export function createAutofill(options: AutofillOptions) {
 
   // Filling
 
-  /** Fills because the user asked for it just now, and tells them if something is missing. */
-  async function fill(request: FillRequest): Promise<FillOutcome> {
+  /**
+   * Fills because the user asked for it just now, and tells them if something is missing. With
+   * `isRetried`, the caller may keep that from them because it tries again.
+   */
+  async function fill(
+    request: FillRequest,
+    isRetried?: (outcome: FillOutcome) => boolean,
+  ): Promise<FillOutcome> {
     const { document, itemId } = request;
     const { tabId } = document.sender;
+    // The user did not wait for the login that the launcher has opened this tab for.
+    if (isRetried === undefined) await opened.end(tabId);
     const step = steps.get(document.port);
     const narrowed =
       request.kinds === undefined && step !== undefined
@@ -262,6 +284,7 @@ export function createAutofill(options: AutofillOptions) {
         ...{ fill: fills.fill, documents },
       });
     }
+    if (isRetried?.(outcome) === true) return outcome;
     const { origin } = document.sender;
     const hasPassword = outcome.status === "done" && outcome.filled.includes("currentPassword");
     if (hasPassword && origin !== null && request.source === undefined) {
@@ -549,7 +572,10 @@ export function createAutofill(options: AutofillOptions) {
     },
     "form/shown": async ({ kinds }, document) => {
       documents.seen(document);
-      await Promise.all([continuations.shown(document, kinds), saves.shown(document, kinds)]);
+      await Promise.all([
+        ...[continuations.shown(document, kinds), saves.shown(document, kinds)],
+        opened.shown(document, kinds),
+      ]);
       return null;
     },
     "save/candidate": async (captured: Payload<"save/candidate">, document) => {
@@ -574,6 +600,8 @@ export function createAutofill(options: AutofillOptions) {
     handlers,
     fill,
     fillBest,
+    /** For the launcher of the desktop app. */
+    openAndFill: opened.open,
     documents,
     notify: (request: NoticeRequest) => notices.show(request),
     /** The login whose password was filled in this tab and for this origin a short time ago. */
@@ -597,26 +625,30 @@ export function createAutofill(options: AutofillOptions) {
     },
     /** A page has loaded. It may be the next step, but have no reason to connect by itself. */
     async tabLoaded(tabId: number): Promise<void> {
-      if ((await saves.isWaiting(tabId)) || (await continuations.isWaitingIn(tabId))) {
-        await documents.top(tabId);
-      }
+      const isExpected = await Promise.all([
+        ...[saves.isWaiting(tabId), continuations.isWaitingIn(tabId), opened.isWaitingIn(tabId)],
+      ]);
+      if (isExpected.includes(true)) await documents.top(tabId);
     },
     async tabClosed(tabId: number): Promise<void> {
       notices.close(tabId);
-      await Promise.all([saves.drop(tabId), continuations.end(tabId), recent.delete(tabId)]);
+      await Promise.all([
+        ...[saves.drop(tabId), continuations.end(tabId), recent.delete(tabId)],
+        opened.end(tabId),
+      ]);
     },
     /** The vault was locked. Nothing that came from it or was meant for it may stay. */
     async locked(): Promise<void> {
       menus.closeAll();
       notices.closeAll();
-      await Promise.all([saves.clear(), continuations.clear(), recent.clear()]);
+      await Promise.all([saves.clear(), continuations.clear(), recent.clear(), opened.clear()]);
     },
     async unlocked(): Promise<void> {
       await Promise.all(documents.all().map(sendRules));
     },
     /** An alarm that `wakeAt` has asked for. */
     async alarm(name: string): Promise<void> {
-      for (const sweep of [saves.sweep, continuations.sweep]) {
+      for (const sweep of [saves.sweep, continuations.sweep, opened.sweep]) {
         if (sweep.name === name) await sweep.run();
       }
       if (recent.name === name) await recent.sweep();
