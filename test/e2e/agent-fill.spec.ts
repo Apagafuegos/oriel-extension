@@ -16,6 +16,15 @@ const form = (onSubmit: string) => `<!doctype html><title>Sign in</title>
 const LEAVES = form("event.preventDefault(); window.sent = pass.value; location = '/welcome'");
 const STAYS = form("event.preventDefault(); window.sent = pass.value");
 
+const TURN_ON = "Let agents fill logins";
+/** Like a user who reads what it means. */
+async function turnOn(options: Page): Promise<void> {
+  await options.getByRole("button", { name: TURN_ON }).click();
+  await options.getByLabel("I understand that an agent may be able to read").check();
+  await options.getByRole("button", { name: TURN_ON }).click();
+  await expect(options.getByRole("button", { name: "Stop all agents" })).toBeVisible();
+}
+
 interface Agent {
   readonly page: Page;
   readonly itemId: string;
@@ -29,14 +38,7 @@ async function start(
   const connection = await pair(desktop, options);
   await product.allowSites();
   await product.send("session/unlock", { password: PASSWORD });
-  // Only this page may change settings.
-  await options.evaluate(async () => {
-    const { chrome } = globalThis as unknown as {
-      chrome: { runtime: { sendMessage(message: object): Promise<unknown> } };
-    };
-    const payload = { agentFill: true };
-    await chrome.runtime.sendMessage({ v: 1, id: "test", type: "settings/update", payload });
-  });
+  await turnOn(options);
   const itemId = await product.saveLogin("Shop", "", {
     uris: [{ uri: `https://shop.pk.test:${new URL(address).port}`, match_rule: "host" }],
   });
@@ -194,5 +196,36 @@ test.describe("agent-fill", () => {
     expect(await options.evaluate(readSetting)).toBe(false);
     await agent.ask();
     expect(await agent.answer()).toEqual({ Err: { code: "PolicyDenied" } });
+  });
+});
+
+test.describe("agent-consent", () => {
+  test("agents fill nothing before the user has acknowledged the limits", async ({
+    product,
+    desktop,
+    options,
+    pages,
+    page,
+    url,
+  }) => {
+    pages.set("shop.pk.test/login", STAYS);
+    const agent = await start(
+      { desktop, options, product },
+      { page, address: url("shop.pk.test", "/login") },
+    );
+    await options.getByRole("button", { name: "Stop all agents" }).click();
+    await options.getByRole("button", { name: TURN_ON }).click();
+    await expect(options.getByText("every script on that page can read it")).toBeVisible();
+    await expect(options.getByText("separate browser profile")).toBeVisible();
+    await expect(options.getByRole("button", { name: TURN_ON })).toBeDisabled();
+    await page.bringToFront();
+    await agent.ask();
+    expect(await agent.answer()).toEqual({ Err: { code: "PolicyDenied" } });
+    await expect(page.getByLabel("Password")).toHaveValue("");
+    await options.getByRole("button", { name: "Cancel" }).click();
+    await turnOn(options);
+    await page.bringToFront();
+    await agent.ask();
+    expect(await agent.answer()).toMatchObject({ Ok: { exposure: "dom-readable" } });
   });
 });

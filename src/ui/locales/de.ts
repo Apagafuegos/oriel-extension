@@ -178,6 +178,15 @@ export default {
       "Um Zugangsdaten neben Feldern vorzuschlagen, muss Password Keeper die Seiten, die du besuchst, lesen und ändern können. Ohne das kannst du Seiten weiterhin über die Schaltfläche in der Symbolleiste ausfüllen.",
     "setup.later": "Später",
     "setup.done": "Fertig. Du kannst diesen Tab schließen.",
+    "agents.title": "KI-Agenten",
+    "agents.about":
+      "Ein Agent kann die Desktop-App bitten, Zugangsdaten in diesem Browser auszufüllen. In der Antwort bekommt er das Passwort nie zu sehen.",
+    "agents.turnOn": "Agenten Zugangsdaten ausfüllen lassen",
+    "agents.limit":
+      "Sobald ein Wert in einer Seite steht, kann ihn jedes Skript dieser Seite lesen. Password Keeper kann das nicht verhindern.",
+    "agents.understood": "Ich verstehe, dass ein Agent das Ausgefüllte möglicherweise lesen kann",
+    "agents.on": "Agenten dürfen Zugangsdaten ausfüllen, die Sie in der Desktop-App erlauben.",
+    "agents.turnOff": "Alle Agenten stoppen",
     "desktop.title": "Desktop-App",
     "desktop.about":
       "Entsperre den Browser zusammen mit der Desktop-App und öffne Zugangsdaten aus ihrem Schnellstarter.",

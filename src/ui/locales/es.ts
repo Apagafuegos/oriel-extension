@@ -178,6 +178,16 @@ export default {
       "Para sugerir inicios de sesión junto a los campos, Password Keeper tiene que poder leer y cambiar las páginas que visitas. Sin eso, aún puedes rellenar páginas con su botón de la barra de herramientas.",
     "setup.later": "Ahora no",
     "setup.done": "Todo listo. Puedes cerrar esta pestaña.",
+    "agents.title": "Agentes de IA",
+    "agents.about":
+      "Un agente puede pedir a la aplicación de escritorio que rellene un inicio de sesión en este navegador. Nunca recibe la contraseña en la respuesta.",
+    "agents.turnOn": "Permitir que los agentes rellenen inicios de sesión",
+    "agents.limit":
+      "Cuando un valor está en una página, cualquier script de esa página puede leerlo. Password Keeper no puede impedirlo.",
+    "agents.understood": "Entiendo que un agente podría leer lo que se rellena",
+    "agents.on":
+      "Los agentes pueden rellenar los inicios de sesión que permitas en la aplicación de escritorio.",
+    "agents.turnOff": "Detener todos los agentes",
     "desktop.title": "Aplicación de escritorio",
     "desktop.about":
       "Desbloquea el navegador junto con la aplicación de escritorio y abre credenciales desde su lanzador.",

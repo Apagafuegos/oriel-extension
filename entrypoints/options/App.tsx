@@ -15,6 +15,7 @@ import { Permissions } from "@/src/ui/onboarding/Permissions.tsx";
 import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
 import { Server } from "@/src/ui/onboarding/Server.tsx";
 import { SignIn } from "@/src/ui/onboarding/SignIn.tsx";
+import { Agents } from "@/src/ui/settings/Agents.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
 import { Desktop } from "@/src/ui/settings/Desktop.tsx";
 import { Security } from "@/src/ui/settings/Security.tsx";
@@ -170,6 +171,10 @@ export function App(props: AppProps): JSX.Element {
             </Show>
             <Show when={account() && access.requestNative}>
               {(request) => <Desktop client={client} requestAccess={request()} />}
+            </Show>
+            {/* Agents reach the browser only through the desktop app. */}
+            <Show when={account() && access.requestNative && settings()}>
+              {(it) => <Agents settings={it()} onChange={(change) => void update(change)} />}
             </Show>
             <Switch>
               <Match when={state().status === "unlocked"}>

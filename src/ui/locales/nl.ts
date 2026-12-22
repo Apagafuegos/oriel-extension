@@ -178,6 +178,15 @@ export default {
       "Om inloggegevens naast velden voor te stellen, moet Password Keeper de pagina's die je bezoekt kunnen lezen en wijzigen. Zonder dat kun je pagina's nog steeds invullen met de knop in de werkbalk.",
     "setup.later": "Niet nu",
     "setup.done": "Klaar. Je kunt dit tabblad sluiten.",
+    "agents.title": "AI-agenten",
+    "agents.about":
+      "Een agent kan de desktop-app vragen om in deze browser een login in te vullen. In het antwoord krijgt hij het wachtwoord nooit te zien.",
+    "agents.turnOn": "Agenten logins laten invullen",
+    "agents.limit":
+      "Zodra een waarde in een pagina staat, kan elk script op die pagina deze lezen. Password Keeper kan dat niet voorkomen.",
+    "agents.understood": "Ik begrijp dat een agent mogelijk kan lezen wat is ingevuld",
+    "agents.on": "Agenten mogen logins invullen die je in de desktop-app toestaat.",
+    "agents.turnOff": "Alle agenten stoppen",
     "desktop.title": "Desktop-app",
     "desktop.about":
       "Ontgrendel de browser samen met de desktop-app en open logins vanuit de snelstarter.",

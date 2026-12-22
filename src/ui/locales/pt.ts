@@ -178,6 +178,16 @@ export default {
       "Para sugerir logins ao lado dos campos, o Password Keeper precisa poder ler e alterar as páginas que você visita. Sem isso, você ainda pode preencher páginas com o botão da barra de ferramentas.",
     "setup.later": "Agora não",
     "setup.done": "Tudo pronto. Você pode fechar esta aba.",
+    "agents.title": "Agentes de IA",
+    "agents.about":
+      "Um agente pode pedir ao aplicativo para desktop que preencha um login neste navegador. A resposta nunca contém a senha.",
+    "agents.turnOn": "Permitir que agentes preencham logins",
+    "agents.limit":
+      "Quando um valor está em uma página, qualquer script dessa página pode lê-lo. O Password Keeper não pode impedir isso.",
+    "agents.understood": "Entendo que um agente pode conseguir ler o que é preenchido",
+    "agents.on":
+      "Os agentes podem preencher os logins que você permitir no aplicativo para desktop.",
+    "agents.turnOff": "Parar todos os agentes",
     "desktop.title": "Aplicativo para computador",
     "desktop.about":
       "Desbloqueie o navegador junto com o aplicativo para computador e abra logins pelo iniciador dele.",

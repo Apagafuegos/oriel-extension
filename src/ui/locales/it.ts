@@ -178,6 +178,15 @@ export default {
       "Per proporre i login accanto ai campi, Password Keeper deve poter leggere e modificare le pagine che visiti. Senza questo, puoi comunque compilare le pagine con il pulsante della barra degli strumenti.",
     "setup.later": "Non ora",
     "setup.done": "Tutto pronto. Puoi chiudere questa scheda.",
+    "agents.title": "Agenti IA",
+    "agents.about":
+      "Un agente può chiedere all’app desktop di compilare un accesso in questo browser. La risposta non contiene mai la password.",
+    "agents.turnOn": "Consenti agli agenti di compilare gli accessi",
+    "agents.limit":
+      "Quando un valore è in una pagina, qualsiasi script di quella pagina può leggerlo. Password Keeper non può impedirlo.",
+    "agents.understood": "Capisco che un agente potrebbe leggere ciò che viene compilato",
+    "agents.on": "Gli agenti possono compilare gli accessi che autorizzi nell’app desktop.",
+    "agents.turnOff": "Ferma tutti gli agenti",
     "desktop.title": "App desktop",
     "desktop.about":
       "Sblocca il browser insieme all’app desktop e apri le credenziali dal suo launcher.",
