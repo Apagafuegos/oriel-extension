@@ -6,6 +6,8 @@ import {
   requestFullAccess,
   requestServer,
 } from "@/src/permissions.ts";
+import type { WebAuthnOutcome } from "@/src/protocol/messages.ts";
+import type { Harness } from "../background.ts";
 
 // A page of the extension that changes its access like the settings will. The browser only asks as
 // the answer to a click, so there are buttons.
@@ -31,7 +33,26 @@ const controls = {
   registered: async () =>
     (await browser.scripting.getRegisteredContentScripts()).map(({ id }) => id).sort(),
   open: async (url: string) => (await browser.tabs.create({ url, active: false })).id as number,
-  isLoaded: async (tabId: number) => (await browser.tabs.get(tabId)).status === "complete",
+  /** A new tab starts with an empty page, which has loaded too. Only access shows the address. */
+  isLoaded: async (tabId: number) => {
+    const { status, url } = await browser.tabs.get(tabId);
+    return status === "complete" && (url !== undefined || !(await hasFullAccess()));
+  },
+  /** Calls the page's own function `signIn` in every document of a tab, and collects the results. */
+  signIn: async (tabId: number, options: Record<string, unknown>) => {
+    const results = await browser.scripting.executeScript({
+      ...{ target: { tabId, allFrames: true }, world: "MAIN" },
+      args: [options] as [Record<string, unknown>],
+      func: (it: Record<string, unknown>) =>
+        (globalThis as unknown as { signIn(options: object): Promise<unknown> }).signIn(it),
+    });
+    return results.map(({ result }) => result);
+  },
+  /** Sets how the background answers requests for passkeys. Only for Firefox. */
+  answerPasskeys(outcome: WebAuthnOutcome): void {
+    const scope = browser.extension.getBackgroundPage() as unknown as { harness: Harness };
+    scope.harness.passkeys.immediate = outcome;
+  },
   /** Whether a content script listens in the tab. */
   hasScript: (tabId: number) =>
     browser.tabs.sendMessage(tabId, {}).then(

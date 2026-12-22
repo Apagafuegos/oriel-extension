@@ -22,6 +22,10 @@ export const scriptsFor = (target: string): readonly Script[] =>
           matchOriginAsFallback: true,
         },
         {
+          ...{ ...COMMON, id: "webauthn-bridge", js: ["webauthn-bridge.js"] },
+          ...{ runAt: "document_start", matchOriginAsFallback: true },
+        },
+        {
           ...{ ...COMMON, id: "webauthn-main", js: ["webauthn-main.js"], runAt: "document_start" },
           ...{ world: "MAIN", matchOriginAsFallback: true },
         },

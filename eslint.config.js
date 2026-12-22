@@ -48,15 +48,15 @@ const networkSyntax = [
 /** Code that runs inside web pages. `build/content-boundary.ts` also checks the finished bundles. */
 const PAGE_CODE = [
   "entrypoints/content/**",
-  "entrypoints/webauthn-main.ts",
+  "entrypoints/webauthn-{bridge,main}.ts",
   "src/engine/**",
   "src/overlay/**",
-  "src/webauthn/bridge.ts",
+  "src/webauthn/{bridge,channel}.ts",
 ];
 const PAGE_IMPORTS = [
   String.raw`\.{1,2}/(?!.*(?:^|/)(?:vault|ui|bridge|agent)/)`,
   "@/src/(?:engine|overlay)/",
-  "@/src/webauthn/bridge",
+  "@/src/webauthn/(?:bridge|channel)",
   "@/src/protocol/kinds",
   "@floating-ui/dom$",
   "@pk/autofill-lexicon/",

@@ -47,7 +47,7 @@ pnpm web-ext lint -s .output/firefox-mv3
 
 ## Boundaries
 
-- Code that runs in web pages (`entrypoints/content`, `entrypoints/webauthn-main.ts`, `src/engine`, `src/overlay`) must not load a UI framework, Valibot, WASM or vault code. Lint checks direct imports, and the build checks everything that reaches the bundle.
+- Code that runs in web pages (`entrypoints/content`, `entrypoints/webauthn-*.ts`, `src/engine`, `src/overlay`, `src/webauthn/bridge.ts`) must not load a UI framework, Valibot, WASM or vault code. Lint checks direct imports, and the build checks everything that reaches the bundle.
 - Only `src/vault/net.ts` may use the network. HTML-parsing sinks and `eval` are banned everywhere. Inline comments cannot switch these rules off.
 - A new message to the background needs an entry in `MESSAGES` (`src/protocol/messages.ts`), a sample in `test/vitest/support/samples.ts`, and no field that says who sent it. The browser reports the sender.
 - Every choice in the inline menu passes `entrypoints/menu/gate.ts`. A change to it, to `src/overlay` or to `src/vault/menu.ts` needs `pnpm test:e2e --grep clickjacking` with no activation, and a new way to trick the user needs a new fixture in `test/fixtures/security`.

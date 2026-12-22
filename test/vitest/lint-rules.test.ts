@@ -86,7 +86,10 @@ describe("the cryptographic module", () => {
 });
 
 describe("page code imports", () => {
-  const files = ["entrypoints/content/index.ts", "entrypoints/webauthn-main.ts", "src/engine/x.ts"];
+  const files = [
+    ...["entrypoints/content/index.ts", "src/engine/x.ts", "src/webauthn/bridge.ts"],
+    ...["entrypoints/webauthn-main.ts", "entrypoints/webauthn-bridge.ts"],
+  ];
 
   it.each([
     'import { render } from "solid-js/web"; render();',

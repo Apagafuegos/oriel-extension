@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import type { FieldKind, Part } from "@/src/protocol/kinds.ts";
-import type { FillOutcome } from "@/src/protocol/messages.ts";
+import type { FillOutcome, Payload, WebAuthnOutcome } from "@/src/protocol/messages.ts";
 import { type ClientPort, createRouter, type Handlers } from "@/src/protocol/router.ts";
 import type { ContentSender } from "@/src/protocol/sender.ts";
 import { type AutofillVault, createAutofill, type NewLogin } from "@/src/vault/autofill.ts";
@@ -12,6 +12,15 @@ import { createItems } from "./items.ts";
 
 // The real background with a vault that is only a table. Tests control it through
 // `globalThis.harness` in the service worker.
+
+type Ceremony = "webauthn/create" | "webauthn/get";
+interface PasskeyRequest {
+  readonly type: Ceremony;
+  readonly origin: string;
+  readonly payload: Payload<Ceremony>;
+}
+/** Ends the requests for passkeys that still wait, by their names. */
+const passkeyAnswers = new Map<string, (outcome: WebAuthnOutcome) => void>();
 
 interface FocusedField {
   readonly document: { readonly sender: ContentSender; readonly port: ClientPort };
@@ -57,6 +66,19 @@ const harness = {
   copied: [] as string[],
   /** Tabs for which the popup was opened. */
   choosers: [] as number[],
+  passkeys: {
+    /** Without an answer, requests wait for `answer`. */
+    immediate: { outcome: "native" } as WebAuthnOutcome | null,
+    /** Whether the user is asked. */
+    prompts: false,
+    requests: [] as PasskeyRequest[],
+    cancelled: [] as string[],
+  },
+  /** Ends the latest request for a passkey. */
+  answerPasskey(outcome: WebAuthnOutcome): void {
+    const { requestId = "" } = harness.passkeys.requests.at(-1)?.payload ?? {};
+    passkeyAnswers.get(requestId)?.(outcome);
+  },
   generated: () => history.list(),
   /** What the browser keeps for the extension, to look for leftovers. */
   stored: async () => ({
@@ -228,11 +250,32 @@ const autofill = createAutofill({
   },
 });
 
+const passkeyHandler =
+  <T extends Ceremony>(type: T) =>
+  (
+    payload: Payload<T>,
+    { sender, port }: { readonly sender: ContentSender; readonly port: ClientPort },
+  ): WebAuthnOutcome | Promise<WebAuthnOutcome> => {
+    const { passkeys } = harness;
+    const { requestId } = payload;
+    passkeys.requests.push({ type, origin: sender.origin ?? "", payload });
+    if (passkeys.prompts) {
+      port.postMessage({ v: 1, id: "", type: "webauthn/prompt", payload: { requestId } });
+    }
+    return passkeys.immediate ?? new Promise((resolve) => passkeyAnswers.set(requestId, resolve));
+  };
+
 const router = createRouter({
   extension: { id: browser.runtime.id, baseUrl: browser.runtime.getURL("/") },
   handlers: {
     ...autofill.handlers,
     ...confirmations.handlers,
+    "webauthn/create": passkeyHandler("webauthn/create"),
+    "webauthn/get": passkeyHandler("webauthn/get"),
+    "webauthn/cancel": ({ requestId }) => {
+      harness.passkeys.cancelled.push(requestId);
+      return null;
+    },
     "menu/claim": (payload, context) => {
       const view = autofill.handlers["menu/claim"](payload, context);
       harness.token = payload.token;
