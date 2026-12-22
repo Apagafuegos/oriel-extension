@@ -199,6 +199,29 @@ textarea.input {
   background: var(--pk-color-surface-raised);
 }
 
+/* A value in the item view, which may have several lines. */
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+code.value {
+  font-family: var(--pk-typography-secret-font-family, monospace);
+}
+.detail > .confirm {
+  margin: 0 var(--pk-space-x4);
+}
+.toast {
+  position: sticky;
+  bottom: 0;
+  padding: 0 var(--pk-space-x4);
+  background: var(--pk-color-surface-raised);
+}
+.toast:not(:empty) {
+  padding-block: var(--pk-space-x3);
+}
+
 /* Lists of items. The current row is the one that Enter chooses. */
 .list {
   padding: 0 var(--pk-space-x2) var(--pk-space-x2);

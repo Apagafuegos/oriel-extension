@@ -76,6 +76,13 @@ export function t<K extends TextKey>(key: K, ...args: ArgsOf<K>): string {
   return own[key as OwnKey].replace(/\{(\w+)\}/g, (all, name: string) => `${values[name] ?? all}`);
 }
 
+/** What the user calls a field of an item. `null` for one that this version does not know. */
+export function fieldText(name: string): string | null {
+  const key = `field.${name}`;
+  if (texts === null || !Object.hasOwn(texts.own, key)) return null;
+  return texts.own[key as OwnKey];
+}
+
 const ERRORS: Partial<Record<ErrorCode, () => string>> = {
   VaultLocked: () => t("error.vaultLocked"),
   AuthenticationFailed: () => t("unlock.wrongPassword"),
