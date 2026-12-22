@@ -15,8 +15,16 @@ import { createMutations } from "@/src/vault/mutations.ts";
 import { createPageScripts } from "@/src/vault/page-scripts.ts";
 import { createSession } from "@/src/vault/session.ts";
 import { SITE_SETTINGS } from "@/src/vault/site-settings.ts";
+import { createSync } from "@/src/vault/sync.ts";
+import { createLive } from "@/src/vault/ws.ts";
 
 const IDLE_MS = 15 * 60 * 1000;
+/**
+ * The browser may suspend the background although its socket is open. Nothing keeps it awake, so
+ * this alarm looks for changes from then on.
+ */
+const SYNC_ALARM = "sync";
+const SYNC_MINUTES = 5;
 
 export default defineBackground(() => {
   const { alarms, idle, runtime, storage } = browser;
@@ -29,10 +37,15 @@ export default defineBackground(() => {
     now: () => Date.now(),
     idleMs: async () => IDLE_MS,
     async onLocked() {
+      live.stop();
+      void alarms.clear(SYNC_ALARM);
       account.cancel();
       void announce().catch(onError);
     },
-    onUnlocked: async () => void announce().catch(onError),
+    async onUnlocked() {
+      goLive();
+      void announce().catch(onError);
+    },
   });
   const account = createAccount({
     ...{ loadCore, session, area: storage.local, now: () => Date.now() },
@@ -49,6 +62,27 @@ export default defineBackground(() => {
   });
   const mutations = createMutations({
     ...{ session, cache, request: account.request, now: () => Date.now() },
+  });
+  const sync = createSync({
+    ...{ cache, request: account.request, flush: mutations.flush },
+    onChanged: () => {},
+  });
+  const live = createLive({
+    ...{ request: account.request, socket: account.socket, sync: sync.run, onError },
+  });
+  /** Also after signing in with another account, which needs another socket. */
+  function goLive(): void {
+    live.stop();
+    live.start();
+    void alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_MINUTES });
+  }
+  alarms.onAlarm.addListener(({ name }) => {
+    // Locked, offline and signed out are no errors here. The next time may be better.
+    if (name === SYNC_ALARM) {
+      sync.run().catch((error) => {
+        if (!(error instanceof ProtocolError)) onError(error);
+      });
+    }
   });
   const scripts = createPageScripts({
     ...{ browser, target: import.meta.env.BROWSER, onError },
@@ -72,6 +106,13 @@ export default defineBackground(() => {
   }
   const canReportLock = import.meta.env.BROWSER === "chrome";
   startAutoLock(session, { alarms, runtime, ...(canReportLock ? { idle } : {}) }, onError);
+  // The vault may still be open from before the browser suspended the background.
+  void session
+    .isLocked()
+    .then((isLocked) => {
+      if (!isLocked) goLive();
+    })
+    .catch(onError);
   const router = createRouter({
     extension: { id: runtime.id, baseUrl: runtime.getURL("/") },
     handlers: {

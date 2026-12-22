@@ -106,6 +106,9 @@ export function createAccount(options: AccountOptions) {
   const enqueue = createQueue();
   let pending: SecondFactor | null = null;
   let isOffline = false;
+  /** Goes up when another account takes over, so that late answers to the previous one are lost. */
+  let epoch = 0;
+  let isReplacing = false;
 
   const toTokens = (it: v.InferOutput<typeof REPLIES.refresh>): Tokens => ({
     ...{ access: it.access_token, refresh: it.refresh_token },
@@ -164,6 +167,8 @@ export function createAccount(options: AccountOptions) {
         );
         const before = await read();
         if (before !== null && (before.userId !== userId || before.server !== server)) {
+          epoch += 1;
+          isReplacing = true;
           await onReplaced(it.discardUnsaved);
         }
         // The account comes last. Until then, the next start would still know the previous one.
@@ -176,6 +181,8 @@ export function createAccount(options: AccountOptions) {
       } catch (error) {
         core.lock(handle);
         throw error;
+      } finally {
+        isReplacing = false;
       }
     });
   }
@@ -302,15 +309,25 @@ export function createAccount(options: AccountOptions) {
 
     /** A request in the name of the user. Needs the unlocked vault. */
     async request<S extends v.GenericSchema>(request: Omit<NetRequest<S>, "token">) {
-      const account = await read();
+      const started = epoch;
+      /**
+       * The cache would mix up two vaults, and a server would get the token of another one. Looks
+       * like a server that does not answer, so that the caller tries again later.
+       */
+      const sameAccount = <T>(value: T): T => {
+        if (isReplacing || epoch !== started) throw new NetError(0);
+        return value;
+      };
+      const account = sameAccount(await read());
       if (account === null) throw new ProtocolError("SignInNeeded");
       const net = createNet(account.server);
-      const token = await tokenStore.access();
+      const token = sameAccount(await tokenStore.access());
       try {
-        return await send(net, { ...request, token });
+        return sameAccount(await send(net, { ...request, token }));
       } catch (error) {
         if (!(error instanceof NetError) || error.status !== 401) throw error;
-        return send(net, { ...request, token: await tokenStore.access(token) });
+        const renewed = sameAccount(await tokenStore.access(token));
+        return sameAccount(await send(net, { ...request, token: renewed }));
       }
     },
     /** A connection to a path with a ticket. */

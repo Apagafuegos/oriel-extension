@@ -9,6 +9,9 @@ import { memoryArea } from "./support/background.ts";
 import { loadCore } from "./support/core.ts";
 import { withFakeSignIn } from "./support/opaque.ts";
 
+// Most of these derive a key from a password, which takes long on a busy machine.
+vi.setConfig({ testTimeout: 20_000 });
+
 const KEY = new Uint8Array(32).fill(7);
 const PASSWORD = "correct horse";
 const MINUTE = 60_000;
@@ -160,6 +163,54 @@ describe("signing in", () => {
     expect(profile.onReplaced).toHaveBeenCalledTimes(2);
     expect(await device()).not.toBe(first);
     await old.stop();
+  });
+});
+
+describe("another account", () => {
+  it("never gets an answer or a request of the previous one", async () => {
+    const profile = createProfile();
+    const { account, signIn, sync, session } = profile.wake();
+    await signIn();
+    const old = server;
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const fetched = globalThis.fetch;
+    let isAsked = () => {};
+    const asked = new Promise<void>((resolve) => {
+      isAsked = resolve;
+    });
+    vi.stubGlobal("fetch", async (...input: Parameters<typeof fetch>) => {
+      const reply = await fetched(...input);
+      if (String(input[0]).endsWith("/sync")) {
+        isAsked();
+        await held;
+      }
+      return reply;
+    });
+    try {
+      const late = sync().catch((error) => error);
+      await asked;
+      server = await startMockServer(user);
+      let during: unknown;
+      profile.onReplaced.mockImplementationOnce(async () => {
+        during = await sync().catch((error) => error);
+      });
+      await signIn();
+      answer();
+      expect(await late).toMatchObject({ code: "Offline" });
+      expect(during).toMatchObject({ code: "Offline" });
+      expect(old.count("sync")).toBe(1);
+      await sync();
+      expect(server.count("sync")).toBe(1);
+      expect([(await account.read())?.server, await session.isLocked()]).toEqual([
+        ...[server.url, false],
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+      await old.stop();
+    }
   });
 });
 
