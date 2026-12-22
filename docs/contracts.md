@@ -88,7 +88,9 @@ bridge_close(handle): boolean
 - Wrap the exported identity with a non-extractable WebCrypto key before storing it, like the session blob.
 - Leave out `pinned_peer` only while pairing. Afterwards pass what `bridge_peer_identity` returned then. Another desktop fails with `untrusted peer`.
 - `bridge_fingerprint` returns the five words that both applications show, joined with hyphens.
-- Transport: native host `com.pk.bridge`, frames of at most 1 MB as base64 in JSON.
+- Transport: native host `com.pk.bridge`. Each native message is `{ "v": 1, "data": "<base64>" }` with one handshake message or one sealed frame of at most 1 MB. Browsers accept at most 1 MB of JSON from a host, so a frame to the extension has to stay below about 780 KB. The host itself may only send `{ "v": 1, "error": "desktop-not-running" }`, which nobody has signed and which therefore only ends a connection.
+- Order: message 1 from the extension, message 2 from the desktop, message 3 from the extension, then sealed frames. While pairing, each side sends `bridge/hello` when its user has confirmed the words. Between paired sides, each sends it right after the handshake. Any other message before the hello, a second hello, or a message that only the extension may send closes the channel.
+- `unlock/response` carries what `export_session_blob` returns, or `null` if the user said no. Its `account_id` is the `user_id` of the server.
 - Messages: `bridge/hello`, `unlock/request`, `unlock/response`, `lock/broadcast`, `vault/changed`, `fill/open`, `agent/fill`, `agent/fill-result`. In JSON, the name is the only key of the object: `{ "lock/broadcast": { "reason": "idle" } }`.
 
 ## CR-4 Agent grant verification

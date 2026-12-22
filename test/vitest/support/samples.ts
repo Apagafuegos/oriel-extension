@@ -65,6 +65,8 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   },
   "auth/second-factor": { method: "totp", code: "123456" },
   "settings/get": {},
+  ...{ "desktop/state": {}, "desktop/pair": {}, "desktop/confirm": {}, "desktop/connect": {} },
+  ...{ "desktop/disconnect": {}, "desktop/unpair": {}, "desktop/unlock": {} },
   "settings/update": {},
   "items/suggest": { tabId: 7 },
   "items/search": { query: "git", offset: 0, limit: 50 },

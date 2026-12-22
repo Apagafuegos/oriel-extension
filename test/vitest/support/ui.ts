@@ -4,7 +4,13 @@ import { render } from "solid-js/web";
 import { expect } from "vitest";
 import "@/src/ui/base.css";
 import { type ErrorCode, ProtocolError } from "@/src/protocol/errors.ts";
-import type { MessageType, Payload, ReplyPayload, SessionState } from "@/src/protocol/messages.ts";
+import type {
+  DesktopView,
+  MessageType,
+  Payload,
+  ReplyPayload,
+  SessionState,
+} from "@/src/protocol/messages.ts";
 import type { Client } from "@/src/ui/client.ts";
 
 // Shows parts of the extension's pages with a background that the test plays.
@@ -21,6 +27,7 @@ export interface Sent {
 export function fakeClient(answers: Answers = {}) {
   const sent: Sent[] = [];
   const listeners = new Set<(state: SessionState) => void>();
+  const desktopListeners = new Set<(view: DesktopView) => void>();
   const client: Client = {
     async send<T extends MessageType>(type: T, payload: Payload<T>) {
       sent.push({ type, payload });
@@ -32,6 +39,10 @@ export function fakeClient(answers: Answers = {}) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onDesktopChanged(listener) {
+      desktopListeners.add(listener);
+      return () => desktopListeners.delete(listener);
+    },
   };
   /** Payloads of one type, in order. */
   const payloads = (type: MessageType) =>
@@ -39,7 +50,10 @@ export function fakeClient(answers: Answers = {}) {
   const announce = (state: SessionState) => {
     for (const listener of listeners) listener(state);
   };
-  return { client, sent, payloads, announce };
+  const announceDesktop = (view: DesktopView) => {
+    for (const listener of desktopListeners) listener(view);
+  };
+  return { client, sent, payloads, announce, announceDesktop };
 }
 export const fails = (code: ErrorCode) => () => {
   throw new ProtocolError(code);
