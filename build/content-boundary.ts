@@ -1,7 +1,9 @@
 import type { Plugin } from "vite";
 
 /** Scripts that run inside web pages. */
-const PAGE_SCRIPTS: ReadonlySet<string> = new Set(["content.js", "webauthn-main.js"]);
+const PAGE_SCRIPTS: ReadonlySet<string> = new Set([
+  ...["content.js", "webauthn-bridge.js", "webauthn-main.js"],
+]);
 
 const ALLOWED_PACKAGES =
   /\/node_modules\/(?:wxt|@wxt-dev\/browser|@floating-ui\/[^/]+|@pk\/autofill-lexicon)\//;

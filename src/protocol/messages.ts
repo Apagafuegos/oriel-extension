@@ -543,6 +543,8 @@ export type ContentEvent =
       }
     >
   | Envelope<"menu/close", { readonly token: string }>
+  /** The user is asked about a passkey, which can take any time. Before that, it has 3 seconds. */
+  | Envelope<"webauthn/prompt", { readonly requestId: string }>
   /** Carries no values. The background decrypts only after `fill/ready`. */
   | Envelope<
       "fill/prepare",

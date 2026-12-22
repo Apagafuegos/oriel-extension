@@ -6,6 +6,12 @@
     "limit": 3072,
     "targets": ["chrome", "firefox"]
   },
+  {
+    "name": "isolated WebAuthn script",
+    "path": "webauthn-bridge.js",
+    "limit": 2048,
+    "targets": ["chrome", "firefox"]
+  },
   { "name": "inline menu document", "path": "menu.html", "limit": 25600 },
   { "name": "notice document", "path": "notice.html", "limit": 25600 },
   {

@@ -50,12 +50,11 @@ describe.each(TARGETS)("%s manifest", (target) => {
 });
 
 describe("browser differences", () => {
-  it("leaves the WebAuthn script and the side panel out of Safari", () => {
+  it("leaves the WebAuthn scripts and the side panel out of Safari", () => {
     const has = (target: Target, file: string) => builds[target].files.includes(file);
-    expect(TARGETS.filter((target) => has(target, "webauthn-main.js"))).toEqual([
-      "chrome",
-      "firefox",
-    ]);
+    for (const file of ["webauthn-main.js", "webauthn-bridge.js"]) {
+      expect(TARGETS.filter((target) => has(target, file))).toEqual(["chrome", "firefox"]);
+    }
     expect(TARGETS.filter((target) => has(target, "sidepanel.html"))).toEqual([
       "chrome",
       "firefox",

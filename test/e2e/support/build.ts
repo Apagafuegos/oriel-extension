@@ -17,16 +17,12 @@ const MANIFEST = {
   commands: PRODUCT.commands,
   web_accessible_resources: PRODUCT.web_accessible_resources,
   content_security_policy: PRODUCT.content_security_policy,
-  // The same options as the registration in the product.
-  content_scripts: [
-    {
-      matches: ["https://*.pk.test/*"],
-      js: ["content.js"],
-      all_frames: true,
-      run_at: "document_start",
-    },
-  ],
 };
+/** The same options as the registration in the product. */
+const contentScript = (name: string, more = {}) => ({
+  ...{ matches: ["https://*.pk.test/*"], js: [`${name}.js`], all_frames: true },
+  ...{ run_at: "document_start", ...more },
+});
 
 const page = (name: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${name}</title>
@@ -40,12 +36,17 @@ const PAGES = ["menu", "notice", "confirm"];
  * site, and has a page that asks for it.
  */
 export type Variant = "protected" | "unprotected" | "session" | "permissions";
+const PASSKEYS = {
+  "webauthn-bridge": "test/e2e/extension/webauthn-bridge.ts",
+  "webauthn-main": "test/e2e/extension/webauthn-main.ts",
+};
 const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
   protected: {
     background: "test/e2e/extension/background.ts",
     content: "test/e2e/extension/content.ts",
     menu: "entrypoints/menu/main.tsx",
     notice: "entrypoints/notice/main.tsx",
+    ...PASSKEYS,
     confirm: "entrypoints/confirm/main.tsx",
   },
   unprotected: {
@@ -56,7 +57,7 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
   permissions: {
     background: "test/e2e/extension/background.ts",
     content: "test/e2e/extension/content.ts",
-    "webauthn-main": "test/e2e/extension/permissions/webauthn-main.ts",
+    ...PASSKEYS,
     menu: "entrypoints/menu/main.tsx",
     notice: "entrypoints/notice/main.tsx",
     controls: "test/e2e/extension/permissions/controls.ts",
@@ -69,17 +70,24 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
 };
 
 function manifestOf(variant: Variant, target: "chrome" | "firefox"): object {
+  const content_scripts = [contentScript("content")];
+  if (variant === "protected") {
+    content_scripts.push(contentScript("webauthn-bridge"));
+    content_scripts.push(contentScript("webauthn-main", { world: "MAIN" }));
+  }
   if (variant === "session") {
     // Reading is optional in the product.
     const clipboard = ["offscreen", "clipboardWrite", "clipboardRead"];
-    return { ...MANIFEST, permissions: [...MANIFEST.permissions, ...clipboard] };
+    return {
+      ...{ ...MANIFEST, content_scripts },
+      permissions: [...MANIFEST.permissions, ...clipboard],
+    };
   }
-  if (variant !== "permissions") return MANIFEST;
-  const { content_scripts: _, ...rest } = MANIFEST;
+  if (variant !== "permissions") return { ...MANIFEST, content_scripts };
   const { permissions, optional_host_permissions, browser_specific_settings } = manifest(target);
   return {
-    ...{ ...rest, permissions, optional_host_permissions, browser_specific_settings },
-    background: target === "chrome" ? rest.background : { scripts: ["background.js"] },
+    ...{ ...MANIFEST, permissions, optional_host_permissions, browser_specific_settings },
+    background: target === "chrome" ? MANIFEST.background : { scripts: ["background.js"] },
     web_accessible_resources: manifest(target).web_accessible_resources,
     action: { default_popup: "controls.html" },
   };
