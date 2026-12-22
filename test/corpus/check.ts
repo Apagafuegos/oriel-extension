@@ -63,6 +63,26 @@ const flow = v.strictObject({
     v.nullable(v.strictObject({ username: v.string(), password: v.string() })),
   ),
 });
+const host = v.pipe(v.string(), v.regex(/^(?:[a-z\d-]+\.)*pk\.test$/));
+const passkeys = v.strictObject({
+  host: v.exactOptional(host),
+  framedBy: v.exactOptional(v.strictObject({ host, allow: v.string() })),
+  rpId: v.exactOptional(host),
+  ceremonies: v.pipe(
+    v.array(
+      v.strictObject({
+        call: v.pipe(v.string(), v.nonEmpty()),
+        presses: v.exactOptional(v.pipe(v.array(v.string()), v.nonEmpty())),
+        takesFrom: v.exactOptional(v.pipe(v.string(), v.regex(/^#[\w-]+$/))),
+        meanwhile: v.exactOptional(v.string()),
+        ends: v.nullable(
+          v.union([v.picklist(["vault", "browser"]), v.pipe(v.string(), v.regex(/^\w+Error$/))]),
+        ),
+      }),
+    ),
+    v.nonEmpty(),
+  ),
+});
 
 export const fixtureSchema = v.strictObject({
   id: v.pipe(v.string(), v.regex(/^[a-z]{2}(?:-[a-z0-9]+)+-\d{2}$/)),
@@ -80,6 +100,7 @@ export const fixtureSchema = v.strictObject({
   }),
   attack: v.exactOptional(attack),
   flow: v.exactOptional(flow),
+  passkeys: v.exactOptional(passkeys),
 });
 
 /** Companies whose names tend to slip into made-up pages. */
@@ -245,6 +266,11 @@ export function checkCorpus(
     ...entries
       .filter(({ category, fixture }) => (category === "flow") !== (fixture.flow !== undefined))
       .map(({ file, fixture }) => `${file} ${fixture.id}: exactly the category flow has a flow`),
+    ...entries
+      .filter(
+        ({ category, fixture }) => (category === "webauthn") !== (fixture.passkeys !== undefined),
+      )
+      .map(({ file, fixture }) => `${file} ${fixture.id}: exactly webauthn fixtures have passkeys`),
     ...routes.flatMap((it) => checkRoute(it).map((error) => `${it.file} ${it.route.id}: ${error}`)),
   ];
   const seen = new Map<string, string>();

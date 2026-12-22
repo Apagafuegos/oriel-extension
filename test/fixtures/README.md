@@ -65,3 +65,7 @@ A fixture in `security` also has an `attack`: the script of a hostile page, and 
 - `opensMenu` says whether the protected menu opens at all. Set it to `false` only where staying closed is the defence.
 - Keep the timing of an attack relative to events of the page, not to the start of the script. Machines differ.
 - Scripts and `{{menu}}`, the address of the menu document, are allowed only here.
+
+## Passkey fixtures
+
+A fixture in `webauthn` also has `passkeys`: the calls of a site, what the user does about each of them, and who answers. `test/e2e/webauthn-fixtures.spec.ts` plays them in the extension as it is shipped, next to a virtual authenticator that stands for the browser's own passkeys. `test/mock-server/rp.ts` is the site. It checks every answer of the vault with code that shares nothing with `pk-core`.
