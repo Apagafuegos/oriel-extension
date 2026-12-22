@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "{name} in den Papierkorb verschieben?",
     "item.notFound": "Dieser Eintrag existiert nicht mehr.",
     "item.protected":
-      "Dieser Eintrag ist geschützt. Die Erweiterung kann seine Geheimnisse noch nicht anzeigen oder ändern.",
+      "Dieser Eintrag verlangt dein Master-Passwort, bevor er seine Geheimnisse anzeigt, ändert oder ausfüllt.",
+    "item.confirm": "Bestätige, dass du es bist",
     "field.username": "Benutzername",
     "field.password": "Passwort",
     "field.totp": "Authenticator-Schlüssel",

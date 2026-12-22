@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "{name} çöp kutusuna taşınsın mı?",
     "item.notFound": "Bu öğe artık yok.",
     "item.protected":
-      "Bu öğe korunuyor. Uzantı gizli bilgilerini henüz gösteremez veya değiştiremez.",
+      "Bu öğe, gizli bilgilerini göstermeden, değiştirmeden veya doldurmadan önce ana parolanızı ister.",
+    "item.confirm": "Siz olduğunuzu onaylayın",
     "field.username": "Kullanıcı adı",
     "field.password": "Parola",
     "field.totp": "Doğrulama uygulaması anahtarı",

@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { Client } from "@/src/ui/client.ts";
 import type { Data } from "@/src/ui/edit/draft.ts";
 import { ItemForm, type ItemType } from "@/src/ui/edit/ItemForm.tsx";
@@ -339,13 +340,40 @@ describe("item-form: failures", () => {
     expect(field<HTMLInputElement>(host, t("edit.name")).value).toBe("Shop at work");
   });
 
-  it("says that a protected item cannot be shown", async () => {
+  it("asks for the master password to open and to save a protected item", async () => {
+    let isOpen = false;
+    const guarded =
+      <T,>(value: T) =>
+      () => {
+        if (!isOpen) throw new ProtocolError("ConfirmationNeeded");
+        return value;
+      };
     const { client } = fakeClient({
-      "items/edit": fails("ConfirmationNeeded"),
+      "items/edit": guarded({ revision: 4, item: JSON.stringify(LOGIN_JSON) }),
       "items/folders": () => [],
+      "items/save": guarded({ itemId: "i1", revision: 5 }),
+      "items/confirm": () => {
+        isOpen = true;
+        return { isConfirmed: true, retryAt: null };
+      },
     });
-    const { host } = show(client, { itemId: "i1", itemType: "login" });
-    await expect.poll(() => host.querySelector(".error")?.textContent).toBe(t("item.protected"));
+    const { host, saved } = show(client, { itemId: "i1", itemType: "login" });
+    await expect.poll(() => host.textContent).toContain(t("item.protected"));
+    await userEvent.fill(field<HTMLInputElement>(host, t("unlock.masterPassword")), "right");
+    clickText(host, t("action.continue"));
+    await expect.poll(() => host.textContent).not.toContain(t("item.protected"));
+    await expect.poll(() => host.textContent).toContain(t("edit.name"));
+    await userEvent.fill(field<HTMLInputElement>(host, t("edit.name")), "Typed");
+    // The confirmation has run out.
+    isOpen = false;
+    clickText(host, t("action.save"));
+    await expect.poll(() => host.textContent).toContain(t("item.protected"));
+    await userEvent.fill(field<HTMLInputElement>(host, t("unlock.masterPassword")), "right");
+    clickText(host, t("action.continue"));
+    await expect.poll(() => host.textContent).not.toContain(t("item.protected"));
+    expect(field<HTMLInputElement>(host, t("edit.name")).value).toBe("Typed");
+    clickText(host, t("action.save"));
+    await expect.poll(() => saved).toEqual(["i1"]);
   });
 });
 

@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "Przenieść {name} do kosza?",
     "item.notFound": "Ten element już nie istnieje.",
     "item.protected":
-      "Ten element jest chroniony. Rozszerzenie nie może jeszcze wyświetlać ani zmieniać jego sekretów.",
+      "Ten element wymaga hasła głównego, zanim pokaże, zmieni lub wypełni swoje sekrety.",
+    "item.confirm": "Potwierdź, że to ty",
     "field.username": "Nazwa użytkownika",
     "field.password": "Hasło",
     "field.totp": "Klucz aplikacji uwierzytelniającej",

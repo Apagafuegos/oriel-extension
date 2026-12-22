@@ -40,12 +40,20 @@ function parse(draft: string): Json & { readonly data: Json } {
   return value as Json & { readonly data: Json };
 }
 
-/** The item to store: the draft with everything that it does not decide. */
-export function fromDraft(draft: string, before: string | null, now: number): string {
+/**
+ * The item to store: the draft with everything that it does not decide. `isConfirmed` tells whether
+ * the user has confirmed who they are, which an item with `reprompt` needs.
+ */
+export function fromDraft(
+  draft: string,
+  before: string | null,
+  now: number,
+  isConfirmed: boolean,
+): string {
   const edited = parse(draft);
   const previous = before === null ? null : (JSON.parse(before) as Whole);
-  // The page never got such an item, so this cannot be an edit of it.
-  if (previous?.reprompt === true) throw new ProtocolError("ConfirmationNeeded");
+  // Or anybody could turn the protection off.
+  if (previous?.reprompt === true && !isConfirmed) throw new ProtocolError("ConfirmationNeeded");
   const kinds = Object.keys(edited.data);
   if (previous !== null && kinds.join() !== Object.keys(previous.data).join()) {
     throw new ProtocolError("Malformed");

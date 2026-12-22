@@ -28,6 +28,7 @@ import { createItems } from "@/src/vault/items.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
 import { createMutations } from "@/src/vault/mutations.ts";
 import { createPageScripts } from "@/src/vault/page-scripts.ts";
+import { createReprompt } from "@/src/vault/reprompt.ts";
 import { createSealer } from "@/src/vault/sealer.ts";
 import { createSession } from "@/src/vault/session.ts";
 import { createSettings } from "@/src/vault/settings.ts";
@@ -63,6 +64,8 @@ export default defineBackground(() => {
     idleMs: async () => (await settings.get()).lockAfterMinutes * 60_000,
     async onLocked() {
       items.clear();
+      reprompt.clear();
+      confirmations.closeAll();
       live.stop();
       void alarms.clear(SYNC_ALARM);
       account.cancel();
@@ -74,6 +77,7 @@ export default defineBackground(() => {
     async onUnlocked() {
       // Whoever signed in may be somebody else.
       items.changed();
+      reprompt.clear();
       goLive();
       unlockWindow.unlocked();
       void announce().catch(onError);
@@ -100,6 +104,7 @@ export default defineBackground(() => {
   const unlockWindow = createUnlockWindow(session.isLocked);
   const items = createItems({
     ...{ session, cache, mutations, unlock: unlockWindow.ask, now: () => Date.now() },
+    isConfirmed: (itemId) => reprompt.isConfirmed(itemId),
   });
   const sync = createSync({
     ...{ cache, request: account.request, flush: mutations.flush },
@@ -136,14 +141,24 @@ export default defineBackground(() => {
       core = loaded;
     })
     .catch(onError);
-  const confirmations = windowConfirmations();
+  const confirmations = windowConfirmations((password) => reprompt.prove(password));
+  const reprompt = createReprompt({
+    ...{ check: account.check, now: () => Date.now() },
+    retryAt: async () => (await account.state()).retryAt,
+    ask: async (itemId) => confirmations.ask({ item: (await items.get(itemId)).item.name }),
+  });
   const sites = createSiteSettings({ ...createSealer(session, "sites"), area: storage.local });
   const history = createGeneratorHistory({
     ...{ ...createSealer(session, "generated"), area: storage.local, now: () => Date.now() },
   });
   const autofill = createAutofill({
     ...{ settings: settings.get, wakeAt, wake: scripts.wake, session: storage.session },
-    ...{ vault: items.vault, copy: clipboard.copy, confirm: confirmations.ask },
+    ...{
+      vault: items.vault,
+      copy: clipboard.copy,
+      confirm: confirmations.ask,
+      verify: reprompt.verify,
+    },
     ...{ sites, history },
     // `pk-design` checks them against the schema that `Quirk` follows.
     quirks: lexicon.quirks as readonly Quirk[],
@@ -275,6 +290,7 @@ export default defineBackground(() => {
         return null;
       },
       "items/edit": ({ itemId }) => items.edit(itemId),
+      "items/confirm": ({ itemId, password }) => reprompt.confirm(itemId, password),
       "items/folders": () => items.vault.folders(),
       "items/save": (payload) => items.save(payload),
       "items/delete": async ({ itemId, expectedRevision }) => {

@@ -237,6 +237,8 @@ export const MESSAGES = {
 
   "confirm/claim": message(["confirm"], object({ id: reference })),
   "confirm/answer": message(["confirm"], object({ id: reference, allow: v.boolean() })),
+  /** The only yes to an `ItemQuestion`. */
+  "confirm/prove": message(["confirm"], object({ id: reference, password: text(1024) })),
 
   "session/state": message(PAGES, nothing),
   "session/unlock": message(PAGES, object({ password: text(1024) })),
@@ -277,8 +279,10 @@ export const MESSAGES = {
   "items/get": message(VAULT_UI, object({ itemId })),
   "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
   "items/copy": message(VAULT_UI, object({ itemId, field: text(256) })),
-  /** What a form can change, see `src/vault/item-draft.ts`. Refused for items with `reprompt`. */
+  /** What a form can change, see `src/vault/item-draft.ts`. Items with `reprompt` need `items/confirm`. */
   "items/edit": message(VAULT_UI, object({ itemId })),
+  /** Opens the secrets of an item with `reprompt` for a while, see `src/vault/reprompt.ts`. */
+  "items/confirm": message(VAULT_UI, object({ itemId, password: text(1024) })),
   "items/folders": message(VAULT_UI, nothing),
   /** `item` is the JSON that `items/edit` gave, or a new one. `pk-domain` validates it. */
   "items/save": message(
@@ -431,6 +435,17 @@ export interface ConfirmQuestion {
   readonly topOrigin: string;
 }
 
+/** What it asks before it fills the secrets of an item with `reprompt`. */
+export interface ItemQuestion {
+  /** Its name. */
+  readonly item: string;
+}
+export interface Proof {
+  readonly isConfirmed: boolean;
+  /** After several wrong passwords, the next one is accepted from this time on. */
+  readonly retryAt: number | null;
+}
+
 /** `native` tells the page script to call the browser's own implementation. */
 export type WebAuthnOutcome =
   | { readonly outcome: "native" }
@@ -449,7 +464,9 @@ interface ReplyPayloads {
   "webauthn/get": WebAuthnOutcome;
   "menu/claim": MenuView;
   "notice/claim": NoticeView;
-  "confirm/claim": ConfirmQuestion;
+  "confirm/claim": ConfirmQuestion | ItemQuestion;
+  "confirm/prove": Proof;
+  "items/confirm": Proof;
   "session/state": SessionState;
   "session/unlock": SessionState;
   "auth/sign-in": { readonly next: "second-factor" | "done" };
@@ -460,6 +477,8 @@ interface ReplyPayloads {
     readonly item: ItemSummary;
     readonly revision: number;
     readonly fields: readonly ItemField[];
+    /** Its secrets need `items/confirm` first. */
+    readonly needsConfirmation?: true;
   };
   /** A one-time code comes with the time that it is valid for. */
   "items/reveal": { readonly value: string; readonly countdown?: Countdown };

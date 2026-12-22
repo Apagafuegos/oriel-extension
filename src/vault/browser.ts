@@ -1,7 +1,7 @@
 import { browser } from "wxt/browser";
 import { CONTEXT_MENU, FILL_COMMAND } from "@/src/engine/commands.ts";
 import type { Autofill } from "./autofill.ts";
-import { type Confirmations, createConfirmations } from "./confirm.ts";
+import { type Confirmations, type ConfirmationsOptions, createConfirmations } from "./confirm.ts";
 
 // Connects autofill to the browser. Decides nothing, so that everything else runs without one.
 
@@ -14,8 +14,9 @@ export function wakeAt(name: string, time: number | null): void {
 }
 
 /** Questions in a window of the extension, see `entrypoints/confirm`. */
-export function windowConfirmations(): Confirmations {
+export function windowConfirmations(prove: ConfirmationsOptions["prove"]): Confirmations {
   const confirmations = createConfirmations({
+    prove,
     async openWindow(id) {
       const url = `${browser.runtime.getURL("/confirm.html")}#${id}`;
       const opened = await browser.windows.create({ ...WINDOW, url, type: "popup", focused: true });

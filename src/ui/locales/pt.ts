@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "Mover {name} para a lixeira?",
     "item.notFound": "Este item não existe mais.",
     "item.protected":
-      "Este item está protegido. A extensão ainda não pode mostrar nem alterar os segredos dele.",
+      "Este item pede sua senha mestra antes de mostrar, alterar ou preencher os segredos dele.",
+    "item.confirm": "Confirme que é você",
     "field.username": "Nome de usuário",
     "field.password": "Senha",
     "field.totp": "Chave do autenticador",

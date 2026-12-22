@@ -50,6 +50,8 @@ export interface FillRequest {
   readonly kinds?: readonly Part[];
   /** What the user has agreed to for this same choice. Covers only the sites it names. */
   readonly confirmed?: Pick<ConfirmQuestion, "origin" | "topOrigin">;
+  /** The user has already refused to confirm who they are for this same choice. */
+  readonly isUnverified?: boolean;
   /** Values that belong to no saved item, such as a new password. */
   readonly source?: FillVault;
 }
@@ -59,8 +61,11 @@ export interface FillOptions {
   readonly registrableDomain: (host: string) => string | null;
   /** Asks the user in an extension window. */
   readonly confirm: (question: ConfirmQuestion) => Promise<boolean>;
-  /** Lets the user confirm who they are. Without it, guarded parts are never filled. */
-  readonly verify?: (itemId: string) => Promise<boolean>;
+  /**
+   * Whether the user has confirmed who they are. May ask them only if `mayAsk`. Without it, guarded
+   * parts are never filled.
+   */
+  readonly verify?: (itemId: string, mayAsk: boolean) => Promise<boolean>;
   readonly allowedFrames?: readonly AllowedFrame[];
 }
 
@@ -184,7 +189,9 @@ export function createFills(options: FillOptions) {
           if (fields.some(({ kind }) => guarded.includes(kind))) {
             // The user takes as long as they need.
             clearTimeout(timer);
-            if (!(await verify?.(itemId))) {
+            // Nobody is asked about a step that they did not start just now.
+            const mayAsk = mode === "user" && request.isUnverified !== true;
+            if (!(await verify?.(itemId, mayAsk))) {
               unverified = guarded.filter((kind) => fields.some((it) => it.kind === kind));
             }
             if (!pending.has(fillId)) return;

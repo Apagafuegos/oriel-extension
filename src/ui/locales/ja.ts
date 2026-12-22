@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "{name} をゴミ箱に移動しますか？",
     "item.notFound": "このアイテムはもう存在しません。",
     "item.protected":
-      "このアイテムは保護されています。拡張機能はまだそのシークレットを表示または変更できません。",
+      "このアイテムのシークレットを表示、変更、入力するには、マスターパスワードが必要です。",
+    "item.confirm": "本人確認",
     "field.username": "ユーザー名",
     "field.password": "パスワード",
     "field.totp": "認証キー",
