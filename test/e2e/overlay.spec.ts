@@ -130,7 +130,9 @@ test.describe("overlay", () => {
     await expect(page.getByLabel("Username")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(ARMED);
-    await page.keyboard.press("Enter");
+    // The menu goes away while the key is on its way, and then the browser sometimes never answers
+    // the driver. What counts is that the key arrived.
+    void page.keyboard.press("Enter").catch(() => {});
     await chosenOnce(background);
     await expect.poll(() => valuesOf(page)).toEqual(FILLED);
   });

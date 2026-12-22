@@ -108,11 +108,11 @@ test.describe("session", () => {
     expect(await send("restored")).toBe(1);
   });
 
-  test("is restored once for several requests, and fast", async ({ extensionPage }) => {
+  test("is restored once for several requests, and fast @alone", async ({ extensionPage }) => {
     const { send, suspend } = extensionPage;
     await send("unlock", KEY);
     const times: number[] = [];
-    for (let round = 0; round < 20; round++) {
+    for (let round = 0; round < 50; round++) {
       await suspend();
       const start = performance.now();
       const answers = await Promise.all([1, 2, 3, 4].map(() => send("isLocked")));
@@ -121,8 +121,8 @@ test.describe("session", () => {
       expect(await send("restored")).toBe(1);
     }
     times.sort((a, b) => a - b);
-    console.log(`restore: median ${times[10]?.toFixed()} ms, p95 ${times[18]?.toFixed()} ms`);
-    expect(times[18]).toBeLessThan(250);
+    console.log(`restore: median ${times[25]?.toFixed()} ms, p95 ${times[47]?.toFixed()} ms`);
+    expect(times[47]).toBeLessThan(250);
   });
 
   test("ends for good when it is locked", async ({ extensionPage: { send, suspend } }) => {
