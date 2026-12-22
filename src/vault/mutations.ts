@@ -102,13 +102,19 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
       // The module's error may quote the item.
       throw new ProtocolError("Malformed");
     }
-    return {
-      ...{ id, expectedRevision, writeId: crypto.randomUUID(), operation: "put" },
-      ...{ folderId: isUuid(folderId) ? (folderId as string) : null },
-      collectionId: previous?.collectionId ?? null,
-      ...{ schemaVersion: SCHEMA_VERSION, envelope: new Uint8Array(sealed), queuedAt: now() },
-    };
+    return writeOf(id, expectedRevision, sealed, folderId, previous?.collectionId);
   }
+  const writeOf = (
+    id: string,
+    expectedRevision: number,
+    sealed: Uint8Array,
+    folderId: unknown,
+    collectionId: string | null = null,
+  ): QueuedWrite => ({
+    ...{ id, expectedRevision, writeId: crypto.randomUUID(), operation: "put", collectionId },
+    ...{ folderId: isUuid(folderId) ? (folderId as string) : null },
+    ...{ schemaVersion: SCHEMA_VERSION, envelope: new Uint8Array(sealed), queuedAt: now() },
+  });
 
   /** What the server has now, as far as it told us. The next sync brings the rest. */
   async function currentItem(id: string, conflict: Conflict): Promise<CachedItem> {
@@ -279,6 +285,38 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
       const conflictCopyId = (await tryToFlush()).get(id);
       const revision = (await read(id))?.revision ?? expectedRevision;
       return { itemId: id, revision, ...(conflictCopyId && { conflictCopyId }) };
+    },
+
+    /**
+     * Makes a passkey in a login that exists, or in a new one. Returns the response for the site
+     * only after the passkey is stored here. The server gets it later.
+     */
+    async createPasskey(
+      home: { readonly itemId: string } | { readonly newItem: string },
+      request: object,
+    ): Promise<string> {
+      let response = "";
+      await enqueue(async () => {
+        const isNew = "newItem" in home;
+        const id = isNew ? crypto.randomUUID() : home.itemId;
+        const previous = isNew ? undefined : await read(id);
+        if (!isNew && previous === undefined) throw new ProtocolError("NotFound");
+        return session.run((core, handle, userId) => {
+          const record = itemRecord(userId, id);
+          const created = core.webauthn_create(
+            ...([handle, ...record, previous?.envelope, isNew ? home.newItem : undefined] as const),
+            ...([JSON.stringify(request), BigInt(now())] as const),
+          );
+          const { ciphertext } = created;
+          response = created.response_json;
+          created.free();
+          const item = JSON.parse(core.decrypt_item(handle, ciphertext, ...record)) as ItemJson;
+          const { revision = 0, collectionId } = previous ?? {};
+          return writeOf(id, revision, ciphertext, item.folder_id, collectionId);
+        });
+      });
+      void tryToFlush();
+      return response;
     },
 
     /** Moves an item to the trash. */

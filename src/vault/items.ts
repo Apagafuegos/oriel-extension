@@ -48,6 +48,25 @@ interface Details {
   readonly guarded: readonly Part[];
   readonly uris: readonly LoginUri[];
 }
+/** A passkey in a login. Holds nothing secret. */
+export interface SavedPasskey {
+  readonly itemId: string;
+  /** Of the item. */
+  readonly name: string;
+  readonly credentialId: string;
+  readonly username: string;
+  readonly isDiscoverable: boolean;
+}
+/** What `webauthn_list` tells about a passkey. */
+interface ListedPasskey {
+  readonly credential_id: string;
+  readonly rp_id: string;
+  readonly user_name: string | null;
+  readonly user_display_name: string | null;
+  readonly discoverable: boolean;
+  /** Whether this version can sign with it. */
+  readonly usable: boolean;
+}
 interface Entry {
   /** Changes with the ciphertext. */
   readonly version: string;
@@ -56,6 +75,7 @@ interface Entry {
   /** Names, user names and hosts in the form in which they are searched. */
   readonly text: string;
   details?: Promise<Details>;
+  passkeys?: readonly ListedPasskey[];
 }
 interface Match {
   readonly schemeDowngrade: boolean;
@@ -105,21 +125,23 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     return { version, uris, text, summary: { itemId, itemType, name, subtitle } };
   };
 
-  async function build(): Promise<Index> {
-    const started = epoch;
-    const [items, queue, folders] = await Promise.all([
-      ...([cache.items(), cache.queue(), cache.folders()] as const),
-    ]);
+  /** All items as they are now, with the changes that the server does not have yet. */
+  async function readEnvelopes() {
+    const [items, queue] = await Promise.all([cache.items(), cache.queue()]);
     const current = new Map<string, { version: string; envelope: Uint8Array }>();
     for (const { id, revision, envelope, deletedAt } of items) {
       if (deletedAt === null) current.set(id, { version: `r${revision}`, envelope });
     }
-    // Changes that the server does not have yet.
     for (const { id, writeId, envelope } of queue) {
       if (envelope === null) current.delete(id);
       else current.set(id, { version: `w${writeId}`, envelope });
     }
+    return current;
+  }
 
+  async function build(): Promise<Index> {
+    const started = epoch;
+    const [current, folders] = await Promise.all([readEnvelopes(), cache.folders()]);
     const entries = new Map<string, Entry>();
     const missing: [string, { version: string; envelope: Uint8Array }][] = [];
     for (const [id, it] of current) {
@@ -213,6 +235,34 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       });
     }
     return entry.details;
+  }
+
+  /** Reads the passkeys of all logins. The first time after unlocking, that opens each of them. */
+  async function listPasskeys(): Promise<readonly { entry: Entry; passkey: ListedPasskey }[]> {
+    const started = epoch;
+    const { sorted } = await load();
+    const logins = sorted.filter(({ summary }) => summary.itemType === "login");
+    const missing = logins.filter(({ passkeys }) => passkeys === undefined);
+    const envelopes = missing.length > 0 ? await readEnvelopes() : new Map();
+    for (let at = 0; at < missing.length; at += CHUNK) {
+      if (at > 0) await new Promise((resolve) => setTimeout(resolve));
+      await session.run((core, handle, userId) => {
+        for (const entry of missing.slice(at, at + CHUNK)) {
+          const { itemId } = entry.summary;
+          const envelope = envelopes.get(itemId)?.envelope;
+          if (envelope === undefined) continue;
+          try {
+            const list = core.webauthn_list(handle, envelope, ...itemRecord(userId, itemId));
+            entry.passkeys = JSON.parse(list) as ListedPasskey[];
+          } catch {
+            // Damaged. The others stay usable.
+            entry.passkeys = [];
+          }
+        }
+      });
+    }
+    if (epoch !== started) throw new ProtocolError("VaultLocked");
+    return logins.flatMap((entry) => (entry.passkeys ?? []).map((passkey) => ({ entry, passkey })));
   }
 
   /** Items whose addresses fit an origin. Cards and identities have none. */
@@ -410,6 +460,31 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       (await loginsAt(origin)).map(({ entry, match }) => ({
         ...{ ...entry.summary, ...savedHost(match) },
       })),
+
+    /** For a relying party, by the name of their items. */
+    async passkeysFor(site: string): Promise<SavedPasskey[]> {
+      return (await listPasskeys())
+        .filter(({ passkey }) => passkey.rp_id === site && passkey.usable)
+        .map(({ entry: { summary }, passkey }) => ({
+          ...{ itemId: summary.itemId, name: summary.name, credentialId: passkey.credential_id },
+          username: passkey.user_name || passkey.user_display_name || summary.subtitle,
+          isDiscoverable: passkey.discoverable,
+        }));
+    },
+    /** Whether the user wants to confirm who they are before the item is used. */
+    isProtected: async (itemId: string): Promise<boolean> =>
+      (await openOrThrow(itemId)).item.reprompt === true,
+    /** Signs in with a passkey. Returns the response of the module as JSON. */
+    async sign(itemId: string, credentialId: string, request: object): Promise<string> {
+      const local = await mutations.read(itemId);
+      if (local === undefined) throw new ProtocolError("NotFound");
+      return session.run((core, handle, userId) =>
+        core.webauthn_get(
+          ...([handle, local.envelope, ...itemRecord(userId, itemId)] as const),
+          ...([credentialId, JSON.stringify(request)] as const),
+        ),
+      );
+    },
 
     /** Every word has to occur. Items whose name starts with the query come first. */
     async search(query: string, offset: number, limit: number) {

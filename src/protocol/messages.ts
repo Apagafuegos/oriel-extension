@@ -240,6 +240,15 @@ export const MESSAGES = {
   /** The only yes to an `ItemQuestion`. */
   "confirm/prove": message(["confirm"], object({ id: reference, password: text(1024) })),
 
+  /** Takes one of the options of a `PasskeyQuestion`. Nothing is signed or stored before it. */
+  "passkey/choose": message(["confirm"], object({ id: reference, optionId: reference })),
+  /** Verifies the user for this one request. */
+  "passkey/verify": message(["confirm"], object({ id: reference, password: text(1024) })),
+  /** "Use another device or security key" */
+  "passkey/native": message(["confirm"], object({ id: reference })),
+  /** The user has read that the account already has a passkey, so the site may know it too. */
+  "passkey/acknowledge": message(["confirm"], object({ id: reference })),
+
   "session/state": message(PAGES, nothing),
   "session/unlock": message(PAGES, object({ password: text(1024) })),
   "session/lock": message(PAGES, nothing),
@@ -440,6 +449,34 @@ export interface ItemQuestion {
   /** Its name. */
   readonly item: string;
 }
+/** What it asks before a site gets a passkey. */
+export interface PasskeyQuestion {
+  /** `exists`: the site excludes an account that the vault has a passkey for. */
+  readonly passkey: "create" | "get" | "exists";
+  /** The relying party that the passkey belongs to. */
+  readonly site: string;
+  readonly origin: string;
+  /** Set if the request comes from a frame of another site. */
+  readonly topOrigin?: string;
+  /** What the site calls the account. Only when creating one. */
+  readonly account?: { readonly name: string; readonly displayName: string };
+  /** Passkeys to sign in with, or logins to store a new one in. */
+  readonly options: readonly PasskeyOption[];
+  /** The option that fits best. */
+  readonly suggested?: string;
+  /** The user has proved who they are for this request. */
+  readonly isVerified: boolean;
+}
+export interface PasskeyOption {
+  readonly optionId: string;
+  readonly kind: "passkey" | "login" | "new-login";
+  /** Of the item. */
+  readonly name: string;
+  readonly username: string;
+  /** `passkey/choose` is refused before `passkey/verify`. */
+  readonly needsVerification: boolean;
+}
+export type Question = ConfirmQuestion | ItemQuestion | PasskeyQuestion;
 export interface Proof {
   readonly isConfirmed: boolean;
   /** After several wrong passwords, the next one is accepted from this time on. */
@@ -448,6 +485,8 @@ export interface Proof {
 
 /** `native` tells the page script to call the browser's own implementation. */
 export type WebAuthnOutcome =
+  /** The user said no, which is the name of the error that the page gets. */
+  | { readonly outcome: "denied"; readonly error: "NotAllowedError" | "InvalidStateError" }
   | { readonly outcome: "native" }
   | { readonly outcome: "credential"; readonly credential: Readonly<Record<string, unknown>> };
 
@@ -464,8 +503,9 @@ interface ReplyPayloads {
   "webauthn/get": WebAuthnOutcome;
   "menu/claim": MenuView;
   "notice/claim": NoticeView;
-  "confirm/claim": ConfirmQuestion | ItemQuestion;
+  "confirm/claim": Question;
   "confirm/prove": Proof;
+  "passkey/verify": Proof;
   "items/confirm": Proof;
   "session/state": SessionState;
   "session/unlock": SessionState;

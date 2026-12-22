@@ -28,6 +28,7 @@ import { createItems } from "@/src/vault/items.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
 import { createMutations } from "@/src/vault/mutations.ts";
 import { createPageScripts } from "@/src/vault/page-scripts.ts";
+import { createPasskeys } from "@/src/vault/passkeys.ts";
 import { createReprompt } from "@/src/vault/reprompt.ts";
 import { createSealer } from "@/src/vault/sealer.ts";
 import { createSession } from "@/src/vault/session.ts";
@@ -165,6 +166,11 @@ export default defineBackground(() => {
     registrableDomain: (host) => core?.registrable_domain(host) ?? null,
     openChooser: (tabId) => void openPopup(tabId).catch(onError),
   });
+  const passkeys = createPasskeys({
+    ...{ loadCore, items, mutations, confirmations, isLocked: session.isLocked },
+    isSignedOut: async () => (await account.state()).isSignedOut,
+    ...{ unlock: unlockWindow.ask, prove: reprompt.prove, now: () => Date.now() },
+  });
   listenToBrowser(autofill);
   /** The browser tells the address only of tabs that the user has given access to. */
   const originOf = async (tabId: number): Promise<string | null> => {
@@ -220,6 +226,7 @@ export default defineBackground(() => {
     handlers: {
       ...autofill.handlers,
       ...confirmations.handlers,
+      ...passkeys.handlers,
       "session/state": state,
       "session/unlock": async ({ password }) => {
         await account.unlock(password);

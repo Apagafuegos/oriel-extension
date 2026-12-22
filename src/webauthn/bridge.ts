@@ -20,6 +20,14 @@ interface Policy {
   allowsFeature(name: string): boolean;
 }
 
+/**
+ * Whether the page itself has the origin of this frame, but one in between does not. The client
+ * data has to say so, and the background cannot see it.
+ */
+const isSandwiched = () =>
+  location.ancestorOrigins?.item(location.ancestorOrigins.length - 1) === origin &&
+  !isSameOriginThroughout();
+
 /** Whether all documents around this one have its origin. */
 function isSameOriginThroughout(): boolean {
   try {
@@ -40,6 +48,7 @@ function isSameOriginThroughout(): boolean {
 export function isPermitted(type: Ceremony): boolean {
   const { featurePolicy } = document as { featurePolicy?: Policy };
   const name = `publickey-credentials-${type}`;
+  if (isSandwiched()) return false;
   return featurePolicy?.features().includes(name)
     ? featurePolicy.allowsFeature(name)
     : isSameOriginThroughout();
@@ -53,11 +62,15 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
 
   const answer = (message: PageAnswer) => page?.postMessage(JSON.stringify(message));
 
-  function settle(requestId: string, credential?: CredentialJson): void {
+  function settle(requestId: string, outcome?: WebAuthnOutcome | null): void {
     const id = pending.get(requestId);
     if (id === undefined) return;
     pending.delete(requestId);
-    answer(credential ? { id, type: "credential", credential } : { id, type: "native" });
+    if (outcome?.outcome === "credential") {
+      const credential = outcome.credential as unknown as CredentialJson;
+      answer({ id, type: "credential", credential });
+    } else if (outcome?.outcome === "denied") answer({ id, type: "denied", error: outcome.error });
+    else answer({ id, type: "native" });
   }
 
   function receive(message: ContentEvent | Reply<WebAuthnOutcome>): void {
@@ -67,11 +80,7 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
       if (id !== undefined) answer({ id, type: "prompt" });
       return;
     }
-    const isDone = message.ok && message.payload?.outcome === "credential";
-    settle(
-      message.id,
-      isDone ? (message.payload.credential as unknown as CredentialJson) : undefined,
-    );
+    settle(message.id, message.ok ? message.payload : null);
   }
 
   /** The background was suspended, or the extension was updated or removed. */
