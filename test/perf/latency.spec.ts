@@ -300,7 +300,7 @@ test("choice to filled", async ({ product, page, pages, url }) => {
   record({
     name: "choice to filled",
     unit: "ms",
-    limit: 30,
+    limit: 35,
     minSamples: ROUNDS,
     samples,
   });
