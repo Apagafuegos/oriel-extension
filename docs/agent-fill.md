@@ -26,12 +26,12 @@ In this order. Everything before "Decrypt" ends the request without the password
 5. The vault is open (`VaultLocked`). The user is asked to unlock at most once a minute.
 6. The grant covers the item and is not used up (`PolicyDenied`).
 7. The item is a login that does not ask for the master password (`PolicyDenied`).
-8. Exactly one tab is meant (`TargetNotFound`, `TargetAmbiguous`).
+8. Exactly one tab is meant (`TargetNotFound`, `TargetAmbiguous`). Private windows do not count.
 9. The site of the page fits both the grant and the addresses of the item (`OriginMismatch`).
 10. The browser is not under automation, if the grant forbids that (`AutomationControlled`).
 11. The user can see the notice "Filled by agent via PK" with the name of the agent (`NoticeBlocked`).
 12. The page has fitting fields (`FieldsNotFound`).
-13. Decrypt, after the grant, the settings and the notice were checked once more. The use is counted before that.
+13. Decrypt, after the grant, the settings and the notice were checked once more. The use is counted before that, and the settings and the notice are checked again after it.
 14. Fill, submit, clear.
 
 A frame is filled only if it passes the same checks and belongs to the site of the page, or to the reviewed list of sign-in providers.
@@ -40,7 +40,7 @@ Firefox and Safari do not tell a document whether something covers it. There, th
 
 ## How to stop agents
 
-"Stop agent" in the notice, or "Stop all agents" in the settings. Both end a fill that has not decrypted anything yet, and refuse all others until the user turns them on again.
+"Stop agent" in the notice, or "Stop all agents" in the settings. Both end a fill that has not reached the page yet, and refuse all others until the user turns them on again.
 
 ## What is recorded
 
