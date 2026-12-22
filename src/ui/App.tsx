@@ -164,21 +164,17 @@ export function App(props: AppProps): JSX.Element {
     switch (it.name) {
       case "site":
         return (
-          <Show when={items()}>
-            {(list) => (
-              <CurrentSite
-                items={list()}
-                host={host()}
-                noPageText={
-                  props.isPanel && state().mode === "minimal"
-                    ? t("settings.accessMinimal")
-                    : t("popup.noPage")
-                }
-                isBusy={isBusy()}
-                onFill={(itemId) => void fill(itemId)}
-              />
-            )}
-          </Show>
+          <CurrentSite
+            items={items() ?? null}
+            host={host()}
+            noPageText={
+              props.isPanel && state().mode === "minimal"
+                ? t("settings.accessMinimal")
+                : t("popup.noPage")
+            }
+            isBusy={isBusy()}
+            onFill={(itemId) => void fill(itemId)}
+          />
         );
       case "search":
         return (

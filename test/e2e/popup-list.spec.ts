@@ -44,7 +44,7 @@ test.describe("popup-list", () => {
     await expect(again.getByRole("option", { name: "Shop" })).toHaveAttribute(
       ...(["aria-selected", "true"] as const),
     );
-    // The sprite is a file of its own, which a policy could block without an error.
+    // The drawings come from the HTML of the page, and a missing one causes no error.
     const icon = await again.locator("[role=option] use").boundingBox();
     expect(icon?.width).toBeGreaterThan(5);
     const closed = again.waitForEvent("close");
