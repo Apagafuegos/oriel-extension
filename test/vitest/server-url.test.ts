@@ -18,7 +18,7 @@ it.each([
 );
 
 it.each([
-  ...["", "https://", "ftp://vault.example.com", "javascript://vault.example.com"],
+  ...["", "https://", "not a url", "ftp://vault.example.com", "javascript://vault.example.com"],
   ...["https://user:pass@vault.example.com", "https://vault.example.com/pk"],
   ...["https://vault.example.com?a", "https://vault.example.com#a", "http://user@localhost"],
 ])("refuses %j, which is no server", (typed) =>

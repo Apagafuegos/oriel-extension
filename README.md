@@ -13,7 +13,7 @@ Requirements, design and tasks live in the `p4-browser-extension` change of `pas
 | `src/engine/`       | Autofill in the page: classification, visibility, lifecycle, filling                                                                       |
 | `src/overlay/`      | Inline menu in the page: host element, position, tamper guard, token                                                                       |
 | `src/vault/`        | Background: which document may receive a value, menu sessions, and the order of a fill                                                     |
-| `src/ui/`           | Shared parts of the extension's own pages. `locales/` has the text that only the extension needs                                           |
+| `src/ui/`           | Views of the extension's own pages, and their texts. `App.tsx` connects them for the popup and the side panel                              |
 | `build/`            | Manifest per browser, bundle boundary check, size gate                                                                                     |
 | `test/vitest/`      | Unit tests                                                                                                                                 |
 | `test/mock-server/` | `pk-server` as the extension sees it. `PK_SERVER_URL=… pnpm vitest run real-server` checks a real one                                      |
@@ -36,7 +36,7 @@ pnpm lint
 pnpm typecheck
 pnpm exec playwright install chromium firefox   # once, for the tests below
 pnpm test                # unit and browser tests; --project unit for the first only
-pnpm test:e2e            # --grep clickjacking, overlay, react and so on for a part
+pnpm test:e2e            # --grep clickjacking, overlay, react and so on for a part; @alone measures time
 pnpm vectors             # classifier against the shared test vectors
 pnpm corpus:check --allow-incomplete
 pnpm corpus:score        # accuracy; --gate enforces the limits, --holdout prints totals only

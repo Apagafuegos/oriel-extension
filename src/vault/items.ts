@@ -1,9 +1,10 @@
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { Part } from "@/src/protocol/kinds.ts";
-import type { Countdown, ItemSummary, ReplyPayload } from "@/src/protocol/messages.ts";
+import type { Countdown, ItemSummary, Payload, ReplyPayload } from "@/src/protocol/messages.ts";
 import type { AutofillVault, Suggestion } from "./autofill.ts";
 import type { Cache } from "./cache.ts";
 import type { Core } from "./core.ts";
+import { fromDraft, toDraft } from "./item-draft.ts";
 import {
   fieldsOf,
   guardedParts,
@@ -429,6 +430,15 @@ export function createItems({ session, cache, mutations, now, unlock }: ItemsOpt
       return { item: entry.summary, revision, fields };
     },
     reveal,
+
+    /** The item as the form gets it, see `item-draft.ts`. */
+    async edit(itemId: string): Promise<ReplyPayload<"items/edit">> {
+      const { item, revision } = await openOrThrow(itemId);
+      if (item.reprompt === true) throw new ProtocolError("ConfirmationNeeded");
+      return { revision, item: toDraft(item) };
+    },
+    save: ({ item: draft, ...change }: Payload<"items/save">) =>
+      mutations.save({ ...change, item: (before) => fromDraft(draft, before, now()) }),
 
     /** The cache has something else now. */
     changed(): void {

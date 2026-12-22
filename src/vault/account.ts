@@ -91,6 +91,8 @@ export interface AccountOptions {
    * may be discarded, which ends the sign-in.
    */
   readonly onReplaced: (discardUnsaved: boolean) => Promise<void>;
+  /** The server became reachable, or stopped being so. */
+  readonly onConnection?: () => void;
 }
 
 /** Has to give the same result as the server, which only changes ASCII letters. */
@@ -119,15 +121,20 @@ export function createAccount(options: AccountOptions) {
     const parsed = v.safeParse(accountSchema, (await area.get(ACCOUNT))[ACCOUNT]);
     return parsed.success ? parsed.output : null;
   }
+  function setOffline(value: boolean): void {
+    if (isOffline === value) return;
+    isOffline = value;
+    options.onConnection?.();
+  }
   async function send<S extends v.GenericSchema>(net: Net, request: NetRequest<S>) {
     // A refused connection looks like a server that is down, which the user cannot do much about.
     if (!(await canReach(net.server))) throw new ProtocolError("AccessNeeded");
     try {
       const reply = await net.request(request);
-      isOffline = false;
+      setOffline(false);
       return reply;
     } catch (error) {
-      if (error instanceof NetError) isOffline = error.status === 0;
+      if (error instanceof NetError) setOffline(error.status === 0);
       throw error;
     }
   }

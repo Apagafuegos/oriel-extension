@@ -9,6 +9,8 @@ export interface ItemRowProps {
   readonly position: number;
   /** Of the whole list, also of rows that are not rendered. */
   readonly count: number;
+  /** What choosing it does, if that is not to show it. */
+  readonly action?: string;
   readonly onChoose: (itemId: string) => void;
   readonly onHover: (itemId: string) => void;
 }
@@ -41,9 +43,11 @@ export function ItemRow(props: ItemRowProps) {
           {(host) => <span class="row-warning">{t("popup.savedFor", { host: host() })}</span>}
         </Show>
       </span>
-      <span class="row-action" aria-hidden="true">
-        {t("action.fill")}
-      </span>
+      <Show when={props.action}>
+        <span class="row-action" aria-hidden="true">
+          {props.action}
+        </span>
+      </Show>
     </div>
   );
 }

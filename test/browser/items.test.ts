@@ -288,6 +288,83 @@ describe("changes", () => {
   });
 });
 
+describe("a form", () => {
+  const passkey = {
+    ...{ credential_id: "AAAA", algorithm: "es256", private_key: "cHJpdmF0ZQ", rp_id: "a.com" },
+    ...{ sign_count: 0, discoverable: true, created_at: 1 },
+  };
+  const attachment = { id: "f1", file_name: "a.txt", size: 1, key: "attachment-key" };
+  const history = [{ password: "older-pw", replaced_at: 1 }];
+
+  it("gets and changes an item, but not what only the background needs", async () => {
+    const { items, only, mutations } = open();
+    const stored = { future: 2, attachments: [attachment], password_history: history };
+    const id = await only(login("Shop", "https://a.com", { passkeys: [passkey] }, stored));
+    const { item, revision } = await items.edit(id);
+    for (const secret of ["cHJpdmF0ZQ", "attachment-key", "older-pw"]) {
+      expect(item).not.toContain(secret);
+    }
+    const draft = JSON.parse(item);
+    draft.name = "Renamed";
+    draft.data.login.password = "new-pw";
+    // A page cannot change these, whatever it sends.
+    Object.assign(draft, { created_at: 9, item_version: 99, password_history: [] });
+    const saved = await items.save({
+      ...{ itemId: id, expectedRevision: revision, item: JSON.stringify(draft) },
+    });
+    expect(saved.itemId).toBe(id);
+    const local = await mutations.read(id);
+    const json = core.decrypt_item(handle, local?.envelope ?? [], ...itemRecord(USER, id));
+    // The module never tells the private key, and puts it back itself.
+    const listed = { ...passkey, private_key: "" };
+    expect(JSON.parse(json)).toMatchObject({
+      ...{ name: "Renamed", future: 2, item_version: 2, created_at: 1, updated_at: NOW },
+      attachments: [attachment],
+      password_history: [{ password: "Shop-pw", replaced_at: NOW }, ...history],
+      data: { login: { password: "new-pw", password_changed_at: NOW, passkeys: [listed] } },
+    });
+  });
+
+  it("creates items of every kind", async () => {
+    const { items } = open();
+    const ssh = { algorithm: "ed25519", private_key: "k", public_key: "p", fingerprint: "f" };
+    const kinds = {
+      ...{ login: { username: "jane", password: "pw" }, payment_card: { number: "4111" } },
+      ...{ identity: { first_name: "Jane" }, secure_note: {}, api_key: { key: "k" }, ssh_key: ssh },
+    };
+    for (const [kind, data] of Object.entries(kinds)) {
+      const item = JSON.stringify({ name: kind, data: { [kind]: data } });
+      const { itemId } = await items.save({ item });
+      expect(JSON.parse((await items.edit(itemId)).item), kind).toMatchObject({
+        ...{ name: kind, item_version: 1, created_at: NOW, data: { [kind]: data } },
+      });
+    }
+  });
+
+  it("cannot break or replace an item", async () => {
+    const { items, only } = open();
+    const id = await only(login("Shop", "https://a.com"));
+    const save = (item: string) => items.save({ itemId: id, expectedRevision: 1, item });
+    const note = JSON.stringify({ name: "x", data: { secure_note: {} } });
+    const nameless = JSON.stringify({ data: { login: {} } });
+    for (const item of ["", "null", "[]", "{}", '{"data":[]}', note, nameless]) {
+      await expect(save(item), item).rejects.toMatchObject({ code: "Malformed" });
+    }
+    expect((await items.get(id)).item.name).toBe("Shop");
+  });
+
+  it("does not get protected items", async () => {
+    const { items, only } = open();
+    const id = await only(login("Bank", "https://a.com", {}, { reprompt: true }));
+    const needed = { code: "ConfirmationNeeded" };
+    await expect(items.edit(id)).rejects.toMatchObject(needed);
+    const item = JSON.stringify({ name: "Bank", data: { login: {} } });
+    await expect(items.save({ itemId: id, expectedRevision: 1, item })).rejects.toMatchObject(
+      needed,
+    );
+  });
+});
+
 describe("the locked vault", () => {
   it("gives nothing, also what was in memory before", async () => {
     const { items, only } = open();

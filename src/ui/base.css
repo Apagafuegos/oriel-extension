@@ -14,12 +14,24 @@ body {
     var(--pk-typography-body-line-height) var(--pk-typography-body-font-family);
 }
 h1,
-p {
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
   margin: 0;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
+}
+input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--pk-color-action-primary-bg);
 }
 :focus-visible {
   outline: var(--pk-stroke-focus) solid var(--pk-color-focus-indicator);
@@ -30,6 +42,15 @@ input {
   flex: none;
   width: 18px;
   height: 18px;
+}
+/* Only for screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .title {
   font-size: var(--pk-typography-title-font-size);
@@ -54,6 +75,11 @@ input {
 }
 .error {
   color: var(--pk-color-status-danger-fg);
+}
+/* A grid would still leave a gap for it. Screen readers announce it when it appears. */
+.form > .error:empty,
+.message:empty {
+  display: none;
 }
 
 .button {
@@ -100,6 +126,115 @@ input {
 .icon-button:hover {
   background: var(--pk-color-surface-subtle);
   color: var(--pk-color-text-default);
+}
+
+/* Forms */
+.form {
+  display: grid;
+  gap: var(--pk-space-x4);
+  padding: var(--pk-space-x4);
+}
+.field {
+  display: grid;
+  gap: var(--pk-space-x1);
+  min-width: 0;
+}
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-x1);
+}
+.field-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.website {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--pk-space-x2) var(--pk-space-x1);
+  align-items: end;
+}
+.website .field:first-child {
+  grid-column: 1 / -1;
+}
+textarea.input {
+  height: auto;
+  padding: var(--pk-space-x2) var(--pk-space-x3);
+  resize: vertical;
+}
+.note-text {
+  font-size: var(--pk-typography-label-font-size);
+}
+.note-text:not(.error) {
+  color: var(--pk-color-text-muted);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-x3);
+  min-height: 32px;
+}
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--pk-color-action-primary-bg);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pk-space-x2);
+}
+.button.danger {
+  border-color: var(--pk-color-status-danger-fg);
+  color: var(--pk-color-status-danger-fg);
+}
+.view-header {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-x1);
+  padding: var(--pk-space-x2);
+}
+.view-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--pk-typography-title-font-size);
+  font-weight: var(--pk-typography-title-font-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.confirm {
+  display: grid;
+  gap: var(--pk-space-x3);
+  padding: var(--pk-space-x3);
+  border: var(--pk-stroke-thin) solid var(--pk-color-border-divider);
+  border-radius: var(--pk-radius-lg);
+  background: var(--pk-color-surface-raised);
+}
+
+/* A value in the item view, which may have several lines. */
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+code.value {
+  font-family: var(--pk-typography-secret-font-family, monospace);
+}
+.detail > .confirm {
+  margin: 0 var(--pk-space-x4);
+}
+.toast {
+  position: sticky;
+  bottom: 0;
+  padding: 0 var(--pk-space-x4);
+  background: var(--pk-color-surface-raised);
+}
+.toast:not(:empty) {
+  padding-block: var(--pk-space-x3);
 }
 
 /* Lists of items. The current row is the one that Enter chooses. */
@@ -160,4 +295,46 @@ input {
 }
 .row[aria-selected="true"] .row-action {
   visibility: visible;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--pk-space-x3) var(--pk-space-x4);
+  border: var(--pk-stroke-thin) solid var(--pk-color-border-divider);
+  border-radius: var(--pk-radius-lg);
+}
+.grow {
+  flex: 1;
+}
+
+/* Generator */
+.generated {
+  padding: var(--pk-space-x3);
+  border-radius: var(--pk-radius-md);
+  background: var(--pk-color-surface-subtle);
+  font-family: var(--pk-typography-secret-font-family, monospace);
+  overflow-wrap: anywhere;
+}
+/* Not empty for a moment, so that nothing moves when the password arrives. */
+.generated:empty::before {
+  content: "\200b";
+}
+.generator meter {
+  width: 100%;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pk-space-x5);
+  padding: 0;
+  border: 0;
+}
+.history {
+  display: grid;
+  gap: var(--pk-space-x3);
+  padding: var(--pk-space-x2) var(--pk-space-x4);
+  list-style: none;
+}
+.view-title:first-child {
+  padding-left: var(--pk-space-x2);
 }

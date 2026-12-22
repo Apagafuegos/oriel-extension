@@ -1,0 +1,8 @@
+/* As wide as the user makes it. */
+body {
+  min-width: 280px;
+}
+/* The panel is higher than the popup, so the page scrolls instead of the list. */
+.site .list {
+  max-height: none;
+}

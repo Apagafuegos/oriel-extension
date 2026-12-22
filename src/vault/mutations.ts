@@ -253,9 +253,10 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
       readonly itemId?: string;
       /** The revision that the user was looking at. */
       readonly expectedRevision?: number;
-      readonly item: string;
+      /** Or how to make it from the one that is stored, which nothing else can change meanwhile. */
+      readonly item: string | ((previous: string | null) => string);
     }): Promise<Saved> {
-      const { itemId, expectedRevision = 0, item: json } = change;
+      const { itemId, expectedRevision = 0, item } = change;
       if ((itemId === undefined) !== (change.expectedRevision === undefined)) {
         throw new ProtocolError("Malformed");
       }
@@ -263,12 +264,17 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
         const id = itemId ?? crypto.randomUUID();
         const previous = itemId === undefined ? undefined : await read(id);
         if (itemId !== undefined && previous === undefined) throw new ProtocolError("NotFound");
-        return session.run((core, handle, userId) =>
-          putOf(core, handle, userId, {
+        return session.run((core, handle, userId) => {
+          const stored = () =>
+            previous === undefined
+              ? null
+              : core.decrypt_item(handle, previous.envelope, ...itemRecord(userId, id));
+          const json = typeof item === "string" ? item : item(stored());
+          return putOf(core, handle, userId, {
             ...{ id, json, expectedRevision },
             ...(previous && { previous }),
-          }),
-        );
+          });
+        });
       });
       const conflictCopyId = (await tryToFlush()).get(id);
       const revision = (await read(id))?.revision ?? expectedRevision;

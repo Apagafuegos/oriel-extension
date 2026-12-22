@@ -3,9 +3,9 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { App, type AppProps } from "@/entrypoints/popup/App.tsx";
+import { App, type AppProps } from "@/src/ui/App.tsx";
 import "@/src/ui/base.css";
-import "@/entrypoints/popup/style.css";
+import "@/src/ui/app.css";
 import { type ErrorCode, ProtocolError } from "@/src/protocol/errors.ts";
 import type { FillOutcome, ItemSummary, SessionState } from "@/src/protocol/messages.ts";
 import type { Client } from "@/src/ui/client.ts";
@@ -44,12 +44,12 @@ function mount(answers: Answers = {}, props: Partial<AppProps> = {}) {
   };
   const host = document.createElement("div");
   document.body.append(host);
-  const tab = { id: 7, host: "shop.test" };
+  const tab = { id: 7, origin: "https://shop.test" };
   dispose = render(
     () => (
       <App
         {...{ client, tab, state: UNLOCKED }}
-        onClose={() => log.push("closed")}
+        onFilled={() => log.push("closed")}
         onOpenSettings={() => log.push("settings")}
         {...props}
       />

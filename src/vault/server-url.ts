@@ -14,6 +14,8 @@ export function parseServerUrl(text: string): string {
   }
   const { protocol, hostname, username, password, pathname, search, hash } = url;
   if (protocol !== "https:" && protocol !== "http:") throw new ProtocolError("InvalidServer");
+  // Some browsers accept a space in a name and escape it.
+  if (hostname.includes("%")) throw new ProtocolError("InvalidServer");
   // The interface is at the root. Ignoring the rest would send requests to somewhere unexpected.
   if (username || password || pathname !== "/" || search || hash) {
     throw new ProtocolError("InvalidServer");

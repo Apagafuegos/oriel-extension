@@ -72,6 +72,16 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "generator/generate": {
     options: { style: "passphrase", words: 5, separator: "-", capitalize: false },
   },
+  "generator/keep": { value: "hunter2", copy: false },
+  "generator/history": {},
+  "generator/clear-history": {},
+  "items/edit": { itemId: ITEM },
+  "items/folders": {},
+  "account/get": {},
+  "sites/list": {},
+  "sites/set": { host: "shop.example" },
+  "sites/forget-field": { host: "shop.example", selector: "#user" },
+  "sites/reset": { host: "shop.example" },
 };
 
 /** The same with every optional property, for messages that have some. */
@@ -151,4 +161,5 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
     discardUnsaved: true,
   },
   "items/save": { itemId: ITEM, expectedRevision: 3, item: '{"name":"Example"}' },
+  "sites/set": { host: "shop.example", suggestionsOff: true, neverSave: true },
 };
