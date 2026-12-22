@@ -6,22 +6,23 @@ Requirements, design and tasks live in the `p4-browser-extension` change of `pas
 
 ## Layout
 
-| Path             | Content                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `entrypoints/`   | Background, page scripts and extension pages. `menu/gate.ts` decides whether a choice in the menu was the user's |
-| `src/protocol/`  | Messages to the background: schemas, permitted senders, sender identity, router                                  |
-| `src/engine/`    | Autofill in the page: classification, visibility, lifecycle, filling                                             |
-| `src/overlay/`   | Inline menu in the page: host element, position, tamper guard, token                                             |
-| `src/vault/`     | Background: which document may receive a value, menu sessions, and the order of a fill                           |
-| `build/`         | Manifest per browser, bundle boundary check, size gate                                                           |
-| `test/vitest/`   | Unit tests                                                                                                       |
-| `test/browser/`  | Tests with real layout and events, in Chromium and Firefox                                                       |
-| `test/e2e/`      | The page and background code as an extension in Chromium, with a fake vault                                      |
-| `test/fallback/` | Prototype of the menu for Firefox and Safari, see [docs/clickjacking.md](docs/clickjacking.md)                   |
-| `test/corpus/`   | Tools for the fixtures: checks, server, scoring                                                                  |
-| `test/fixtures/` | Pages with expected results, see its [README](test/fixtures/README.md)                                           |
-| `test/holdout/`  | Fixtures that authors of the engine must not read                                                                |
-| `vendor/`        | Pinned lexicon from `pk-design`, see its [README](vendor/README.md)                                              |
+| Path                | Content                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `entrypoints/`      | Background, page scripts and extension pages. `menu/gate.ts` decides whether a choice in the menu was the user's |
+| `src/protocol/`     | Messages to the background: schemas, permitted senders, sender identity, router                                  |
+| `src/engine/`       | Autofill in the page: classification, visibility, lifecycle, filling                                             |
+| `src/overlay/`      | Inline menu in the page: host element, position, tamper guard, token                                             |
+| `src/vault/`        | Background: which document may receive a value, menu sessions, and the order of a fill                           |
+| `build/`            | Manifest per browser, bundle boundary check, size gate                                                           |
+| `test/vitest/`      | Unit tests                                                                                                       |
+| `test/mock-server/` | `pk-server` as the extension sees it. `PK_SERVER_URL=… pnpm vitest run real-server` checks a real one            |
+| `test/browser/`     | Tests with real layout and events, in Chromium and Firefox                                                       |
+| `test/e2e/`         | The page and background code as an extension in Chromium, with a fake vault                                      |
+| `test/fallback/`    | Prototype of the menu for Firefox and Safari, see [docs/clickjacking.md](docs/clickjacking.md)                   |
+| `test/corpus/`      | Tools for the fixtures: checks, server, scoring                                                                  |
+| `test/fixtures/`    | Pages with expected results, see its [README](test/fixtures/README.md)                                           |
+| `test/holdout/`     | Fixtures that authors of the engine must not read                                                                |
+| `vendor/`           | Pinned lexicon from `pk-design`, see its [README](vendor/README.md)                                              |
 
 ## Development
 

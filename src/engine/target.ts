@@ -208,6 +208,7 @@ export function createTarget({
   let turns = 0;
   let pending: PendingFill | null = null;
   let lastFocused: FieldElement | null = null;
+  let isClosed = false;
   /** The path that the background knows. */
   let path: string | null = null;
 
@@ -243,6 +244,7 @@ export function createTarget({
     return opened;
   }
   function send<T extends Outgoing>(type: T, payload: Payload<T>): void {
+    if (isClosed) return;
     open().postMessage({ v: 1, id: `c${++messages}`, type, payload });
   }
 
@@ -442,6 +444,15 @@ export function createTarget({
         send("field/released", { fieldRef: refs.refOf(lastFocused) });
       }
       lastFocused = null;
+    },
+    /** For good. What is still under way ends without a message. */
+    close(): void {
+      isClosed = true;
+      pending = null;
+      steps.stop();
+      const opened = port;
+      port = null;
+      opened?.disconnect();
     },
   };
 }

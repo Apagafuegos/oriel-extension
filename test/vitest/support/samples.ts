@@ -146,5 +146,9 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
     passkeyUpgrades: false,
     lockWithDesktop: true,
   },
+  "auth/sign-in": {
+    ...{ serverUrl: "https://vault.example", email: "ana@example.com", password: "hunter2" },
+    discardUnsaved: true,
+  },
   "items/save": { itemId: ITEM, expectedRevision: 3, item: '{"name":"Example"}' },
 };

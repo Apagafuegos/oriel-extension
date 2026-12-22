@@ -5,7 +5,7 @@ import { createQueue, type Sealer, type StorageArea } from "./storage.ts";
 // What the user has decided for single sites. The list of sites says a lot about a person, so it
 // is stored like the vault itself. While the vault is locked, no site has settings.
 
-const KEY = "siteSettings";
+export const SITE_SETTINGS = "siteSettings";
 const MAX_CORRECTIONS = 50;
 
 export interface SiteSettings {
@@ -24,7 +24,7 @@ export interface SiteSettingsOptions extends Sealer {
 export function createSiteSettings({ area, seal, open }: SiteSettingsOptions) {
   const enqueue = createQueue();
   async function load(): Promise<Sites> {
-    const sealed = (await area.get(KEY))[KEY] as string | undefined;
+    const sealed = (await area.get(SITE_SETTINGS))[SITE_SETTINGS] as string | undefined;
     // Hosts are keys, so the object must not have any inherited ones.
     return Object.assign(
       Object.create(null) as Sites,
@@ -38,7 +38,7 @@ export function createSiteSettings({ area, seal, open }: SiteSettingsOptions) {
       const isEmpty = !site.suggestionsOff && !site.neverSave && !site.corrections?.length;
       if (isEmpty) delete sites[host];
       else sites[host] = site;
-      await area.set({ [KEY]: await seal(JSON.stringify(sites)) });
+      await area.set({ [SITE_SETTINGS]: await seal(JSON.stringify(sites)) });
     });
   return {
     get: (host: string): Promise<SiteSettings> =>

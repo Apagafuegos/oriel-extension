@@ -38,6 +38,14 @@ decrypt_item_summaries(session, records_json, ciphertexts): Promise<string>
 - `decrypt_text` is for other records: folder names, settings, generator history.
 - `decrypt_item_summaries` returns `{ items, failed }`. `failed` lists the IDs of damaged items. The call blocks its thread, so split a large vault into chunks.
 
+**Names of records.** All clients have to use the same three values, or they cannot read each other's records:
+
+| Record              | `tenant_id` | `item_id` | `field_path` |
+| ------------------- | ----------- | --------- | ------------ |
+| Item                | `user_id`   | Its ID    | `item`       |
+| Folder name         | `user_id`   | Its ID    | `folder`     |
+| Only this extension | `user_id`   | `account` | Its purpose  |
+
 ## CR-2 Account and unlocking
 
 ```ts
@@ -56,6 +64,8 @@ unlock_with_password(account_id, device_id, password, record): Promise<number>
 - The login handle can wait for a second factor, because the server sends the account wrap only after that.
 - Store the result of `create_unlock_record` after the first login. `unlock_with_password` opens the vault with it while the server is unreachable.
 - A wrong password and an unknown account both fail with `authentication failed`.
+- The account ID of the module is the email address, trimmed and with ASCII letters in lower case, as the server does it. Records of the vault are bound to the `user_id` of the server instead, see below.
+- The server accepts each refresh token once and ends the session of the device when it sees one again. If the answer to a refresh is lost, the user has to sign in again. A short period in which `pk-server` repeats its last answer would avoid that.
 - `Registration.wrapped_keypair` has no place in the `pk-server` API yet. `p2` has to add one before registration can ship.
 
 ## CR-3 Desktop bridge endpoint

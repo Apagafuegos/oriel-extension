@@ -259,6 +259,13 @@ export function createMenu({ frameUrl, origin, send, hold, onWanted, isVisible }
       const onKey = (event: KeyboardEvent) => event.key === "ArrowDown" && want(event);
       field.addEventListener("keydown", onKey, { signal });
     },
+    /** Removes everything that this menu has put into the page. */
+    discard(): void {
+      leave();
+      close("removed");
+      spare?.element.remove();
+      spare = null;
+    },
     /** The user is done with the form. */
     left(): void {
       leave();

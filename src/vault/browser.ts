@@ -7,13 +7,6 @@ import { type Confirmations, createConfirmations } from "./confirm.ts";
 
 const WINDOW = { width: 460, height: 420 };
 
-/** Content scripts connect when they get any message. Fails when a tab has none. */
-export const wakeTab = (tabId: number): Promise<boolean> =>
-  browser.tabs.sendMessage(tabId, {}).then(
-    () => true,
-    () => false,
-  );
-
 /** One alarm per name. The browser may be up to half a minute late, and readers check the time. */
 export function wakeAt(name: string, time: number | null): void {
   if (time === null) void browser.alarms.clear(name);
