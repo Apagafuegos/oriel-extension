@@ -48,6 +48,28 @@ export function look(target: Element): Promise<boolean> {
   });
 }
 
+/**
+ * Whether the user can see all of an element. Where the browser cannot tell what covers a frame,
+ * this only says that it is not outside of what the user sees.
+ */
+export function isInView(target: Element): Promise<boolean> {
+  if (document.hidden) return Promise.resolve(false);
+  if (canProveVisibility()) return look(target);
+  return new Promise((resolve) => {
+    const finish = (isShown: boolean) => {
+      clearTimeout(timer);
+      observer.disconnect();
+      resolve(isShown);
+    };
+    const timer = setTimeout(() => finish(false), LOOK_TIMEOUT);
+    const observer = new IntersectionObserver(
+      ([entry]) => finish((entry?.intersectionRatio ?? 0) >= FULLY),
+      { threshold: FULLY },
+    );
+    observer.observe(target);
+  });
+}
+
 export interface GateOptions {
   /** Has to be visible as a whole. */
   readonly surface: Element;

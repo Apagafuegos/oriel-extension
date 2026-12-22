@@ -84,6 +84,8 @@ const settings = {
   copyTotpAfterFill: v.exactOptional(v.boolean()),
   passkeyUpgrades: v.exactOptional(v.boolean()),
   lockWithDesktop: v.exactOptional(v.boolean()),
+  /** Lets agents fill logins, see `src/agent`. */
+  agentFill: v.exactOptional(v.boolean()),
 };
 
 const generatorOptions = v.variant("style", [
@@ -215,6 +217,8 @@ export const MESSAGES = {
   "menu/handoff": message(["menu"], object({ optionId: reference })),
   "menu/dismiss": message(["menu"], nothing),
   "notice/claim": message(["notice"], object({ token: reference })),
+  /** The browser says that nothing covers or hides the notice. */
+  "notice/seen": message(["notice"], nothing),
   "notice/respond": message(
     ["notice"],
     object({
@@ -450,11 +454,18 @@ export type NoticeView =
       readonly isCodeCopied: boolean;
     }
   | { readonly type: "code-copied" }
+  /** An agent is about to fill a login. `agent` is its name in the grant. */
+  | { readonly type: "agent"; readonly agent: string }
   /** A site got a passkey right after a sign-in with a password, see `passkeyUpgrades`. */
   | { readonly type: "passkey-added"; readonly name: string; readonly username: string }
   | {
       readonly type: "message";
-      readonly text: "not-located" | "field-corrected" | "field-reset" | "passkey-removed";
+      readonly text:
+        | "not-located"
+        | "field-corrected"
+        | "field-reset"
+        | "passkey-removed"
+        | "agent-stopped";
     };
 
 /** Why a document got nothing at all. */

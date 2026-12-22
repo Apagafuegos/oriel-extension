@@ -144,3 +144,16 @@ it("shows many changes together", async () => {
   await vi.advanceTimersByTimeAsync(1_000);
   expect(count).toHaveBeenCalledTimes(4);
 });
+
+it("says for a while that an agent has filled something", async () => {
+  const { badge, texts, shown, settle } = setUp();
+  badge.markAgent(1);
+  await settle();
+  expect(texts()[0]).toBe("AI");
+  expect(shown.get(1)?.title).toBe(TEXTS.agent);
+  badge.update(1);
+  await settle();
+  expect(texts()[0]).toBe("AI");
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(texts()[0]).toBe("1");
+});

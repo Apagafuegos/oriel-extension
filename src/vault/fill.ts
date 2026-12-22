@@ -27,6 +27,8 @@ export interface FillVault {
     readonly kinds: readonly Part[];
     /** Parts that need the user to confirm who they are, by the setting of the item. */
     readonly guarded?: readonly Part[];
+    /** Names that the user has given it. A grant for an agent can cover all items with one. */
+    readonly tags?: readonly string[];
   } | null>;
   /** Compares the addresses of an item with an origin. `null` for items without addresses. */
   match(itemId: string, origin: string): Promise<UriMatch | null>;

@@ -101,9 +101,18 @@ verify_agent_grant(
 ): string   // the grant as JSON, or an error
 ```
 
-Grants are signed with Ed25519 and ML-DSA-65. The extension calls this itself, whatever the desktop has approved. It has to count `prior_uses` by `grant_id`. Checks on tab, frame and visibility stay in the extension.
+Grants are signed with Ed25519 and ML-DSA-65. **The paired desktop app signs them** with the signing key that it proves in the handshake, which is the last 1985 bytes of `bridge_peer_identity`. So the extension needs no other key, and a grant from anybody else is refused. `p1` calls the argument the key of the principal, so the Backend Master still has to confirm this.
+
+The extension calls this itself, whatever the desktop has approved. It has to count `prior_uses` by `grant_id`. Checks on tab, frame and visibility stay in the extension.
 
 The extension reports an expired grant (`agent grant expired`) in `agent/fill` results as `GrantExpired`, a host outside the grant (`domain not allowed by grant`) as `OriginMismatch`, and any other refusal as `PolicyDenied`.
+
+What a grant cannot say yet, and what the extension does until it can:
+
+| Missing                                   | Until then                                                     |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| Whether `fill-only` is allowed            | Always `PolicyDenied`                                          |
+| Whether a browser under automation is not | Never `AutomationControlled`. `forbid_automation: true` is read |
 
 ## CR-5 Launcher and agent fill messages
 
@@ -155,6 +164,8 @@ type AgentFillResult = {
       };
 };
 ```
+
+`agent/fill-result` does not name its request. The extension answers one request after the other, in their order, so the desktop app must not reorder them. There is also no message for "the user has stopped all agents": the desktop app learns it from `PolicyDenied` for the next request.
 
 `fill/open` carries no secret. `expires_at` is in Unix seconds, and the extension never waits longer than a minute. It opens `uri` in a new tab, takes only HTTP and HTTPS, and fills once, on a site that the item was saved for. Without access to all sites, the page opens but the user has to fill it from the toolbar button. No answer is sent.
 

@@ -256,6 +256,22 @@ describe("bridge lifecycle", () => {
     expect(bridge.state()).toEqual({ status: "off", problem: "not-running" });
   });
 
+  it("tells an agent that comes before the pairing that it is not trusted", async () => {
+    const extension = createExtension();
+    await extension.bridge.pair();
+    const connection = await desktop.connection();
+    const policy = "fill-and-submit";
+    connection.send({
+      "agent/fill": {
+        ...{ request_id: "r", pk_ref: "p", item_id: "a", fields: [], policy },
+        ...{ target_tab_selector: "active", grant_cbor: [], grant_signature: [] },
+      },
+    });
+    expect(await connection.next("agent/fill-result")).toEqual({ Err: { code: "UntrustedPeer" } });
+    await connection.closed;
+    expect(extension.bridge.state().status).toBe("off");
+  });
+
   it("gives up when nobody answers", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {

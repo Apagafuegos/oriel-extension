@@ -37,7 +37,12 @@ export interface BridgeOptions {
   readonly version: string;
   readonly onState: (state: DesktopState) => void;
   /** Only from the paired desktop app. `reply` reaches the same connection, or nobody. */
-  readonly onMessage: (message: FromDesktop, reply: (message: ToDesktop) => boolean) => void;
+  readonly onMessage: (
+    message: FromDesktop,
+    reply: (message: ToDesktop) => boolean,
+    /** The keys of the desktop app, which are the pinned ones. */
+    peer: Uint8Array,
+  ) => void;
 }
 
 /** One connection from its first to its last frame. */
@@ -144,10 +149,13 @@ export function createBridge(options: BridgeOptions) {
         post(it, answer);
         return true;
       };
-      onMessage(message, reply);
+      onMessage(message, reply, core.bridge_peer_identity(it.handle));
       return;
     }
     // Whoever asks for anything before both users have confirmed is not trusted.
+    if (message[0] === "agent/fill") {
+      post(it, { "agent/fill-result": { Err: { code: "UntrustedPeer" } } });
+    }
     if (message[0] !== "bridge/hello" || it.hasHello) throw new Error("Not paired yet");
     it.hasHello = true;
     if (it.step === "hello") opened(it);

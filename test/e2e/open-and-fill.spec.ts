@@ -56,7 +56,7 @@ test.describe("open-and-fill", () => {
     await product.allowSites();
     await product.send("session/unlock", { password: PASSWORD });
     const itemId = await product.saveLogin("Shop", "", {
-      uris: [{ uri: "https://shop.pk.test", match_rule: "host" }],
+      uris: [{ uri: url("shop.pk.test", "/"), match_rule: "host" }],
     });
     pages.set("shop.pk.test/login", redirectTo(url("evil.pk.test", "/login")));
     pages.set("evil.pk.test/login", FORM);

@@ -1,6 +1,10 @@
 import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { createAudit } from "@/src/agent/audit.ts";
+import { createAgentFill } from "@/src/agent/fill.ts";
+import { createGrantUses } from "@/src/agent/grant.ts";
+import { createAgentPage } from "@/src/agent/page.ts";
 import { createDesktop } from "@/src/bridge/desktop.ts";
 import { createPairingStore } from "@/src/bridge/identity.ts";
 import { connectNative } from "@/src/bridge/port.ts";
@@ -90,6 +94,7 @@ export default defineBackground(() => {
       void announce().catch(onError);
       void autofill.unlocked().catch(onError);
       void desktop.open().catch(onError);
+      void audit.flush().catch(onError);
     },
   });
   const desktop = createDesktop({
@@ -100,6 +105,7 @@ export default defineBackground(() => {
     accountId: async () => (await account.read())?.userId ?? null,
     locksTogether: async () => (await settings.get()).lockWithDesktop,
     onOpen: (it) => autofill.openAndFill(it),
+    onAgentFill: (request, peer) => agents.fill(request, peer),
     onView: (view) => broadcast({ type: "desktop/changed", payload: view }),
   });
   /** Without any open page of the extension, nobody listens, which is no error. */
@@ -191,6 +197,17 @@ export default defineBackground(() => {
       choose: (sender, optionId, isProven) =>
         passkeys.choose(sender, optionId, isProven).catch(onError),
     },
+  });
+  const audit = createAudit({ area: storage.local, request: account.request });
+  const agents = createAgentFill({
+    ...{ loadCore, audit, onError, now: () => Date.now(), tabs: browser.tabs },
+    isEnabled: async () => (await settings.get()).agentFill,
+    disable: () => settings.update({ agentFill: false }),
+    vault: { isLocked: session.isLocked, unlock: unlockWindow.ask },
+    autofill: autofill.forAgents,
+    page: createAgentPage(browser.scripting),
+    uses: createGrantUses({ area: storage.local, now: () => Date.now() }),
+    onFilled: (tabId) => badge.markAgent(tabId),
   });
   const passkeys = createPasskeys({
     ...{ loadCore, items, mutations, confirmations, isLocked: session.isLocked },

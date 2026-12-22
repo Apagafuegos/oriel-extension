@@ -47,6 +47,7 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "menu/handoff": { optionId: "o1" },
   "menu/dismiss": {},
   "notice/claim": { token: "t1" },
+  "notice/seen": {},
   "notice/respond": { action: "save" },
   "confirm/claim": { id: "c1" },
   "confirm/answer": { id: "c1", allow: true },

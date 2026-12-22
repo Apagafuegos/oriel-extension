@@ -22,6 +22,7 @@ const SETTINGS: Settings = {
   copyTotpAfterFill: false,
   passkeyUpgrades: true,
   lockWithDesktop: false,
+  agentFill: false,
 };
 
 /** The control that belongs to the label with this text. */

@@ -9,6 +9,8 @@ export interface Session {
   readonly view: NoticeView;
   /** Resolves to whether the background could do it. */
   respond(response: Payload<"notice/respond">): Promise<boolean>;
+  /** The user sees it. */
+  seen(): void;
   tell(message: FromFrame): void;
   listen(on: {
     readonly view: (view: NoticeView) => void;
@@ -21,7 +23,10 @@ export const connect = (onSession: (session: Session) => void): void =>
     const port = browser.runtime.connect();
     const waiting = new Map<string, (isDone: boolean) => void>();
     let count = 0;
-    const send = (type: "notice/claim" | "notice/respond", payload: object): string => {
+    const send = (
+      type: "notice/claim" | "notice/seen" | "notice/respond",
+      payload: object,
+    ): string => {
       const id = `n${++count}`;
       port.postMessage({ v: 1, id, type, payload });
       return id;
@@ -38,6 +43,7 @@ export const connect = (onSession: (session: Session) => void): void =>
           view: message.payload,
           respond: (response) =>
             new Promise((resolve) => waiting.set(send("notice/respond", response), resolve)),
+          seen: () => void send("notice/seen", {}),
           tell: (it) => line.postMessage(it),
           listen(on) {
             onView = on.view;

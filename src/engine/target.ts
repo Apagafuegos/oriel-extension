@@ -354,6 +354,8 @@ export function createTarget({
       if (it?.kind === kind) accepted.set(it, value);
     }
     const planned = [...accepted.keys()];
+    // For the script that submits after a fill for an agent, see `src/agent/page.ts`.
+    (globalThis as { pkFilled?: readonly Planned[] }).pkFilled = planned;
     const focused = deepestFocus(document.activeElement);
     const listen = lifecycle().ignoreFocus();
     const release = lifecycle().hold();
@@ -364,6 +366,7 @@ export function createTarget({
         if (reason !== "FieldGone") continue;
         const found = replacementOf(gone, planned);
         if (found === undefined) continue;
+        planned.push(found);
         const value = accepted.get(gone) ?? "";
         results.set(gone, (await fillAll([found], new Map([[found, value]]))).get(found) ?? null);
       }
@@ -403,7 +406,6 @@ export function createTarget({
       send("field/located", selector === undefined ? {} : { selector });
     }
     if (event.type === "fill/prepare") return prepare(event.payload);
-    // Submitting belongs to agent fills and is not part of this build.
     if (event.type === "fill/values") return fill(event.payload);
     return undefined;
   }
