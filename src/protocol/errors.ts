@@ -8,6 +8,18 @@ export type ErrorCode =
   /** Known message without a handler in this build. */
   | "Unsupported"
   | "VaultLocked"
+  /** Wrong password or code, or no such account. The server does not say which. */
+  | "AuthenticationFailed"
+  | "TooManyAttempts"
+  /** Not a URL that can be a server. */
+  | "InvalidServer"
+  /** The connection to it would not be encrypted. */
+  | "InsecureServer"
+  /** The server could not be reached. */
+  | "Offline"
+  | "ServerError"
+  /** The server has ended the session of this device. The vault itself still opens. */
+  | "SignInNeeded"
   | "NotFound"
   | "Internal";
 

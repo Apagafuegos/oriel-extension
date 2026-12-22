@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { ProtocolError } from "@/src/protocol/errors.ts";
+import { fromBase64, toBase64 } from "./base64.ts";
 import type { Core } from "./core.ts";
 import type { KeyStore } from "./key-store.ts";
 import { createQueue, type StorageArea } from "./storage.ts";
@@ -52,8 +53,6 @@ export interface SessionOptions<C extends SessionCore> {
   readonly onUnlocked: () => Promise<void>;
 }
 
-const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const fromBase64 = (text: string) => Uint8Array.from(atob(text), (it) => it.charCodeAt(0));
 const toSeconds = (milliseconds: number) => BigInt(Math.floor(milliseconds / 1000));
 
 export function createSession<C extends SessionCore>(options: SessionOptions<C>) {

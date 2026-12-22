@@ -302,6 +302,10 @@ export interface SessionState {
   readonly status: "signed-out" | "locked" | "unlocked";
   readonly mode: "full" | "minimal";
   readonly offline: boolean;
+  /** The server no longer accepts this device, so nothing is synced. */
+  readonly signInNeeded: boolean;
+  /** After several wrong passwords, the next one is accepted from this time on. */
+  readonly retryAt: number | null;
 }
 export type Settings = Required<Payload<"settings/update">>;
 /** Never holds a secret. */
