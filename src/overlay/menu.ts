@@ -252,8 +252,10 @@ export function createMenu({ frameUrl, origin, send, hold, onWanted, isVisible }
       current = { field, kind, listeners };
       const { signal } = listeners;
       // The field had the focus already when the user clicked it, or they closed the menu before.
+      // Otherwise the focus follows, and a second menu would replace the first one.
       const want = (event: Event) => {
-        if (event.isTrusted && opened === null) onWanted();
+        if (!event.isTrusted || opened !== null) return;
+        if (deepestFocus(document.activeElement) === field) onWanted();
       };
       field.addEventListener("pointerdown", want, { signal });
       const onKey = (event: KeyboardEvent) => event.key === "ArrowDown" && want(event);
