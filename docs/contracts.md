@@ -16,7 +16,7 @@ Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-7 of `p
 
 ## Versions
 
-- `@pk/core-wasm`: v0.1.1, the file `pk-core-wasm-0.1.1.tgz` of the `pk-core` release, SHA-256 ``. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
+- `@pk/core-wasm`: v0.1.1, the file `pk-core-wasm-0.1.1.tgz` of the `pk-core` release, SHA-256 `9c73948b02d3eebac3ce637e663caf13991e3ea5d29bd778096b510703ca9298`. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
 - `pk-ipc-proto`: every message carries `v: u16`. This document describes `v = 1`. Fields are only added within a version.
 - `pk-server`: the path prefix `/api/v1` is the version.
 - Binary values cross the WASM boundary as `Uint8Array`. Unix times in seconds and milliseconds cross as `bigint`. Sessions, logins, identities and connections are numeric handles that are never reused.
@@ -51,6 +51,7 @@ create_unlock_record(session, account_id, device_id, password, kdf_params): Prom
 unlock_with_password(account_id, device_id, password, record): Promise<number>
 ```
 
+- Get `kdf_params` from `POST /api/v1/auth/kdf-params` before every online login, and never assume `default_kdf_params`, which is for registration. The server also answers for unknown accounts, with made-up parameters, and refuses a login that uses others.
 - `Step` is `{ handle, message }`. Send `message` and pass `handle` to the next function. Each handle works once, also if the call fails. `opaque_cancel` drops one that is not needed any more.
 - The login handle can wait for a second factor, because the server sends the account wrap only after that.
 - Store the result of `create_unlock_record` after the first login. `unlock_with_password` opens the vault with it while the server is unreachable.
