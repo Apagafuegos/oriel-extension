@@ -5,7 +5,8 @@ import { t } from "./i18n.ts";
 import { createListKeys } from "./list-keys.ts";
 
 export interface CurrentSiteProps {
-  readonly items: readonly ItemSummary[];
+  /** `null` while they are looked up. The rest is there at once, so that the popup is not empty. */
+  readonly items: readonly ItemSummary[] | null;
   /** Host of the page. `null` for pages that nothing can be filled into. */
   readonly host: string | null;
   /** What to tell when there is no host. */
@@ -17,15 +18,16 @@ export interface CurrentSiteProps {
 /** What fits the current page. Enter fills the first item, so one key is enough in most cases. */
 export function CurrentSite(props: CurrentSiteProps) {
   let list: HTMLDivElement | undefined;
+  const items = () => props.items ?? [];
   const choose = (itemId: string) => {
     if (!props.isBusy) props.onFill(itemId);
   };
   const keys = createListKeys({
-    ids: () => props.items.map(({ itemId }) => itemId),
+    ids: () => items().map(({ itemId }) => itemId),
     onChoose: choose,
   });
   createEffect(() => {
-    if (props.items.length > 0) list?.focus();
+    if (items().length > 0) list?.focus();
   });
   createEffect(() => {
     const active = keys.active();
@@ -43,8 +45,12 @@ export function CurrentSite(props: CurrentSiteProps) {
         </Show>
       </h1>
       <Show
-        when={props.items.length > 0}
-        fallback={<p class="empty">{props.host === null ? props.noPageText : t("fill.noMatch")}</p>}
+        when={items().length > 0}
+        fallback={
+          <Show when={props.items !== null}>
+            <p class="empty">{props.host === null ? props.noPageText : t("fill.noMatch")}</p>
+          </Show>
+        }
       >
         <div
           ref={list}
@@ -56,13 +62,13 @@ export function CurrentSite(props: CurrentSiteProps) {
           aria-activedescendant={rowId(keys.active() ?? "")}
           onKeyDown={keys.onKeyDown}
         >
-          <For each={props.items}>
+          <For each={items()}>
             {(item, index) => (
               <ItemRow
                 item={item}
                 isActive={item.itemId === keys.active()}
                 position={index() + 1}
-                count={props.items.length}
+                count={items().length}
                 action={t("action.fill")}
                 onChoose={choose}
                 onHover={keys.setActive}
