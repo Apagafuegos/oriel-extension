@@ -57,6 +57,8 @@ export interface PageOptions {
   readonly fields?: readonly Part[];
   /** Fields that the user cannot see. */
   readonly hidden?: readonly Part[];
+  /** Hangs as soon as it has the values. */
+  readonly hangs?: boolean;
 }
 
 export const settle = (milliseconds = 0) => vi.advanceTimersByTimeAsync(milliseconds);
@@ -198,6 +200,7 @@ export function createBackground({ logins = [], hosts = ["shop.example"], ...opt
         if (type === "fill/values") {
           events.push("filled");
           for (const { kind, value } of payload.values) values.set(kind, value);
+          if (it.hangs === true) return;
           void connection.send("fill/result", {
             ...{ fillId: payload.fillId, skipped, failed: [] },
             filled: payload.values.map(({ kind }: { kind: Part }) => kind),

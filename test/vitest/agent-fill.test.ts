@@ -364,6 +364,44 @@ describe("agent-fill refuses", () => {
     expect(it.background.revealed).toEqual([]);
   });
 
+  it("NoticeBlocked: the notice goes away while the login is decrypted", async () => {
+    const it = setUp();
+    const page = await it.open();
+    const { vault } = it.background.autofill.forAgents;
+    const { reveal } = vault;
+    vi.spyOn(vault, "reveal").mockImplementation(async (...input) => {
+      const notice = page.of("notice/open").at(-1) as { token: string };
+      await page.send("menu/closed", { token: notice.token, reason: "tampered" });
+      return reveal(...input);
+    });
+    expect(await it.refusal(request(), page)).toBe("NoticeBlocked");
+    expect(page.of("fill/values")).toEqual([]);
+  });
+
+  it("TargetNotFound: the page hangs after it got the login, which is still cleared", async () => {
+    const it = setUp();
+    const page = await it.open({ hangs: true });
+    expect(await it.refusal(request(), page)).toBe("TargetNotFound");
+    expect(page.values.size).toBe(2);
+    expect(it.page.submitAndClear).toHaveBeenCalledOnce();
+  });
+
+  it("TargetNotFound: a private window", async () => {
+    const it = setUp();
+    const page = await it.open();
+    it.tabs[0] = { id: 1, url: SHOP, incognito: true };
+    expect(await it.refusal(request(), page)).toBe("TargetNotFound");
+    expect(it.sent[0]).not.toHaveProperty("target_host");
+  });
+
+  it("records the site of the page, and not that of another frame", async () => {
+    const it = setUp();
+    const page = await it.open({ fields: [] });
+    await it.open({ frame: 3, origin: "https://ads.example", topOrigin: SHOP });
+    expect(await it.refusal(request(), page)).toBe("FieldsNotFound");
+    expect(it.sent[0]?.target_host).toBe("shop.example");
+  });
+
   it("AutomationControlled: a grant that forbids it", async () => {
     // The module cannot say so yet, see `docs/contracts.md`.
     const core = {

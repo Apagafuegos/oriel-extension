@@ -40,6 +40,7 @@ export interface AgentTab {
   readonly id?: number | undefined;
   readonly url?: string | undefined;
   readonly title?: string | undefined;
+  readonly incognito?: boolean | undefined;
 }
 export interface AgentFillOptions {
   readonly loadCore: () => Promise<Pick<Core, "verify_agent_grant">>;
@@ -88,6 +89,8 @@ export function createAgentFill(options: AgentFillOptions) {
     const isActive = selector === "active";
     const open = await tabs.query(isActive ? { active: true, lastFocusedWindow: true } : {});
     const fits = (it: AgentTab): boolean => {
+      // The audit trail would tell the server what the user visits there.
+      if (it.incognito === true) return false;
       if (isActive) return true;
       if ("tab_id" in selector) return it.id === selector.tab_id;
       const origin = originOf(selector.origin);
@@ -134,10 +137,13 @@ export function createAgentFill(options: AgentFillOptions) {
     if (top === null) throw new Refusal("TargetNotFound");
     const checkOrigin = async ({ sender: { origin } }: FillDocument): Promise<string> => {
       if (origin === null) throw new Refusal("OriginMismatch");
-      about.host = new URL(origin).hostname;
+      const { hostname } = new URL(origin);
+      // Frames of other sites have nothing to do with the request.
+      about.host ??= hostname;
       await check(origin);
       const match = await autofill.vault.match(itemId, origin);
       if (match?.matches !== true) throw new Refusal("OriginMismatch");
+      about.host = hostname;
       return origin;
     };
     await checkOrigin(top);
@@ -161,16 +167,22 @@ export function createAgentFill(options: AgentFillOptions) {
     });
     if (isNoticeUp === null) throw new Refusal("NoticeBlocked");
 
+    /** Throws if the user has stopped agents, or does not see any more what is going on. */
+    const checkConsent = async () => {
+      if (stops !== started || !(await isEnabled())) throw new Refusal("PolicyDenied");
+      if (!isNoticeUp()) throw new Refusal("NoticeBlocked");
+    };
     /** What the page has now. Only to keep it out of the answer. */
     let values: readonly string[] = [];
     const source = (origin: string): FillVault => ({
       ...autofill.vault,
       async reveal(id, parts) {
         await check(origin);
-        if (stops !== started || !(await isEnabled())) throw new Refusal("PolicyDenied");
-        if (!isNoticeUp()) throw new Refusal("NoticeBlocked");
+        await checkConsent();
         await uses.add(grant);
         const revealed = await autofill.vault.reveal(id, parts);
+        // Decrypting takes a moment, and nothing has reached the page yet.
+        await checkConsent();
         values = [...revealed.values()];
         return revealed;
       },
@@ -194,14 +206,14 @@ export function createAgentFill(options: AgentFillOptions) {
       if (values.length > 0 || outcome.status === "cancelled") break;
     }
     if (outcome === null) throw new Refusal("OriginMismatch");
-    if (outcome.status === "cancelled") throw new Refusal(CANCELLED[outcome.code]);
-    const { filled } = outcome;
-    // Also if the page took only a part of a value, because that has to go too.
+    // Also if the page took only a part of a value or did not answer, because that has to go too.
     const isGone =
       values.length > 0 &&
       (await autofill.withoutSaving(filledIn, () =>
         page.submitAndClear(filledIn.sender, autofill.submitOf(filledIn)),
       ));
+    if (outcome.status === "cancelled") throw new Refusal(CANCELLED[outcome.code]);
+    const { filled } = outcome;
     if (filled.length === 0) throw new Refusal("FieldsNotFound");
     onFilled(tabId);
     // From before the fill, so the page had no chance to put a value into it.
