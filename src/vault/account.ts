@@ -60,6 +60,7 @@ type SignedIn = v.InferOutput<typeof REPLIES.secondFactor>;
 
 /** A sign-in that the server has accepted, except for the second factor. */
 interface Pending {
+  /** The copy of the module that knows `login`. */
   readonly core: Core;
   readonly net: Net;
   readonly server: string;
@@ -71,13 +72,19 @@ interface Pending {
   /** What the module keeps about it. Unlocks the vault once. */
   readonly login: number;
 }
+/** An open vault, and the copy of the module that has it. */
+interface Opened {
+  readonly core: Core;
+  readonly handle: number;
+}
 interface SecondFactor extends Pending {
   readonly challenge: string;
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
 export interface AccountOptions {
-  readonly loadCore: () => Promise<Core>;
+  /** A new copy of the module at every call, see `src/vault/core.ts`. */
+  readonly loadPasswordCore: () => Promise<Core>;
   readonly session: Pick<Session, "open" | "run">;
   /** `storage.local` */
   readonly area: StorageArea;
@@ -103,7 +110,7 @@ const delayAfter = (failures: number) =>
   failures < FREE_ATTEMPTS ? 0 : Math.min(2 ** (failures - FREE_ATTEMPTS) * 1000, MAX_DELAY_MS);
 
 export function createAccount(options: AccountOptions) {
-  const { loadCore, session, area, now, device, canReach, onReplaced } = options;
+  const { loadPasswordCore, session, area, now, device, canReach, onReplaced } = options;
   /** One password at a time, so that parallel attempts are delayed too. */
   const enqueue = createQueue();
   let pending: SecondFactor | null = null;
@@ -151,6 +158,20 @@ export function createAccount(options: AccountOptions) {
     },
   });
 
+  /**
+   * Opens the vault of `handle` in another copy of the module, like the session does after the
+   * browser has suspended the background. The key is outside of both for that moment.
+   */
+  function transfer(from: Core, handle: number, to: Core, userId: string): number {
+    const seconds = BigInt(Math.floor(now() / 1000));
+    const raw = from.export_session_blob(handle, userId, seconds, seconds + 60n, 0n);
+    try {
+      return to.unlock_with_session_blob(userId, raw, seconds);
+    } finally {
+      raw.fill(0);
+    }
+  }
+
   /** Every handle that the module gives out has to be used or dropped. */
   function dropPending(): void {
     if (pending === null) return;
@@ -166,12 +187,19 @@ export function createAccount(options: AccountOptions) {
       core.opaque_cancel(login);
       throw new ProtocolError("ServerError");
     }
-    await session.open(userId, async () => {
-      const handle = await core.unlock_with_account_wrap(login, fromBase64(account_wrap));
+    await session.open(userId, async (main) => {
+      const opened = await core.unlock_with_account_wrap(login, fromBase64(account_wrap));
+      let record: Uint8Array;
+      let handle: number;
       try {
-        const record = await core.create_unlock_record(
-          ...([handle, email, deviceId, password, kdfParams] as const),
+        record = await core.create_unlock_record(
+          ...([opened, email, deviceId, password, kdfParams] as const),
         );
+        handle = transfer(core, opened, main, userId);
+      } finally {
+        core.lock(opened);
+      }
+      try {
         const before = await read();
         if (before !== null && (before.userId !== userId || before.server !== server)) {
           epoch += 1;
@@ -179,14 +207,14 @@ export function createAccount(options: AccountOptions) {
           await onReplaced(it.discardUnsaved);
         }
         // The account comes last. Until then, the next start would still know the previous one.
-        await tokenStore.replace(core, handle, userId, toTokens(reply));
+        await tokenStore.replace(main, handle, userId, toTokens(reply));
         const unlockRecord = toBase64(record);
         const account: Account = { v: 1, server, email, userId, deviceId, unlockRecord };
         await area.set({ [ACCOUNT]: account });
         await area.remove(ATTEMPTS);
         return handle;
       } catch (error) {
-        core.lock(handle);
+        main.lock(handle);
         throw error;
       } finally {
         isReplacing = false;
@@ -199,7 +227,7 @@ export function createAccount(options: AccountOptions) {
     const email = normalizeEmail(payload.email);
     const { password, discardUnsaved = false } = payload;
     dropPending();
-    const [core, before] = await Promise.all([loadCore(), read()]);
+    const [core, before] = await Promise.all([loadPasswordCore(), read()]);
     // The server refuses a device that already belongs to another user.
     const isSame = before?.server === server && before.email === email;
     const deviceId = isSame ? before.deviceId : crypto.randomUUID();
@@ -287,11 +315,12 @@ export function createAccount(options: AccountOptions) {
 
   /**
    * Opens the vault with the password. Wrong ones make the next attempt wait, whatever they were
-   * for. `use` gets how to open it, and has to lock the handle again if it does not keep it.
+   * for. `use` gets how to open it, in a copy of the module that is only for this attempt, and has
+   * to lock it there.
    */
   async function attempt(
     password: string,
-    use: (userId: string, open: (core: Core) => Promise<number>) => Promise<void>,
+    use: (userId: string, open: () => Promise<Opened>) => Promise<void>,
   ): Promise<void> {
     const account = await read();
     if (account === null) throw new ProtocolError("SignInNeeded");
@@ -301,25 +330,36 @@ export function createAccount(options: AccountOptions) {
     const next = { count: count + 1, retryAt: now() + delayAfter(count + 1) };
     await area.set({ [ATTEMPTS]: next });
     const { userId, email, deviceId, unlockRecord } = account;
-    await use(userId, async (core) => {
+    await use(userId, async () => {
+      const core = await loadPasswordCore();
       const handle = await core
         .unlock_with_password(email, deviceId, password, fromBase64(unlockRecord))
         .catch(() => {
           throw new ProtocolError("AuthenticationFailed");
         });
       await area.remove(ATTEMPTS).catch(() => {});
-      return handle;
+      return { core, handle };
     });
   }
   const unlock = (password: string) =>
-    attempt(password, (userId, open) => session.open(userId, open));
+    attempt(password, (userId, open) =>
+      session.open(userId, async (main) => {
+        const { core, handle } = await open();
+        try {
+          return transfer(core, handle, main, userId);
+        } finally {
+          core.lock(handle);
+        }
+      }),
+    );
   async function check(password: string): Promise<void> {
     // Before anything is counted as an attempt.
     await session.run(() => {});
     await attempt(password, (userId, open) =>
-      session.run(async (core, _, accountId) => {
+      session.run(async (_core, _handle, accountId) => {
         if (accountId !== userId) throw new ProtocolError("VaultLocked");
-        core.lock(await open(core));
+        const { core, handle } = await open();
+        core.lock(handle);
       }),
     );
   }

@@ -2,6 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 import type { BrowserCommand } from "vitest/node";
+import { coreFactory } from "./build/core-module.ts";
 
 const root = import.meta.dirname;
 
@@ -26,7 +27,7 @@ export default defineConfig({
       },
       {
         // Real layout, focus and events. Everything that touches the DOM is tested here.
-        plugins: [solid({ include: ["**/{entrypoints,src,test/vitest}/**/*.tsx"] })],
+        plugins: [coreFactory(), solid({ include: ["**/{entrypoints,src,test/vitest}/**/*.tsx"] })],
         resolve: { alias: { "@": root } },
         test: {
           name: "browser",

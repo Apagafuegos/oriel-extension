@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 import solid from "vite-plugin-solid";
-import { coreModule } from "../../../build/core-module.ts";
+import { coreFactory, coreModule } from "../../../build/core-module.ts";
 import { manifest } from "../../../build/manifest.ts";
 import { REPO_ROOT } from "../../corpus/load.ts";
 
@@ -107,7 +107,7 @@ export async function buildExtension(
         logLevel: "warn",
         root: REPO_ROOT,
         publicDir: false,
-        plugins: [coreModule(), solid()],
+        plugins: [coreModule(), coreFactory(), solid()],
         resolve: { alias: { "@": REPO_ROOT } },
         build: {
           ...{ outDir, emptyOutDir: false, target: "chrome120", minify: false },

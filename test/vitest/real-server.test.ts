@@ -10,7 +10,7 @@ import { createSession } from "../../src/vault/session.ts";
 import { createSync } from "../../src/vault/sync.ts";
 import { createLive } from "../../src/vault/ws.ts";
 import { memoryArea } from "./support/background.ts";
-import { loadCore } from "./support/core.ts";
+import { loadCore, loadPasswordCore } from "./support/core.ts";
 
 // Checks the interface that `test/mock-server` imitates. CI has no server, so this runs only with
 // PK_SERVER_URL=http://127.0.0.1:8080, which may be any server that accepts registrations.
@@ -53,7 +53,7 @@ it.skipIf(url === undefined)(
       keys: { get: async () => undefined, set: async () => {}, delete: async () => {} },
     });
     const account = createAccount({
-      ...{ loadCore: async () => core, session, area: memoryArea(), now },
+      ...{ loadPasswordCore, session, area: memoryArea(), now },
       ...{ canReach: async () => true, onReplaced: async () => {} },
       ...{ device: { name: "Test", platform: "chrome" } },
     });
