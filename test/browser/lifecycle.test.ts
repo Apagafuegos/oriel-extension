@@ -12,11 +12,16 @@ const ALWAYS = { observers: 0, timers: 0, listeners: 3 };
 let resources: ReturnType<typeof trackResources>;
 let lifecycle: Lifecycle;
 let events: string[];
+/** How often a form was read. */
+let reads: number;
 const idOf = (element: Element) => element.id || element.localName;
 
 function start(): void {
   lifecycle = startLifecycle({
-    classifier: defaultClassifier,
+    classifier: () => {
+      reads++;
+      return defaultClassifier();
+    },
     onFocused: ({ element, kind }) => events.push(`focused ${idOf(element)} ${kind}`),
     onChanged: ({ entries }) =>
       events.push(`changed ${entries.map(({ kind }) => kind ?? "-").join(" ")}`.trim()),
@@ -43,6 +48,7 @@ const wait = (ms: number) =>
 
 beforeEach(() => {
   events = [];
+  reads = 0;
   resources = trackResources();
 });
 afterEach(() => {
@@ -249,14 +255,15 @@ describe("changes of the page", () => {
     start();
     $("#a").focus();
     await wait(120);
-    const before = resources.work().busy;
+    const before = reads;
+    expect(before).toBeGreaterThan(0);
     for (let count = 0; count < 50; count++) {
       $("#hint").textContent = `${count}`;
       $("#hint").className = `c${count}`;
       await wait(4);
     }
     expect(resources.counts().timers).toBe(1);
-    expect(resources.work().busy - before).toBeLessThan(5);
+    expect(reads).toBe(before);
   });
 
   it("re-reads the form after a same-document navigation", async () => {
