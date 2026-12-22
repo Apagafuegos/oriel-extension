@@ -61,6 +61,10 @@ export function unmount(): void {
 /** In every theme. */
 export async function expectAccessible(host: HTMLElement): Promise<void> {
   const root = document.documentElement;
+  // Otherwise the colors are still on their way from one theme to the next.
+  const still = document.createElement("style");
+  still.textContent = "* { transition: none !important; }";
+  document.head.append(still);
   try {
     for (const theme of ["light", "dark", "high-contrast"]) {
       root.dataset["pkTheme"] = theme;
@@ -72,5 +76,6 @@ export async function expectAccessible(host: HTMLElement): Promise<void> {
     }
   } finally {
     delete root.dataset["pkTheme"];
+    still.remove();
   }
 }
