@@ -10,6 +10,7 @@ import {
 import { Dynamic } from "solid-js/web";
 import type { ErrorCode } from "@/src/protocol/errors.ts";
 import type { ItemSummary, Payload } from "@/src/protocol/messages.ts";
+import { ConfirmPassword } from "../ConfirmPassword.tsx";
 import { type Client, codeOf } from "../client.ts";
 import { Checkbox, Confirm, Select, TextField, ViewHeader } from "../controls.tsx";
 import { errorText, t } from "../i18n.ts";
@@ -103,7 +104,6 @@ function sshError(draft: Draft): string | null {
 }
 
 function errorFor(code: ErrorCode): string {
-  if (code === "ConfirmationNeeded") return t("item.protected");
   if (code === "NotFound") return t("item.notFound");
   return errorText(code);
 }
@@ -119,6 +119,8 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
   const [error, setError] = createSignal<string | null>(null);
   const [nameError, setNameError] = createSignal<string | null>(null);
   const [isBusy, setBusy] = createSignal(false);
+  /** The user has to confirm who they are before this item can be loaded or saved. */
+  const [isClosed, setClosed] = createSignal(false);
   const [isDirty, setDirty] = createSignal(false);
   const [isDiscarding, setDiscarding] = createSignal(false);
   const [conflictId, setConflictId] = createSignal<string | null>(null);
@@ -134,6 +136,12 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
     return current.data[key] ?? {};
   });
 
+  function fail(failure: unknown): void {
+    const code = codeOf(failure);
+    if (code === "ConfirmationNeeded") setClosed(true);
+    else setError(errorFor(code));
+  }
+
   async function loadItem(): Promise<void> {
     if (props.itemId === null) return;
     try {
@@ -141,7 +149,7 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
       setDraft(JSON.parse(answer.item) as Draft);
       setRevision(answer.revision);
     } catch (failure) {
-      setError(errorFor(codeOf(failure)));
+      fail(failure);
     }
   }
 
@@ -221,7 +229,7 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
       }
     } catch (failure) {
       // What was typed stays on the page.
-      setError(errorFor(codeOf(failure)));
+      fail(failure);
     } finally {
       setBusy(false);
     }
@@ -230,6 +238,21 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
   return (
     <>
       <ViewHeader title={props.itemId === null ? t("item.new") : t("item.edit")} onBack={back} />
+      <Show when={isClosed() && props.itemId}>
+        {(itemId) => (
+          <ConfirmPassword
+            hint={t("item.protected")}
+            onSubmit={(password) =>
+              props.client.send("items/confirm", { itemId: itemId(), password })
+            }
+            onConfirmed={() => {
+              setClosed(false);
+              // Otherwise it was about saving, which the user can do now.
+              if (draft() === null) void loadItem();
+            }}
+          />
+        )}
+      </Show>
       <form class="form" noValidate onSubmit={(event) => void save(event)}>
         <Show when={isDiscarding()}>
           <Confirm

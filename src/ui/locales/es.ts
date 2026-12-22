@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "¿Mover {name} a la papelera?",
     "item.notFound": "Este elemento ya no existe.",
     "item.protected":
-      "Este elemento está protegido. La extensión todavía no puede mostrar ni cambiar sus secretos.",
+      "Este elemento pide tu contraseña maestra antes de mostrar, cambiar o rellenar sus secretos.",
+    "item.confirm": "Confirma que eres tú",
     "field.username": "Nombre de usuario",
     "field.password": "Contraseña",
     "field.totp": "Clave del autenticador",

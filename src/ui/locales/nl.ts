@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "{name} naar de prullenbak verplaatsen?",
     "item.notFound": "Dit item bestaat niet meer.",
     "item.protected":
-      "Dit item is beveiligd. De extensie kan de geheimen ervan nog niet tonen of wijzigen.",
+      "Dit item vraagt om je hoofdwachtwoord voordat het geheimen toont, wijzigt of invult.",
+    "item.confirm": "Bevestig dat jij het bent",
     "field.username": "Gebruikersnaam",
     "field.password": "Wachtwoord",
     "field.totp": "Authenticatorsleutel",

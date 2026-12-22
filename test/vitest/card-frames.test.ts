@@ -51,6 +51,14 @@ describe("fillOtherFrames", () => {
     return { outcome: await result, asked, end };
   }
 
+  it("does not ask again after the user refused to confirm who they are", async () => {
+    const refused = { kind: "cardNumber", reason: "NotVerified" } as const;
+    const first = { ...done(), skipped: [refused] } as FillOutcome;
+    const cvv: [number, FillDocument, Part] = [0, frame(2), "cardCvv"];
+    expect((await run([cvv], first)).asked[0]?.isUnverified).toBe(true);
+    expect((await run([cvv])).asked[0]?.isUnverified).toBe(false);
+  });
+
   it("waits for frames that connect one after the other, and asks each once", async () => {
     const { outcome, asked, end } = await run([
       [450, frame(3), "cardCvv"],

@@ -66,6 +66,8 @@ export async function fillOtherFrames(
       ...{ document: other, itemId, mode, fromPopup, kinds: remainingParts(kinds, filled) },
       // The user has agreed to this pair of sites for this choice.
       confirmed: { origin, topOrigin },
+      // One no is enough.
+      isUnverified: skipped.some(({ reason }) => reason === "NotVerified"),
     });
     end = Date.now() + CONNECT_MS;
     if (outcome.status !== "done") continue;

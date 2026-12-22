@@ -83,11 +83,13 @@ export interface ItemsOptions {
   readonly cache: Pick<Cache, "items" | "queue" | "folders">;
   readonly mutations: Pick<Mutations, "read" | "save">;
   readonly now: () => number;
+  /** Whether the user has just confirmed who they are for an item with `reprompt`. */
+  readonly isConfirmed: (itemId: string) => boolean;
   /** Lets the user unlock in the extension's own window. */
   readonly unlock: () => Promise<boolean>;
 }
 
-export function createItems({ session, cache, mutations, now, unlock }: ItemsOptions) {
+export function createItems({ session, cache, mutations, now, isConfirmed, unlock }: ItemsOptions) {
   let index: Promise<Index> | null = null;
   /** What was already decrypted, so that a change costs only the items that it concerns. */
   let known: ReadonlyMap<string, Entry> = new Map();
@@ -192,6 +194,9 @@ export function createItems({ session, cache, mutations, now, unlock }: ItemsOpt
     if (opened === null) throw new ProtocolError("NotFound");
     return opened;
   }
+
+  const isClosed = (item: VaultItem, itemId: string) =>
+    item.reprompt === true && !isConfirmed(itemId);
 
   /** What an item can fill. Holds the names of its parts and no values. */
   function detailsOf(entry: Entry): Promise<Details> {
@@ -309,7 +314,7 @@ export function createItems({ session, cache, mutations, now, unlock }: ItemsOpt
     const { item } = await openOrThrow(itemId);
     const found = fieldsOf(item).find((it) => it.field === field);
     if (found === undefined) throw new ProtocolError("NotFound");
-    if (found.secret && item.reprompt === true) throw new ProtocolError("ConfirmationNeeded");
+    if (found.secret && isClosed(item, itemId)) throw new ProtocolError("ConfirmationNeeded");
     if (field !== TOTP_FIELD) return { value: found.value };
     const { code, ...countdown } = await codeOf(item, now());
     return { value: code, countdown };
@@ -427,18 +432,30 @@ export function createItems({ session, cache, mutations, now, unlock }: ItemsOpt
       const fields = fieldsOf(item).map(({ field, label, secret, value }) =>
         secret ? { field, label, secret } : { field, label, secret, value },
       );
-      return { item: entry.summary, revision, fields };
+      return {
+        ...{ item: entry.summary, revision, fields },
+        ...(isClosed(item, itemId) ? { needsConfirmation: true as const } : {}),
+      };
     },
     reveal,
 
     /** The item as the form gets it, see `item-draft.ts`. */
     async edit(itemId: string): Promise<ReplyPayload<"items/edit">> {
       const { item, revision } = await openOrThrow(itemId);
-      if (item.reprompt === true) throw new ProtocolError("ConfirmationNeeded");
+      if (isClosed(item, itemId)) throw new ProtocolError("ConfirmationNeeded");
       return { revision, item: toDraft(item) };
     },
     save: ({ item: draft, ...change }: Payload<"items/save">) =>
-      mutations.save({ ...change, item: (before) => fromDraft(draft, before, now()) }),
+      mutations.save({
+        ...change,
+        item: (before) =>
+          fromDraft(
+            draft,
+            before,
+            now(),
+            change.itemId !== undefined && isConfirmed(change.itemId),
+          ),
+      }),
 
     /** The cache has something else now. */
     changed(): void {

@@ -65,6 +65,7 @@ type Options = Partial<Parameters<typeof createAutofill>[0]> & {
   readonly logins?: readonly SavedLogin[];
   readonly hosts?: readonly string[];
   readonly kinds?: readonly Part[];
+  readonly guarded?: readonly Part[];
 };
 
 export function createBackground({ logins = [], hosts = ["shop.example"], ...options }: Options) {
@@ -94,7 +95,7 @@ export function createBackground({ logins = [], hosts = ["shop.example"], ...opt
         if (state.unlocks) state.isLocked = false;
         return state.unlocks;
       },
-      describe: async () => ({ purpose: "login", kinds }),
+      describe: async () => ({ purpose: "login", kinds, guarded: options.guarded ?? [] }),
       match: async (_, origin) => ({
         matches: hosts.includes(new URL(origin).hostname),
         schemeDowngrade: false,

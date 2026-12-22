@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "{name}을(를) 휴지통으로 이동할까요?",
     "item.notFound": "이 항목은 더 이상 존재하지 않습니다.",
     "item.protected":
-      "이 항목은 보호되어 있습니다. 확장 프로그램은 아직 해당 비밀 정보를 표시하거나 변경할 수 없습니다.",
+      "이 항목의 비밀 정보를 표시, 변경 또는 입력하려면 마스터 비밀번호가 필요합니다.",
+    "item.confirm": "본인 확인",
     "field.username": "사용자 이름",
     "field.password": "비밀번호",
     "field.totp": "인증 키",

@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ErrorCode } from "@/src/protocol/errors.ts";
+import { userEvent } from "vitest/browser";
+import { type ErrorCode, ProtocolError } from "@/src/protocol/errors.ts";
 import type { ItemField, ItemSummary } from "@/src/protocol/messages.ts";
 import { ItemDetail, labelOf } from "@/src/ui/ItemDetail.tsx";
 import { loadTexts, t } from "@/src/ui/i18n.ts";
@@ -238,9 +239,48 @@ describe("item-detail", () => {
     expect(calls.deleted).toBe(1);
   });
 
+  it("item-detail: asks for the master password before the secrets of a protected item", async () => {
+    let isOpen = false;
+    const { client, payloads } = fakeClient({
+      "items/get": () => ({
+        item: { itemId: ITEM_ID, itemType: "login", name: "Bank", subtitle: "" } as ItemSummary,
+        ...{ revision: 7, fields: toFields(LOGIN), needsConfirmation: true },
+      }),
+      "items/confirm": ({ password }) => {
+        isOpen = password === "right";
+        return { isConfirmed: isOpen, retryAt: null };
+      },
+      "items/reveal": () => {
+        if (!isOpen) throw new ProtocolError("ConfirmationNeeded");
+        return { value: "hunter2" };
+      },
+    });
+    const none = () => {};
+    const host = mount(() => (
+      <ItemDetail {...{ client, itemId: ITEM_ID, onBack: none, onEdit: none, onDeleted: none }} />
+    ));
+    await expect.poll(() => dt(host)).toEqual(["User name"]);
+    expect(host.textContent).toContain(t("item.protected"));
+    await expectAccessible(host);
+    await userEvent.keyboard("wrong{Enter}");
+    await expect
+      .poll(() => host.querySelector("[role=alert]")?.textContent)
+      .toBe(t("unlock.wrongPassword"));
+    expect(payloads("items/reveal")).toEqual([]);
+    await userEvent.keyboard("right{Enter}");
+    await expect.poll(() => dt(host)).toHaveLength(LOGIN.length);
+    click(host, "Show: Password");
+    await expect.poll(() => host.innerHTML).toContain("hunter2");
+    // Some minutes later.
+    isOpen = false;
+    click(host, "Hide: Password");
+    click(host, "Show: Password");
+    await expect.poll(() => dt(host)).toEqual(["User name"]);
+    expect(host.innerHTML).not.toContain("hunter2");
+  });
+
   it("item-detail: tells the user what went wrong, and stays quiet when the vault is locked", async () => {
     const codes: readonly (readonly [ErrorCode, string | null])[] = [
-      ["ConfirmationNeeded", t("item.protected")],
       ["NotFound", t("item.notFound")],
       ["VaultLocked", null],
       ["Internal", t("popup.failed")],

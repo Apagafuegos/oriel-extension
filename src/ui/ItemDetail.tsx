@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, type JSX, Show } from "solid-js";
 import type { ItemField, ReplyPayload } from "@/src/protocol/messages.ts";
 import { TOTP_FIELD } from "@/src/vault/item-fields.ts";
+import { ConfirmPassword } from "./ConfirmPassword.tsx";
 import { type Client, codeOf } from "./client.ts";
 import { Confirm, IconButton, ViewHeader } from "./controls.tsx";
 import { SecretField } from "./fields/SecretField.tsx";
@@ -33,11 +34,18 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
   const [item, setItem] = createSignal<ReplyPayload<"items/get"> | null>(null);
   const [failure, setFailure] = createSignal<unknown>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
+  /** The user has to confirm who they are before the secrets of this item are there. */
+  const [isClosed, setClosed] = createSignal(false);
   const [isConfirming, setConfirming] = createSignal(false);
 
   // A request that fails is answered by hand: `createResource` would rethrow without an error
   // boundary. The generation keeps an older answer from overwriting a newer item.
   let generation = 0;
+  function fail(problem: unknown): void {
+    // Also after a while, when an earlier answer no longer counts.
+    if (codeOf(problem) === "ConfirmationNeeded") setClosed(true);
+    else setFailure(problem);
+  }
   createEffect(() => {
     const itemId = props.itemId;
     const mine = ++generation;
@@ -45,7 +53,9 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
     setFailure(null);
     void props.client.send("items/get", { itemId }).then(
       (loaded) => {
-        if (mine === generation) setItem(loaded);
+        if (mine !== generation) return;
+        setClosed(loaded.needsConfirmation === true);
+        setItem(loaded);
       },
       (problem: unknown) => {
         if (mine === generation) setFailure(problem);
@@ -59,7 +69,6 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
     if (problem === null || problem === undefined) return null;
     const code = codeOf(problem);
     if (code === "VaultLocked") return null;
-    if (code === "ConfirmationNeeded") return t("item.protected");
     if (code === "NotFound") return t("item.notFound");
     return errorText(code);
   };
@@ -71,7 +80,7 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
       await props.client.send("items/copy", { itemId: props.itemId, field: field.field });
       setNotice(t("clipboard.copied", { label: labelOf(field) }));
     } catch (problem) {
-      setFailure(problem);
+      fail(problem);
     }
   }
 
@@ -110,7 +119,7 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
           label={label}
           reveal={revealCode(field)}
           onCopy={() => void copy(field)}
-          onError={(problem) => setFailure(problem)}
+          onError={fail}
         />
       );
     }
@@ -120,7 +129,7 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
         label={label}
         reveal={revealText(field)}
         onCopy={() => void copy(field)}
-        onError={(problem) => setFailure(problem)}
+        onError={fail}
       />
     );
   }
@@ -165,10 +174,19 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
           </div>
         )}
       </Show>
+      <Show when={isClosed()}>
+        <ConfirmPassword
+          hint={t("item.protected")}
+          onSubmit={(password) =>
+            props.client.send("items/confirm", { itemId: props.itemId, password })
+          }
+          onConfirmed={() => setClosed(false)}
+        />
+      </Show>
       <Show when={item()}>
         {(loaded) => (
           <dl class="form">
-            <For each={loaded().fields}>
+            <For each={loaded().fields.filter((it) => !(isClosed() && it.secret))}>
               {(field) => (
                 <div class="field">
                   <dt class="label">{labelOf(field)}</dt>

@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "Spostare {name} nel cestino?",
     "item.notFound": "Questo elemento non esiste più.",
     "item.protected":
-      "Questo elemento è protetto. L’estensione non può ancora mostrarne o modificarne i segreti.",
+      "Questo elemento richiede la password principale prima di mostrare, modificare o compilare i suoi segreti.",
+    "item.confirm": "Conferma la tua identità",
     "field.username": "Nome utente",
     "field.password": "Password",
     "field.totp": "Chiave dell’autenticatore",

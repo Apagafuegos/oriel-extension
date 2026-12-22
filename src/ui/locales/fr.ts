@@ -23,7 +23,8 @@ export default {
     "item.deleteConfirm": "Déplacer {name} vers la corbeille ?",
     "item.notFound": "Cet élément n’existe plus.",
     "item.protected":
-      "Cet élément est protégé. L’extension ne peut pas encore afficher ni modifier ses secrets.",
+      "Cet élément demande votre mot de passe maître avant d’afficher, de modifier ou de remplir ses secrets.",
+    "item.confirm": "Confirmez votre identité",
     "field.username": "Nom d’utilisateur",
     "field.password": "Mot de passe",
     "field.totp": "Clé d’authentification",

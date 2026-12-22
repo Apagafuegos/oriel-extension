@@ -193,7 +193,7 @@ const sealer = {
 const { local, session } = browser.storage;
 const history = createGeneratorHistory({ ...sealer, area: local, now: () => Date.now() });
 const sites = createSiteSettings({ ...sealer, area: local });
-const confirmations = windowConfirmations();
+const confirmations = windowConfirmations(async () => ({ isConfirmed: false, retryAt: null }));
 
 const scripts = createPageScripts({
   ...{ browser, target: "chrome", onChanged: () => {} },

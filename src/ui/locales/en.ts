@@ -25,7 +25,8 @@ export default {
     "item.deleteConfirm": "Move {name} to the trash?",
     "item.notFound": "This item no longer exists.",
     "item.protected":
-      "This item is protected. The extension cannot show or change its secrets yet.",
+      "This item asks for your master password before it shows, changes or fills its secrets.",
+    "item.confirm": "Confirm that it is you",
     "field.username": "User name",
     "field.password": "Password",
     "field.totp": "Authenticator key",

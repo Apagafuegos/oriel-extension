@@ -279,6 +279,46 @@ describe("wrong passwords", () => {
   });
 });
 
+describe("the password of the open vault", () => {
+  it("is checked without closing the vault or leaving a handle", async () => {
+    const profile = createProfile();
+    const { account, session, signIn } = profile.wake();
+    await signIn();
+    const read = () => session.run((_, handle) => handle);
+    const handle = await read();
+    const opened = vi.spyOn(profile.fake.core, "unlock_with_password");
+    const locked = vi.spyOn(profile.fake.core, "lock");
+    await account.check(PASSWORD);
+    const other = await opened.mock.results[0]?.value;
+    expect(other).not.toBe(handle);
+    expect(locked.mock.calls).toEqual([[other]]);
+    await expect(account.check("wrong")).rejects.toMatchObject(wrong);
+    expect(await read()).toBe(handle);
+  });
+
+  it("makes the next attempt wait like unlocking does", async () => {
+    const profile = createProfile();
+    const { account, signIn } = profile.wake();
+    await signIn();
+    for (const attempt of [account.check, account.unlock, account.check]) {
+      await expect(attempt("wrong")).rejects.toMatchObject(wrong);
+    }
+    const tooMany = { code: "TooManyAttempts" };
+    await expect(account.check(PASSWORD)).rejects.toMatchObject(tooMany);
+    await expect(account.unlock(PASSWORD)).rejects.toMatchObject(tooMany);
+  });
+
+  it("says nothing while the vault is locked", async () => {
+    const profile = createProfile();
+    await profile.wake().signIn();
+    const { account } = profile.wake();
+    for (const password of [PASSWORD, "wrong"]) {
+      await expect(account.check(password)).rejects.toMatchObject({ code: "VaultLocked" });
+    }
+    expect((await account.state()).retryAt).toBeNull();
+  });
+});
+
 describe("tokens", () => {
   it("are renewed once for several requests, and survive a new background", async () => {
     const profile = createProfile();

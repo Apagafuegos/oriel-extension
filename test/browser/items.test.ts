@@ -51,7 +51,9 @@ function open() {
     ...{ session, cache, mutations },
     now: () => NOW,
     unlock: async () => false,
+    isConfirmed: (itemId) => confirmed.has(itemId),
   });
+  const confirmed = new Set<string>();
   let revision = 0;
   /** Puts items into the cache as a sync does. Returns their IDs. */
   async function receive(...list: object[]): Promise<string[]> {
@@ -69,7 +71,7 @@ function open() {
     return stored.map(({ id }) => id);
   }
   const only = async (item: object) => (await receive(item))[0] as string;
-  return { session, cache, items, mutations, receive, only };
+  return { confirmed, session, cache, items, mutations, receive, only };
 }
 const names = (list: readonly { name: string }[]) => list.map(({ name }) => name);
 
@@ -362,6 +364,35 @@ describe("a form", () => {
     await expect(items.save({ itemId: id, expectedRevision: 1, item })).rejects.toMatchObject(
       needed,
     );
+  });
+});
+
+describe("a protected item", () => {
+  it("opens after a confirmation, only this one, and closes again", async () => {
+    const { items, receive, confirmed } = open();
+    const [bank = "", other = ""] = await receive(
+      login("Bank", "https://a.com", {}, { reprompt: true }),
+      login("Other", "https://b.com", {}, { reprompt: true }),
+    );
+    expect((await items.get(bank)).needsConfirmation).toBe(true);
+    confirmed.add(bank);
+    expect((await items.get(bank)).needsConfirmation).toBeUndefined();
+    expect((await items.get(other)).needsConfirmation).toBe(true);
+    const password = "/data/login/password";
+    expect(await items.reveal(bank, password)).toEqual({ value: "Bank-pw" });
+    const needed = { code: "ConfirmationNeeded" };
+    await expect(items.reveal(other, password)).rejects.toMatchObject(needed);
+
+    const { item, revision } = await items.edit(bank);
+    const unprotected = JSON.stringify({ ...JSON.parse(item), reprompt: false });
+    confirmed.clear();
+    // Or the protection could be turned off without the password.
+    const change = { itemId: bank, expectedRevision: revision, item: unprotected };
+    await expect(items.save(change)).rejects.toMatchObject(needed);
+    confirmed.add(bank);
+    await items.save(change);
+    confirmed.clear();
+    expect(await items.reveal(bank, password)).toEqual({ value: "Bank-pw" });
   });
 });
 

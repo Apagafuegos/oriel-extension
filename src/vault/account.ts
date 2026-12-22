@@ -285,7 +285,14 @@ export function createAccount(options: AccountOptions) {
     return { count, retryAt: Math.min(retryAt, now() + MAX_DELAY_MS) };
   }
 
-  async function unlock(password: string): Promise<void> {
+  /**
+   * Opens the vault with the password. Wrong ones make the next attempt wait, whatever they were
+   * for. `use` gets how to open it, and has to lock the handle again if it does not keep it.
+   */
+  async function attempt(
+    password: string,
+    use: (userId: string, open: (core: Core) => Promise<number>) => Promise<void>,
+  ): Promise<void> {
     const account = await read();
     if (account === null) throw new ProtocolError("SignInNeeded");
     const { count, retryAt } = await readAttempts();
@@ -294,7 +301,7 @@ export function createAccount(options: AccountOptions) {
     const next = { count: count + 1, retryAt: now() + delayAfter(count + 1) };
     await area.set({ [ATTEMPTS]: next });
     const { userId, email, deviceId, unlockRecord } = account;
-    await session.open(userId, async (core) => {
+    await use(userId, async (core) => {
       const handle = await core
         .unlock_with_password(email, deviceId, password, fromBase64(unlockRecord))
         .catch(() => {
@@ -304,6 +311,18 @@ export function createAccount(options: AccountOptions) {
       return handle;
     });
   }
+  const unlock = (password: string) =>
+    attempt(password, (userId, open) => session.open(userId, open));
+  async function check(password: string): Promise<void> {
+    // Before anything is counted as an attempt.
+    await session.run(() => {});
+    await attempt(password, (userId, open) =>
+      session.run(async (core, _, accountId) => {
+        if (accountId !== userId) throw new ProtocolError("VaultLocked");
+        core.lock(await open(core));
+      }),
+    );
+  }
 
   return {
     read,
@@ -311,6 +330,8 @@ export function createAccount(options: AccountOptions) {
     secondFactor: (payload: Payload<"auth/second-factor">) => enqueue(() => secondFactor(payload)),
     /** Opens the vault on this device. Works without the server. */
     unlock: (password: string) => enqueue(() => unlock(password)),
+    /** Whether this is the master password of the vault, which is already open. Throws if not. */
+    check: (password: string) => enqueue(() => check(password)),
     /** Forgets a sign-in that still needs its second factor, for example when the vault locks. */
     cancel: dropPending,
 
