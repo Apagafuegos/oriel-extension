@@ -243,7 +243,11 @@ export const MESSAGES = {
   "session/lock": message(PAGES, nothing),
   "auth/sign-in": message(
     PAGES,
-    object({ serverUrl: text(2048), email: text(320), password: text(1024) }),
+    object({
+      ...{ serverUrl: text(2048), email: text(320), password: text(1024) },
+      /** Deletes changes of the previous account that its server never got. */
+      discardUnsaved: v.exactOptional(v.boolean()),
+    }),
   ),
   "auth/second-factor": message(
     PAGES,
@@ -260,7 +264,7 @@ export const MESSAGES = {
   "items/get": message(VAULT_UI, object({ itemId })),
   "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
   "items/copy": message(VAULT_UI, object({ itemId, field: text(256) })),
-  /** `item` is the JSON that `encrypt_item` takes, so `pk-domain` validates its content. */
+  /** `item` is the JSON of `decrypt_item`. `src/vault/mutations.ts` has `pk-domain` validate it. */
   "items/save": message(
     VAULT_UI,
     object({
@@ -422,7 +426,12 @@ interface ReplyPayloads {
     readonly fields: readonly ItemField[];
   };
   "items/reveal": { readonly value: string };
-  "items/save": { readonly itemId: string; readonly revision: number };
+  "items/save": {
+    readonly itemId: string;
+    readonly revision: number;
+    /** Somebody else had changed the item. The edit is in this new item instead. */
+    readonly conflictCopyId?: string;
+  };
   "generator/generate": { readonly value: string };
   "fill/request": FillOutcome;
 }

@@ -1,13 +1,18 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { SessionState } from "@/src/protocol/messages.ts";
 import { createRouter } from "@/src/protocol/router.ts";
 import { createAccount } from "@/src/vault/account.ts";
 import { startAutoLock } from "@/src/vault/auto-lock.ts";
 import { wakeAt } from "@/src/vault/browser.ts";
+import { createCache } from "@/src/vault/cache.ts";
 import { loadCore } from "@/src/vault/core.ts";
+import { GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
+import { createMutations } from "@/src/vault/mutations.ts";
 import { createSession } from "@/src/vault/session.ts";
+import { SITE_SETTINGS } from "@/src/vault/site-settings.ts";
 
 const IDLE_MS = 15 * 60 * 1000;
 
@@ -15,6 +20,7 @@ export default defineBackground(() => {
   const { alarms, idle, runtime, storage } = browser;
   // The default, but the session depends on it. Not every browser has the function.
   void storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
+  const cache = createCache();
   const session = createSession({
     ...{ loadCore, wakeAt, area: storage.session, keys: createKeyStore() },
     now: () => Date.now(),
@@ -25,7 +31,17 @@ export default defineBackground(() => {
   const account = createAccount({
     ...{ loadCore, session, area: storage.local, now: () => Date.now() },
     device: { name: "Browser extension", platform: import.meta.env.BROWSER },
-    onReplaced: async () => {},
+    async onReplaced(discardUnsaved) {
+      if (!discardUnsaved && (await cache.queue()).length > 0) {
+        throw new ProtocolError("UnsavedChanges");
+      }
+      await cache.clear();
+      // Encrypted with the previous vault, so nobody can read it any more.
+      await Promise.all([GENERATOR_HISTORY, SITE_SETTINGS].map((key) => storage.local.remove(key)));
+    },
+  });
+  const mutations = createMutations({
+    ...{ session, cache, request: account.request, now: () => Date.now() },
   });
   const state = async (): Promise<SessionState> => {
     const { isSignedOut, ...rest } = await account.state();
@@ -49,6 +65,11 @@ export default defineBackground(() => {
       "auth/sign-in": async (payload) => ({ next: await account.signIn(payload) }),
       "auth/second-factor": async (payload) => {
         await account.secondFactor(payload);
+        return null;
+      },
+      "items/save": (payload) => mutations.save(payload),
+      "items/delete": async ({ itemId, expectedRevision }) => {
+        await mutations.remove(itemId, expectedRevision);
         return null;
       },
       "session/lock": async () => {

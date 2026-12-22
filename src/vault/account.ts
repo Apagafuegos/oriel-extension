@@ -67,6 +67,7 @@ interface Pending {
   readonly password: string;
   readonly kdfParams: Uint8Array;
   readonly deviceId: string;
+  readonly discardUnsaved: boolean;
   /** What the module keeps about it. Unlocks the vault once. */
   readonly login: number;
 }
@@ -83,8 +84,11 @@ export interface AccountOptions {
   readonly now: () => number;
   /** How the server lists this device. */
   readonly device: { readonly name: string; readonly platform: string };
-  /** Removes what belongs to the previous account. May throw to keep it, which ends the sign-in. */
-  readonly onReplaced: () => Promise<void>;
+  /**
+   * Removes what belongs to the previous account. Throws if it has unsaved changes, unless they
+   * may be discarded, which ends the sign-in.
+   */
+  readonly onReplaced: (discardUnsaved: boolean) => Promise<void>;
 }
 
 /** Has to give the same result as the server, which only changes ASCII letters. */
@@ -156,7 +160,7 @@ export function createAccount(options: AccountOptions) {
         );
         const before = await read();
         if (before !== null && (before.userId !== userId || before.server !== server)) {
-          await onReplaced();
+          await onReplaced(it.discardUnsaved);
         }
         // The account comes last. Until then, the next start would still know the previous one.
         await tokenStore.replace(core, handle, userId, toTokens(reply));
@@ -175,7 +179,7 @@ export function createAccount(options: AccountOptions) {
   async function signIn(payload: Payload<"auth/sign-in">): Promise<"second-factor" | "done"> {
     const server = parseServerUrl(payload.serverUrl);
     const email = normalizeEmail(payload.email);
-    const { password } = payload;
+    const { password, discardUnsaved = false } = payload;
     dropPending();
     const [core, before] = await Promise.all([loadCore(), read()]);
     // The server refuses a device that already belongs to another user.
@@ -225,7 +229,10 @@ export function createAccount(options: AccountOptions) {
       .catch(() => {
         throw new ProtocolError("AuthenticationFailed");
       });
-    const accepted = { core, net, server, email, password, kdfParams, deviceId, login };
+    const accepted = {
+      ...{ core, net, server, email, password, kdfParams, deviceId, login },
+      discardUnsaved,
+    };
     if (reply.status === "authenticated") {
       await finish(accepted, reply);
       return "done";

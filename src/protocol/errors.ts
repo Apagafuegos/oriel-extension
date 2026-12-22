@@ -20,6 +20,8 @@ export type ErrorCode =
   | "ServerError"
   /** The server has ended the session of this device. The vault itself still opens. */
   | "SignInNeeded"
+  /** The previous account has changes that its server never got. */
+  | "UnsavedChanges"
   | "NotFound"
   | "Internal";
 
