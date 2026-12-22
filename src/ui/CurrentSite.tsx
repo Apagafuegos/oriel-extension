@@ -8,6 +8,8 @@ export interface CurrentSiteProps {
   readonly items: readonly ItemSummary[];
   /** Host of the page. `null` for pages that nothing can be filled into. */
   readonly host: string | null;
+  /** What to tell when there is no host. */
+  readonly noPageText: string;
   readonly isBusy: boolean;
   readonly onFill: (itemId: string) => void;
 }
@@ -42,9 +44,7 @@ export function CurrentSite(props: CurrentSiteProps) {
       </h1>
       <Show
         when={props.items.length > 0}
-        fallback={
-          <p class="empty">{props.host === null ? t("popup.noPage") : t("fill.noMatch")}</p>
-        }
+        fallback={<p class="empty">{props.host === null ? props.noPageText : t("fill.noMatch")}</p>}
       >
         <div
           ref={list}
@@ -63,6 +63,7 @@ export function CurrentSite(props: CurrentSiteProps) {
                 isActive={item.itemId === keys.active()}
                 position={index() + 1}
                 count={props.items.length}
+                action={t("action.fill")}
                 onChoose={choose}
                 onHover={keys.setActive}
               />

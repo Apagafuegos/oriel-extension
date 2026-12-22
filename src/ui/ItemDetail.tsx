@@ -15,6 +15,8 @@ export interface ItemDetailProps {
   readonly onBack: () => void;
   readonly onEdit: (itemId: string) => void;
   readonly onDeleted: () => void;
+  /** Only where there is a page to fill. */
+  readonly onFill?: ((itemId: string) => void) | undefined;
 }
 
 /** Label of a field for the user. */
@@ -152,6 +154,15 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
           <p class="error message" role="alert">
             {message()}
           </p>
+        )}
+      </Show>
+      <Show when={item() !== null && props.onFill}>
+        {(fill) => (
+          <div class="detail-action">
+            <button type="button" class="button primary" onClick={() => fill()(props.itemId)}>
+              {t("action.fill")}
+            </button>
+          </div>
         )}
       </Show>
       <Show when={item()}>

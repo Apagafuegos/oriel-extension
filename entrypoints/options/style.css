@@ -1,0 +1,15 @@
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--pk-space-x8) var(--pk-space-x4);
+}
+.page-title {
+  padding: 0 var(--pk-space-x4);
+  font-size: calc(1.4 * var(--pk-typography-title-font-size));
+  font-weight: var(--pk-typography-title-font-weight);
+  line-height: var(--pk-typography-title-line-height);
+}
+.page > section + section,
+.page > .unlock {
+  border-top: var(--pk-stroke-thin) solid var(--pk-color-border-divider);
+}

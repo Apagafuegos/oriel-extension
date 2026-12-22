@@ -20,12 +20,15 @@ const MAX_QUERY = 256;
 
 export interface SearchProps {
   readonly client: Pick<Client, "send">;
+  /** What the user looked for before they opened an item. */
+  readonly initialQuery?: string;
+  readonly onQuery?: (query: string) => void;
   readonly onChoose: (itemId: string) => void;
 }
 
 export function Search(props: SearchProps): JSX.Element {
   const listId = createUniqueId();
-  const [query, setQuery] = createSignal("");
+  const [query, setQuery] = createSignal(props.initialQuery ?? "");
   const [total, setTotal] = createSignal(0);
   /** The query that the results on screen belong to. `null` before the first answer. */
   const [answered, setAnswered] = createSignal<string | null>(null);
@@ -110,6 +113,7 @@ export function Search(props: SearchProps): JSX.Element {
 
   function updateQuery(value: string): void {
     setQuery(value);
+    props.onQuery?.(value);
     version += 1;
     requested = new Set();
     isPending = true;
@@ -119,6 +123,8 @@ export function Search(props: SearchProps): JSX.Element {
 
   onMount(() => {
     field?.focus();
+    // So that typing starts a new search.
+    field?.select();
     void load(0);
   });
 
@@ -132,6 +138,7 @@ export function Search(props: SearchProps): JSX.Element {
         class="input"
         role="combobox"
         aria-label={t("search.label")}
+        placeholder={t("search.label")}
         aria-expanded={total() > 0}
         aria-controls={total() > 0 ? listId : undefined}
         aria-activedescendant={activeDescendant()}

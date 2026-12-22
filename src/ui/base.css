@@ -14,7 +14,12 @@ body {
     var(--pk-typography-body-line-height) var(--pk-typography-body-font-family);
 }
 h1,
-p {
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
   margin: 0;
 }
 button,
@@ -22,6 +27,11 @@ input,
 select,
 textarea {
   font: inherit;
+}
+input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--pk-color-action-primary-bg);
 }
 :focus-visible {
   outline: var(--pk-stroke-focus) solid var(--pk-color-focus-indicator);
@@ -65,6 +75,11 @@ textarea {
 }
 .error {
   color: var(--pk-color-status-danger-fg);
+}
+/* A grid would still leave a gap for it. Screen readers announce it when it appears. */
+.form > .error:empty,
+.message:empty {
+  display: none;
 }
 
 .button {
@@ -280,4 +295,46 @@ code.value {
 }
 .row[aria-selected="true"] .row-action {
   visibility: visible;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--pk-space-x3) var(--pk-space-x4);
+  border: var(--pk-stroke-thin) solid var(--pk-color-border-divider);
+  border-radius: var(--pk-radius-lg);
+}
+.grow {
+  flex: 1;
+}
+
+/* Generator */
+.generated {
+  padding: var(--pk-space-x3);
+  border-radius: var(--pk-radius-md);
+  background: var(--pk-color-surface-subtle);
+  font-family: var(--pk-typography-secret-font-family, monospace);
+  overflow-wrap: anywhere;
+}
+/* Not empty for a moment, so that nothing moves when the password arrives. */
+.generated:empty::before {
+  content: "\200b";
+}
+.generator meter {
+  width: 100%;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pk-space-x5);
+  padding: 0;
+  border: 0;
+}
+.history {
+  display: grid;
+  gap: var(--pk-space-x3);
+  padding: var(--pk-space-x2) var(--pk-space-x4);
+  list-style: none;
+}
+.view-title:first-child {
+  padding-left: var(--pk-space-x2);
 }

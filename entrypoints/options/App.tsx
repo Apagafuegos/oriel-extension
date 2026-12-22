@@ -1,0 +1,195 @@
+import {
+  createResource,
+  createSignal,
+  type JSX,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from "solid-js";
+import type { Payload, SessionState } from "@/src/protocol/messages.ts";
+import { type Client, codeOf } from "@/src/ui/client.ts";
+import { errorText, t } from "@/src/ui/i18n.ts";
+import { Permissions } from "@/src/ui/onboarding/Permissions.tsx";
+import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
+import { Server } from "@/src/ui/onboarding/Server.tsx";
+import { SignIn } from "@/src/ui/onboarding/SignIn.tsx";
+import { Autofill } from "@/src/ui/settings/Autofill.tsx";
+import { Security } from "@/src/ui/settings/Security.tsx";
+import { Sites } from "@/src/ui/settings/Sites.tsx";
+import { Unlock } from "@/src/ui/Unlock.tsx";
+
+/** What only the browser can allow. Each call has to be the direct answer to a click. */
+export interface Access {
+  requestServer(origin: string): Promise<boolean>;
+  requestFull(): Promise<boolean>;
+  dropFull(server: string | undefined): Promise<void>;
+}
+export interface AppProps {
+  readonly client: Client;
+  readonly state: SessionState;
+  readonly access: Access;
+}
+
+type Step =
+  | { readonly name: "server" | "second-factor" | "permissions" | "settings" }
+  | { readonly name: "sign-in"; readonly server: string };
+
+/** The settings, and before them the way to the first sign-in. */
+export function App(props: AppProps): JSX.Element {
+  const { client, access } = props;
+  const [state, setState] = createSignal(props.state);
+  const [step, setStep] = createSignal<Step>({
+    name: props.state.status === "signed-out" ? "server" : "settings",
+  });
+  const [isNew, setNew] = createSignal(false);
+  onMount(() => onCleanup(client.onSessionChanged(setState)));
+
+  const load = <T,>(request: () => Promise<T>) =>
+    request().catch((failure) => {
+      setError(errorText(codeOf(failure)));
+      return null;
+    });
+  const [error, setError] = createSignal<string | null>(null);
+  const [notice, setNotice] = createSignal<string | null>(null);
+  const [account, { refetch }] = createResource(() => load(() => client.send("account/get", {})));
+  const [settings, { mutate, refetch: reload }] = createResource(() =>
+    load(() => client.send("settings/get", {})),
+  );
+
+  function signedIn(): void {
+    void refetch();
+    setNew(true);
+    setStep({ name: state().mode === "full" ? "settings" : "permissions" });
+  }
+
+  async function update(change: Payload<"settings/update">): Promise<void> {
+    setError(null);
+    setNotice(null);
+    // Shown at once. If it fails, what is stored comes back.
+    mutate((before) => before && { ...before, ...change });
+    try {
+      await client.send("settings/update", change);
+      setNotice(t("settings.saved"));
+    } catch (failure) {
+      await reload();
+      setError(errorText(codeOf(failure)));
+    }
+  }
+  /** `request` was already called, because the browser only listens during the click. */
+  const report = (request: Promise<unknown>) =>
+    void request.then(
+      () => setError(null),
+      (failure) => setError(errorText(codeOf(failure))),
+    );
+
+  function currentStep(): JSX.Element {
+    const it = step();
+    switch (it.name) {
+      case "server":
+        return (
+          <Server
+            initial={account()?.server ?? ""}
+            requestAccess={access.requestServer}
+            onNext={(server) => setStep({ name: "sign-in", server })}
+            onBack={account() ? () => setStep({ name: "settings" }) : undefined}
+          />
+        );
+      case "sign-in":
+        return (
+          <SignIn
+            client={client}
+            server={it.server}
+            initialEmail={account()?.email ?? ""}
+            onBack={() => setStep({ name: "server" })}
+            onNext={(next) => (next === "done" ? signedIn() : setStep({ name: "second-factor" }))}
+          />
+        );
+      case "second-factor":
+        return (
+          <SecondFactor
+            client={client}
+            onDone={signedIn}
+            onRestart={() => setStep({ name: "server" })}
+          />
+        );
+      case "permissions":
+        return (
+          <Permissions
+            requestAccess={access.requestFull}
+            onDone={() => setStep({ name: "settings" })}
+          />
+        );
+      case "settings":
+        return (
+          <>
+            <h1 class="page-title">{t("popup.settings")}</h1>
+            <Show when={isNew()}>
+              <p class="message">{t("setup.done")}</p>
+            </Show>
+            <Show when={account()}>
+              {(it) => (
+                <section class="form" aria-labelledby="account-title">
+                  <h2 class="title" id="account-title">
+                    {t("setup.server")}
+                  </h2>
+                  <p class="value">{it().server}</p>
+                  <p class="value">{it().email}</p>
+                  <Show when={state().signInNeeded}>
+                    <p class="error">{t("error.sessionExpired")}</p>
+                  </Show>
+                  <div>
+                    <button
+                      type="button"
+                      class={state().signInNeeded ? "button primary" : "button"}
+                      onClick={() => setStep({ name: "sign-in", server: it().server })}
+                    >
+                      {t("setup.signIn")}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </Show>
+            <Show when={settings()}>
+              {(it) => (
+                <>
+                  <Security settings={it()} onChange={(change) => void update(change)} />
+                  <Autofill
+                    settings={it()}
+                    onChange={(change) => void update(change)}
+                    mode={state().mode}
+                    onAllowAccess={() => report(access.requestFull())}
+                    onDropAccess={() => report(access.dropFull(account()?.server))}
+                  />
+                </>
+              )}
+            </Show>
+            <Switch>
+              <Match when={state().status === "unlocked"}>
+                <Sites client={client} />
+              </Match>
+              {/* The names of the websites are encrypted. */}
+              <Match when={state().status === "locked"}>
+                <Unlock client={client} retryAt={state().retryAt} onState={setState} />
+              </Match>
+            </Switch>
+          </>
+        );
+    }
+  }
+
+  return (
+    <main class="page">
+      {currentStep()}
+      <div role="status" class="toast">
+        {notice()}
+      </div>
+      <Show when={error()}>
+        <p class="error message" role="alert">
+          {error()}
+        </p>
+      </Show>
+    </main>
+  );
+}

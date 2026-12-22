@@ -23,14 +23,16 @@ export function Autofill(props: AutofillProps): JSX.Element {
       <div class="field">
         <h3 class="label">{t("settings.access")}</h3>
         <p>{isFull() ? t("settings.accessFull") : t("settings.accessMinimal")}</p>
-        {/* The browser only shows its own permission prompt while the click is still running. */}
-        <button
-          type="button"
-          class={isFull() ? "button" : "button primary"}
-          onClick={() => (isFull() ? props.onDropAccess() : props.onAllowAccess())}
-        >
-          {isFull() ? t("settings.dropAccess") : t("settings.allowAccess")}
-        </button>
+        <div>
+          {/* The browser only shows its own permission prompt while the click is still running. */}
+          <button
+            type="button"
+            class={isFull() ? "button" : "button primary"}
+            onClick={() => (isFull() ? props.onDropAccess() : props.onAllowAccess())}
+          >
+            {isFull() ? t("settings.dropAccess") : t("settings.allowAccess")}
+          </button>
+        </div>
       </div>
       <Checkbox
         label={t("settings.inlineMenu")}

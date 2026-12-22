@@ -1,9 +1,11 @@
 import { render } from "solid-js/web";
 import { browser } from "wxt/browser";
+import { App } from "@/src/ui/App.tsx";
 import { client } from "@/src/ui/client.ts";
 import { loadTexts } from "@/src/ui/i18n.ts";
-import { App } from "./App.tsx";
+import { toTab, UNKNOWN } from "@/src/ui/tab.ts";
 import "@/src/ui/base.css";
+import "@/src/ui/app.css";
 import "./style.css";
 
 /** The page that is meant. A popup in a window of its own is told which one, see `openPopup`. */
@@ -12,23 +14,13 @@ async function findTab() {
   const tab = Number.isSafeInteger(given)
     ? await browser.tabs.get(given).catch(() => undefined)
     : (await browser.tabs.query({ active: true, currentWindow: true }))[0];
-  if (tab?.id === undefined) return null;
-  const url = tab.url !== undefined && URL.canParse(tab.url) ? new URL(tab.url) : null;
-  const isPage = url?.protocol === "https:" || url?.protocol === "http:";
-  return { id: tab.id, host: isPage ? url.hostname : null };
+  return toTab(tab);
 }
 
 const root = document.getElementById("app");
 if (root) {
-  // Until the background answers, a locked vault is the safe thing to show.
-  const LOCKED = {
-    status: "locked",
-    mode: "minimal",
-    offline: false,
-    signInNeeded: false,
-  } as const;
   const [state, tab] = await Promise.all([
-    client.send("session/state", {}).catch(() => ({ ...LOCKED, retryAt: null })),
+    client.send("session/state", {}).catch(() => UNKNOWN),
     findTab(),
     loadTexts(browser.i18n.getUILanguage()),
   ]);
@@ -41,7 +33,7 @@ if (root) {
         client={client}
         state={state}
         tab={tab}
-        onClose={() => close()}
+        onFilled={() => close()}
         onOpenSettings={openSettings}
       />
     ),
