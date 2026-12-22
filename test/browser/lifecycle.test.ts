@@ -84,14 +84,18 @@ describe("while nothing is in use", () => {
   it("starts within a millisecond", () => {
     render(`${"<p>text</p>".repeat(3000)}${LOGIN}`);
     expect(document.body.offsetHeight).toBeGreaterThan(0);
-    const durations = Array.from({ length: 20 }, () => {
+    // Firefox has a clock of whole milliseconds, so one start alone would take 0 or 1.
+    const starts = 20;
+    const durations = Array.from({ length: 11 }, () => {
       const begin = performance.now();
-      start();
-      const duration = performance.now() - begin;
-      lifecycle.stop();
-      return duration;
+      for (let count = 0; count < starts; count++) {
+        start();
+        lifecycle.stop();
+      }
+      return (performance.now() - begin) / starts;
     }).sort((a, b) => a - b);
-    expect(durations[10]).toBeLessThan(1);
+    console.info(`start and stop: ${durations[5]?.toFixed(2)} ms`);
+    expect(durations[5]).toBeLessThan(1);
   });
 
   it("ignores focus events that the page makes up", () => {

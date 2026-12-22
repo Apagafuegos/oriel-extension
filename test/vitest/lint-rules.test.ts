@@ -72,6 +72,19 @@ describe("network access", () => {
   });
 });
 
+describe("the cryptographic module", () => {
+  const code = 'import * as core from "@pk/core-wasm"; core.lock(1);';
+
+  it("is loaded in one file", async () => {
+    expect(await violations("src/vault/core.ts", code)).toEqual([]);
+    for (const file of ["src/vault/session.ts", "src/ui/Example.tsx", "entrypoints/popup/x.ts"]) {
+      expect(await violations(file, code), file).not.toEqual([]);
+      const url = 'import url from "@pk/core-wasm/pk_wasm_bg.wasm?url"; load(url);';
+      expect(await violations(file, url), file).not.toEqual([]);
+    }
+  });
+});
+
 describe("page code imports", () => {
   const files = ["entrypoints/content/index.ts", "entrypoints/webauthn-main.ts", "src/engine/x.ts"];
 

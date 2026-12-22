@@ -14,5 +14,5 @@
     "scriptsOnly": true,
     "limit": 92160
   },
-  { "name": "cryptographic module", "path": "*.wasm", "limit": 921600, "pending": true }
+  { "name": "cryptographic module", "path": "*.wasm", "limit": 921600 }
 ]
