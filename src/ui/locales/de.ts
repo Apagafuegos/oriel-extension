@@ -178,5 +178,30 @@ export default {
       "Um Zugangsdaten neben Feldern vorzuschlagen, muss Password Keeper die Seiten, die du besuchst, lesen und ändern können. Ohne das kannst du Seiten weiterhin über die Schaltfläche in der Symbolleiste ausfüllen.",
     "setup.later": "Später",
     "setup.done": "Fertig. Du kannst diesen Tab schließen.",
+    "desktop.title": "Desktop-App",
+    "desktop.about":
+      "Entsperre den Browser zusammen mit der Desktop-App und öffne Zugangsdaten aus ihrem Schnellstarter.",
+    "desktop.connect": "Desktop-App verbinden",
+    "desktop.connecting": "Verbindung wird hergestellt…",
+    "desktop.compare": "Zeigt die Desktop-App dieselben Wörter?",
+    "desktop.compareHint":
+      "Wenn ein Wort anders ist, liest vielleicht jemand mit. Stelle dann keine Verbindung her.",
+    "desktop.same": "Die Wörter sind gleich",
+    "desktop.different": "Sie sind verschieden",
+    "desktop.waiting": "Bestätige die Wörter jetzt in der Desktop-App.",
+    "desktop.connected": "Verbunden",
+    "desktop.notConnected": "Nicht verbunden",
+    "desktop.tryAgain": "Erneut versuchen",
+    "desktop.remove": "Verbindung entfernen",
+    "desktop.notInstalled":
+      "Die Desktop-App wurde nicht gefunden. Installiere sie, starte sie einmal und versuche es erneut.",
+    "desktop.notRunning": "Starte die Desktop-App und versuche es erneut.",
+    "desktop.changed":
+      "Es hat eine andere Desktop-App geantwortet als die verbundene. Deshalb wurde nichts gesendet. Wenn du sie neu installiert hast, verbinde sie erneut.",
+    "desktop.failed": "Die Verbindung ist fehlgeschlagen. Versuche es erneut.",
+    "desktop.notAllowed": "Erlaube die Verbindung zur Desktop-App, um fortzufahren.",
+    "desktop.unlock": "Mit der Desktop-App entsperren",
+    "desktop.unlockDenied": "Die Desktop-App hat den Tresor nicht entsperrt.",
+    "desktop.otherAccount": "Die Desktop-App ist bei einem anderen Konto angemeldet.",
   },
 } satisfies Texts;

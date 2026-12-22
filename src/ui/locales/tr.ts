@@ -176,5 +176,30 @@ export default {
       "Alanların yanında giriş bilgisi önerebilmesi için Password Keeper'ın ziyaret ettiğiniz sayfaları okuyup değiştirebilmesi gerekir. Bu izin olmadan da araç çubuğu düğmesiyle sayfaları doldurabilirsiniz.",
     "setup.later": "Şimdi değil",
     "setup.done": "Hazır. Bu sekmeyi kapatabilirsiniz.",
+    "desktop.title": "Masaüstü uygulaması",
+    "desktop.about":
+      "Tarayıcının kilidini masaüstü uygulamasıyla birlikte açın ve giriş bilgilerini onun başlatıcısından açın.",
+    "desktop.connect": "Masaüstü uygulamasını bağla",
+    "desktop.connecting": "Bağlanıyor…",
+    "desktop.compare": "Masaüstü uygulaması aynı kelimeleri gösteriyor mu?",
+    "desktop.compareHint":
+      "Bir kelime farklıysa biri bağlantıyı izliyor olabilir. Bu durumda bağlamayın.",
+    "desktop.same": "Kelimeler aynı",
+    "desktop.different": "Farklılar",
+    "desktop.waiting": "Şimdi kelimeleri masaüstü uygulamasında onaylayın.",
+    "desktop.connected": "Bağlı",
+    "desktop.notConnected": "Bağlı değil",
+    "desktop.tryAgain": "Tekrar dene",
+    "desktop.remove": "Bağlantıyı kaldır",
+    "desktop.notInstalled":
+      "Masaüstü uygulaması bulunamadı. Yükleyin, bir kez başlatın ve tekrar deneyin.",
+    "desktop.notRunning": "Masaüstü uygulamasını başlatıp tekrar deneyin.",
+    "desktop.changed":
+      "Bağladığınızdan farklı bir masaüstü uygulaması yanıt verdi, bu yüzden hiçbir şey gönderilmedi. Uygulamayı yeniden yüklediyseniz tekrar bağlayın.",
+    "desktop.failed": "Bağlantı kurulamadı. Tekrar deneyin.",
+    "desktop.notAllowed": "Devam etmek için masaüstü uygulamasıyla bağlantıya izin verin.",
+    "desktop.unlock": "Masaüstü uygulamasıyla kilidi aç",
+    "desktop.unlockDenied": "Masaüstü uygulaması kasanın kilidini açmadı.",
+    "desktop.otherAccount": "Masaüstü uygulamasında başka bir hesapla oturum açılmış.",
   },
 } satisfies Texts;

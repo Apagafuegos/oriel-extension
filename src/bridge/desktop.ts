@@ -1,0 +1,155 @@
+import { ProtocolError } from "@/src/protocol/errors.ts";
+import type { DesktopState, DesktopUnlock, DesktopView } from "@/src/protocol/messages.ts";
+import type { Session } from "@/src/vault/session.ts";
+import { type BridgeOptions, createBridge } from "./client.ts";
+import type { FromDesktop, ToDesktop } from "./messages.ts";
+
+// What the extension and the paired desktop app do for each other: unlock on request, and lock
+// together. Losing the connection changes nothing about the vault.
+
+/** How long the user has for the question of the desktop app. */
+const ANSWER_MS = 2 * 60_000;
+
+type Bodies = { [M in FromDesktop as M[0]]: M[1] };
+export interface DesktopOptions extends Omit<BridgeOptions, "onState" | "onMessage"> {
+  readonly session: Pick<Session, "open" | "lock" | "isLocked">;
+  /** `null` before the first sign-in. */
+  readonly accountId: () => Promise<string | null>;
+  readonly isAllowed: () => Promise<boolean>;
+  readonly locksTogether: () => Promise<boolean>;
+  readonly now: () => number;
+  readonly onView: (view: DesktopView) => void;
+  readonly onError: (error: unknown) => void;
+}
+
+export function createDesktop(options: DesktopOptions) {
+  const { session, accountId, isAllowed, locksTogether, now, onView, onError } = options;
+  const { loadCore, pairings, connect, version } = options;
+  const waiting = new Map<string, (reply: Bodies["unlock/response"] | null) => void>();
+  /** The desktop app has asked for the lock that is going on, so it needs no message about it. */
+  let isLockingForDesktop = false;
+
+  const view = async (state: DesktopState): Promise<DesktopView> => {
+    const isPaired = await pairings.isPaired();
+    // The user can take the permission back in the browser at any time.
+    if (isPaired && state.status === "off" && !(await isAllowed())) {
+      return { isPaired, state: { status: "off", problem: "not-allowed" } };
+    }
+    return { isPaired, state };
+  };
+  const report = (work: Promise<unknown>) => void work.catch(onError);
+  const bridge = createBridge({
+    ...{ loadCore, pairings, connect, version },
+    onState(state) {
+      if (state.status === "off") {
+        for (const answer of waiting.values()) answer(null);
+        waiting.clear();
+      }
+      report(announce());
+    },
+    onMessage(message) {
+      const [type, body] = message;
+      if (type === "lock/broadcast") report(lockForDesktop());
+      // An answer that comes too late has nobody waiting for it.
+      if (type === "unlock/response") waiting.get(body.request_id)?.(body);
+    },
+  });
+  /** Always the state of now, because the views are read one after the other. */
+  const announce = async () => onView(await view(bridge.state()));
+
+  async function lockForDesktop(): Promise<void> {
+    if (!(await locksTogether())) return;
+    isLockingForDesktop = true;
+    try {
+      await session.lock();
+    } finally {
+      isLockingForDesktop = false;
+    }
+  }
+
+  function request(id: string, message: ToDesktop): Promise<Bodies["unlock/response"] | null> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => answer(null), ANSWER_MS);
+      const answer = (reply: Bodies["unlock/response"] | null) => {
+        clearTimeout(timer);
+        waiting.delete(id);
+        resolve(reply);
+      };
+      waiting.set(id, answer);
+      if (!bridge.send(message)) answer(null);
+    });
+  }
+
+  async function unlock(): Promise<DesktopUnlock> {
+    const account = await accountId();
+    if (account === null || !(await isAllowed()) || !(await bridge.connect())) return "unavailable";
+    // Several views may ask at the same time, but the user should answer only once.
+    if (waiting.size > 0) return "denied";
+    const id = crypto.randomUUID();
+    const reply = await request(id, { "unlock/request": { request_id: id, reason: "unlock" } });
+    if (reply === null) return bridge.state().status === "connected" ? "denied" : "unavailable";
+    if (reply.sealed_session_blob === null) return "denied";
+    const blob = Uint8Array.from(reply.sealed_session_blob);
+    try {
+      let isOther = false;
+      await session
+        .open(account, async (core) => {
+          try {
+            return core.unlock_with_session_blob(account, blob, BigInt(Math.floor(now() / 1000)));
+          } catch (error) {
+            // The module compares the account that is inside. It refuses an expired session too,
+            // but both sides use the same clock.
+            isOther = true;
+            throw error;
+          }
+        })
+        .catch((error) => {
+          if (!isOther) throw error;
+        });
+      return isOther ? "other-account" : "unlocked";
+    } finally {
+      blob.fill(0);
+    }
+  }
+
+  async function open(): Promise<void> {
+    if (await isAllowed()) await bridge.connect();
+  }
+
+  return {
+    /** Connects to the paired desktop app, if there is one and it is not connected yet. */
+    open,
+    /** Call this whenever the vault was locked. */
+    async locked(reason: string): Promise<void> {
+      if (isLockingForDesktop || !(await locksTogether())) return;
+      bridge.send({ "lock/broadcast": { reason } });
+    },
+    handlers: {
+      "desktop/state": () => view(bridge.state()),
+      "desktop/pair": async () => {
+        if (!(await isAllowed())) throw new ProtocolError("Unauthorized");
+        await bridge.pair();
+        return null;
+      },
+      "desktop/confirm": async () => {
+        await bridge.confirm();
+        return null;
+      },
+      // The views follow the state, so nobody has to wait for the end of it.
+      "desktop/connect": () => {
+        report(open());
+        return null;
+      },
+      "desktop/disconnect": async () => {
+        bridge.disconnect();
+        return null;
+      },
+      "desktop/unpair": async () => {
+        await bridge.unpair();
+        await announce();
+        return null;
+      },
+      "desktop/unlock": unlock,
+    },
+  };
+}

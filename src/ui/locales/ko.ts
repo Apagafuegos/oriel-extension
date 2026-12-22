@@ -176,5 +176,30 @@ export default {
       "필드 옆에 로그인을 제안하려면 Password Keeper가 방문하는 페이지를 읽고 변경할 수 있어야 합니다. 이 권한이 없어도 도구 모음 버튼으로 페이지를 채울 수 있습니다.",
     "setup.later": "나중에",
     "setup.done": "모두 완료되었습니다. 이 탭을 닫아도 됩니다.",
+    "desktop.title": "데스크톱 앱",
+    "desktop.about":
+      "데스크톱 앱과 함께 브라우저의 잠금을 해제하고 앱의 실행기에서 로그인 정보를 여세요.",
+    "desktop.connect": "데스크톱 앱 연결",
+    "desktop.connecting": "연결 중…",
+    "desktop.compare": "데스크톱 앱에 같은 단어가 표시되나요?",
+    "desktop.compareHint":
+      "다른 단어가 있으면 누군가 연결을 엿보고 있을 수 있습니다. 그럴 때는 연결하지 마세요.",
+    "desktop.same": "단어가 같습니다",
+    "desktop.different": "다릅니다",
+    "desktop.waiting": "이제 데스크톱 앱에서 단어를 확인하세요.",
+    "desktop.connected": "연결됨",
+    "desktop.notConnected": "연결되지 않음",
+    "desktop.tryAgain": "다시 시도",
+    "desktop.remove": "연결 제거",
+    "desktop.notInstalled":
+      "데스크톱 앱을 찾을 수 없습니다. 설치하고 한 번 실행한 후 다시 시도하세요.",
+    "desktop.notRunning": "데스크톱 앱을 실행한 후 다시 시도하세요.",
+    "desktop.changed":
+      "연결한 앱이 아닌 다른 데스크톱 앱이 응답하여 아무것도 보내지 않았습니다. 앱을 다시 설치했다면 다시 연결하세요.",
+    "desktop.failed": "연결하지 못했습니다. 다시 시도하세요.",
+    "desktop.notAllowed": "계속하려면 데스크톱 앱과의 연결을 허용하세요.",
+    "desktop.unlock": "데스크톱 앱으로 잠금 해제",
+    "desktop.unlockDenied": "데스크톱 앱이 보관함의 잠금을 해제하지 않았습니다.",
+    "desktop.otherAccount": "데스크톱 앱이 다른 계정으로 로그인되어 있습니다.",
   },
 } satisfies Texts;

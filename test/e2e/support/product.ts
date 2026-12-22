@@ -27,8 +27,7 @@ type Scope = typeof globalThis & { chrome: Chrome };
 /** What signing in leaves on the device. */
 async function createAccountRecord(): Promise<object> {
   const core = await loadCore();
-  const key = crypto.getRandomValues(new Uint8Array(32));
-  const handle = core.unlock_with_session_blob(USER, sessionBlobOf(key), 1n);
+  const handle = core.unlock_with_session_blob(USER, SESSION, 1n);
   const record = await core.create_unlock_record(
     ...([handle, EMAIL, DEVICE, PASSWORD, core.default_kdf_params()] as const),
   );
@@ -44,6 +43,9 @@ function sessionBlobOf(key: Uint8Array): Uint8Array {
   const blob = sessionBlob("x", key);
   return new Uint8Array([...blob.slice(0, 2), 0x78, id.length, ...id, ...blob.slice(4)]);
 }
+
+/** The open vault, as another application of the same user has it. */
+export const SESSION = sessionBlobOf(crypto.getRandomValues(new Uint8Array(32)));
 
 export interface Product {
   /** `chrome-extension://…/` */

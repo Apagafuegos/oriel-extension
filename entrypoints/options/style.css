@@ -13,3 +13,14 @@
 .page > .unlock {
   border-top: var(--pk-stroke-thin) solid var(--pk-color-border-divider);
 }
+/* Large, because the user compares them with another window. */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-x2) var(--pk-space-x4);
+  margin: 0;
+  padding: 0;
+  font-size: var(--pk-typography-title-font-size);
+  font-weight: var(--pk-typography-title-font-weight);
+  list-style: none;
+}

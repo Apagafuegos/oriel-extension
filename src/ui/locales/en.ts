@@ -178,5 +178,30 @@ export default {
       "To suggest logins next to fields, Password Keeper has to be able to read and change the pages you visit. Without that, you can still fill pages with its toolbar button.",
     "setup.later": "Not now",
     "setup.done": "All set. You can close this tab.",
+    "desktop.title": "Desktop app",
+    "desktop.about":
+      "Unlock the browser together with the desktop app, and open logins from its launcher.",
+    "desktop.connect": "Connect the desktop app",
+    "desktop.connecting": "Connecting…",
+    "desktop.compare": "Does the desktop app show the same words?",
+    "desktop.compareHint":
+      "If a word is different, somebody may be reading along. Then do not connect.",
+    "desktop.same": "The words are the same",
+    "desktop.different": "They are different",
+    "desktop.waiting": "Now confirm the words in the desktop app.",
+    "desktop.connected": "Connected",
+    "desktop.notConnected": "Not connected",
+    "desktop.tryAgain": "Try again",
+    "desktop.remove": "Remove connection",
+    "desktop.notInstalled":
+      "The desktop app was not found. Install it, start it once and try again.",
+    "desktop.notRunning": "Start the desktop app and try again.",
+    "desktop.changed":
+      "Another desktop app answered than the one you connected, so nothing was sent. If you have installed it again, connect it again.",
+    "desktop.failed": "The connection failed. Try again.",
+    "desktop.notAllowed": "Allow the connection to the desktop app to continue.",
+    "desktop.unlock": "Unlock with the desktop app",
+    "desktop.unlockDenied": "The desktop app did not unlock the vault.",
+    "desktop.otherAccount": "The desktop app is signed in to another account.",
   },
 } as const;

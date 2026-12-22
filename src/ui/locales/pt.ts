@@ -178,5 +178,30 @@ export default {
       "Para sugerir logins ao lado dos campos, o Password Keeper precisa poder ler e alterar as páginas que você visita. Sem isso, você ainda pode preencher páginas com o botão da barra de ferramentas.",
     "setup.later": "Agora não",
     "setup.done": "Tudo pronto. Você pode fechar esta aba.",
+    "desktop.title": "Aplicativo para computador",
+    "desktop.about":
+      "Desbloqueie o navegador junto com o aplicativo para computador e abra logins pelo iniciador dele.",
+    "desktop.connect": "Conectar o aplicativo",
+    "desktop.connecting": "Conectando…",
+    "desktop.compare": "O aplicativo para computador mostra as mesmas palavras?",
+    "desktop.compareHint":
+      "Se alguma palavra for diferente, alguém pode estar interceptando a conexão. Nesse caso, não conecte.",
+    "desktop.same": "As palavras são iguais",
+    "desktop.different": "São diferentes",
+    "desktop.waiting": "Agora confirme as palavras no aplicativo para computador.",
+    "desktop.connected": "Conectado",
+    "desktop.notConnected": "Não conectado",
+    "desktop.tryAgain": "Tentar novamente",
+    "desktop.remove": "Remover conexão",
+    "desktop.notInstalled":
+      "O aplicativo para computador não foi encontrado. Instale-o, abra-o uma vez e tente novamente.",
+    "desktop.notRunning": "Abra o aplicativo para computador e tente novamente.",
+    "desktop.changed":
+      "Um aplicativo diferente do que você conectou respondeu, por isso nada foi enviado. Se você o reinstalou, conecte-o novamente.",
+    "desktop.failed": "A conexão falhou. Tente novamente.",
+    "desktop.notAllowed": "Permita a conexão com o aplicativo para computador para continuar.",
+    "desktop.unlock": "Desbloquear com o aplicativo para computador",
+    "desktop.unlockDenied": "O aplicativo para computador não desbloqueou o cofre.",
+    "desktop.otherAccount": "O aplicativo para computador está conectado a outra conta.",
   },
 } satisfies Texts;

@@ -177,5 +177,30 @@ export default {
       "Aby proponować dane logowania obok pól, Password Keeper musi móc odczytywać i zmieniać odwiedzane strony. Bez tego nadal możesz wypełniać strony przyciskiem na pasku narzędzi.",
     "setup.later": "Nie teraz",
     "setup.done": "Gotowe. Możesz zamknąć tę kartę.",
+    "desktop.title": "Aplikacja na komputer",
+    "desktop.about":
+      "Odblokowuj przeglądarkę razem z aplikacją na komputerze i otwieraj dane logowania z jej programu uruchamiającego.",
+    "desktop.connect": "Połącz aplikację na komputerze",
+    "desktop.connecting": "Łączenie…",
+    "desktop.compare": "Czy aplikacja na komputerze pokazuje te same słowa?",
+    "desktop.compareHint":
+      "Jeśli któreś słowo jest inne, ktoś może podsłuchiwać połączenie. Wtedy nie łącz aplikacji.",
+    "desktop.same": "Słowa są takie same",
+    "desktop.different": "Są różne",
+    "desktop.waiting": "Teraz potwierdź słowa w aplikacji na komputerze.",
+    "desktop.connected": "Połączono",
+    "desktop.notConnected": "Brak połączenia",
+    "desktop.tryAgain": "Spróbuj ponownie",
+    "desktop.remove": "Usuń połączenie",
+    "desktop.notInstalled":
+      "Nie znaleziono aplikacji na komputerze. Zainstaluj ją, uruchom raz i spróbuj ponownie.",
+    "desktop.notRunning": "Uruchom aplikację na komputerze i spróbuj ponownie.",
+    "desktop.changed":
+      "Odpowiedziała inna aplikacja niż ta, którą połączono, więc nic nie wysłano. Jeśli zainstalowano ją ponownie, połącz ją jeszcze raz.",
+    "desktop.failed": "Połączenie nie powiodło się. Spróbuj ponownie.",
+    "desktop.notAllowed": "Aby kontynuować, zezwól na połączenie z aplikacją na komputerze.",
+    "desktop.unlock": "Odblokuj aplikacją na komputerze",
+    "desktop.unlockDenied": "Aplikacja na komputerze nie odblokowała sejfu.",
+    "desktop.otherAccount": "Aplikacja na komputerze jest zalogowana na inne konto.",
   },
 } satisfies Texts;

@@ -16,6 +16,7 @@ import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
 import { Server } from "@/src/ui/onboarding/Server.tsx";
 import { SignIn } from "@/src/ui/onboarding/SignIn.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
+import { Desktop } from "@/src/ui/settings/Desktop.tsx";
 import { Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
 import { Unlock } from "@/src/ui/Unlock.tsx";
@@ -25,6 +26,8 @@ export interface Access {
   requestServer(origin: string): Promise<boolean>;
   requestFull(): Promise<boolean>;
   dropFull(server: string | undefined): Promise<void>;
+  /** Missing where the desktop app cannot be reached, which is Safari. */
+  requestNative?(): Promise<boolean>;
 }
 export interface AppProps {
   readonly client: Client;
@@ -164,6 +167,9 @@ export function App(props: AppProps): JSX.Element {
                   />
                 </>
               )}
+            </Show>
+            <Show when={account() && access.requestNative}>
+              {(request) => <Desktop client={client} requestAccess={request()} />}
             </Show>
             <Switch>
               <Match when={state().status === "unlocked"}>

@@ -267,6 +267,16 @@ export const MESSAGES = {
   "settings/get": message(PAGES, nothing),
   "settings/update": message(["options"], object(settings)),
   "account/get": message(PAGES, nothing),
+  "desktop/state": message(PAGES, nothing),
+  /** The user has to allow `nativeMessaging` first, which only a page of the extension can ask for. */
+  "desktop/pair": message(["options"], nothing),
+  /** The user says that both applications show the same words. */
+  "desktop/confirm": message(["options"], nothing),
+  "desktop/connect": message(PAGES, nothing),
+  /** Also ends a pairing. */
+  "desktop/disconnect": message(["options"], nothing),
+  "desktop/unpair": message(["options"], nothing),
+  "desktop/unlock": message(PAGES, nothing),
   "sites/list": message(["options"], nothing),
   "sites/set": message(
     ["options"],
@@ -348,6 +358,29 @@ export interface SessionState {
   /** After several wrong passwords, the next one is accepted from this time on. */
   readonly retryAt: number | null;
 }
+export type DesktopProblem =
+  /** The browser finds no native host, so there is no desktop app. */
+  | "not-installed"
+  | "not-running"
+  /** The browser does not let the extension use native hosts. */
+  | "not-allowed"
+  /** Another desktop app answers than the paired one. */
+  | "identity-changed"
+  /** The other side broke the rules, or did not answer. */
+  | "failed"
+  | "closed";
+export type DesktopState =
+  | { readonly status: "off"; readonly problem: DesktopProblem | null }
+  | { readonly status: "connecting" }
+  /** Both applications show these words, and the user has to say in both that they are the same. */
+  | { readonly status: "comparing"; readonly words: string; readonly isConfirmed: boolean }
+  | { readonly status: "connected" };
+export interface DesktopView {
+  readonly isPaired: boolean;
+  readonly state: DesktopState;
+}
+/** `denied` if the user said no there, or did not answer. */
+export type DesktopUnlock = "unlocked" | "denied" | "other-account" | "unavailable";
 export type Settings = Required<Payload<"settings/update">>;
 /** Never holds a secret. */
 export interface ItemSummary {
@@ -545,6 +578,8 @@ interface ReplyPayloads {
   }[];
   /** `null` before the first sign-in. */
   "account/get": { readonly server: string; readonly email: string } | null;
+  "desktop/state": DesktopView;
+  "desktop/unlock": DesktopUnlock;
   "sites/list": readonly SiteEntry[];
   "fill/request": FillOutcome;
 }
@@ -624,4 +659,5 @@ export type MenuEvent =
 export type NoticeEvent = Envelope<"notice/view", NoticeView>;
 
 /** Background to all extension views. */
-export type BroadcastEvent = Envelope<"session/changed", SessionState>;
+export type BroadcastEvent =
+  Envelope<"session/changed", SessionState> | Envelope<"desktop/changed", DesktopView>;

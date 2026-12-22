@@ -16,10 +16,16 @@ export const hasFullAccess = () => browser.permissions.contains({ origins: SITES
 export const canReach = (origin: string) =>
   browser.permissions.contains({ origins: [serverPattern(origin)] });
 
+export const canUseNative = () =>
+  browser.permissions.contains({ permissions: ["nativeMessaging"] });
+
 // Browsers show these questions only as the direct answer to a click, so a page of the extension
 // has to call them, and before it waits for anything else.
 
 export const requestFullAccess = () => browser.permissions.request({ origins: SITES });
+/** For the native host of the desktop app. */
+export const requestNative = () =>
+  browser.permissions.request({ permissions: ["nativeMessaging"] });
 export const requestServer = (origin: string) =>
   browser.permissions.request({ origins: [serverPattern(origin)] });
 /**

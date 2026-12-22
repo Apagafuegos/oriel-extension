@@ -1,8 +1,11 @@
 import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { createDesktop } from "@/src/bridge/desktop.ts";
+import { createPairingStore } from "@/src/bridge/identity.ts";
+import { connectNative } from "@/src/bridge/port.ts";
 import type { Quirk } from "@/src/engine/quirks.ts";
-import { canReach } from "@/src/permissions.ts";
+import { canReach, canUseNative } from "@/src/permissions.ts";
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { BroadcastEvent, SessionState } from "@/src/protocol/messages.ts";
 import { createRouter } from "@/src/protocol/router.ts";
@@ -59,8 +62,9 @@ export default defineBackground(() => {
     device: import.meta.env.BROWSER === "chrome" ? offscreenClipboard() : pageClipboard(),
     clearAfterSeconds: async () => (await settings.get()).clipboardClearSeconds,
   });
+  const keys = createKeyStore();
   const session = createSession({
-    ...{ loadCore, wakeAt, area: storage.session, keys: createKeyStore() },
+    ...{ loadCore, wakeAt, keys, area: storage.session },
     now: () => Date.now(),
     idleMs: async () => (await settings.get()).lockAfterMinutes * 60_000,
     async onLocked() {
@@ -71,6 +75,7 @@ export default defineBackground(() => {
       void alarms.clear(SYNC_ALARM);
       account.cancel();
       void announce().catch(onError);
+      void desktop.locked("extension").catch(onError);
       // Locking does not wait for this. If it fails, the clipboard tries again later.
       void clipboard.clear().catch(onError);
       await autofill.locked();
@@ -83,8 +88,21 @@ export default defineBackground(() => {
       unlockWindow.unlocked();
       void announce().catch(onError);
       void autofill.unlocked().catch(onError);
+      void desktop.open().catch(onError);
     },
   });
+  const desktop = createDesktop({
+    ...{ loadCore, session, isAllowed: canUseNative, now: () => Date.now(), onError },
+    pairings: createPairingStore({ keys, area: storage.local }),
+    connect: connectNative(runtime),
+    version: runtime.getManifest().version,
+    accountId: async () => (await account.read())?.userId ?? null,
+    locksTogether: async () => (await settings.get()).lockWithDesktop,
+    onView: (view) => broadcast({ type: "desktop/changed", payload: view }),
+  });
+  /** Without any open page of the extension, nobody listens, which is no error. */
+  const broadcast = (event: Pick<BroadcastEvent, "type" | "payload">) =>
+    void runtime.sendMessage({ v: 1, id: crypto.randomUUID(), ...event }).catch(() => {});
   const account = createAccount({
     ...{ loadCore, session, area: storage.local, now: () => Date.now() },
     canReach,
@@ -225,13 +243,10 @@ export default defineBackground(() => {
   // It also forgets everything when it is closed, or when the extension is updated.
   runtime.onStartup.addListener(badge.refresh);
   runtime.onInstalled.addListener(badge.refresh);
-  /** Tells the open pages of the extension. Without any, nobody listens, which is no error. */
+  /** Tells the open pages of the extension. */
   async function announce(): Promise<void> {
     badge.refresh();
-    const event: BroadcastEvent = {
-      ...{ v: 1, id: crypto.randomUUID(), type: "session/changed", payload: await state() },
-    };
-    await runtime.sendMessage(event).catch(() => {});
+    broadcast({ type: "session/changed", payload: await state() });
   }
   const canReportLock = import.meta.env.BROWSER === "chrome";
   startAutoLock(session, { alarms, runtime, ...(canReportLock ? { idle } : {}) }, onError);
@@ -242,12 +257,14 @@ export default defineBackground(() => {
       if (!isLocked) goLive();
     })
     .catch(onError);
+  void desktop.open().catch(onError);
   const router = createRouter({
     extension: { id: runtime.id, baseUrl: runtime.getURL("/") },
     handlers: {
       ...autofill.handlers,
       ...confirmations.handlers,
       ...passkeys.handlers,
+      ...desktop.handlers,
       "session/state": state,
       "session/unlock": async ({ password }) => {
         await account.unlock(password);
