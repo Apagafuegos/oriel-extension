@@ -63,7 +63,8 @@ export function manifest(browser: string): UserManifest {
     case "firefox":
       return {
         ...common,
-        permissions: [...COMMON_PERMISSIONS, "idle"],
+        // Firefox has `idle` too, but never reports a locked computer.
+        permissions: [...COMMON_PERMISSIONS],
         optional_permissions: ["nativeMessaging", "clipboardRead"],
         browser_specific_settings: {
           gecko: {
