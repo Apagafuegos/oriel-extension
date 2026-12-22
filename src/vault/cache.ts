@@ -107,7 +107,7 @@ function open(database: string): Promise<IDBDatabase> {
 }
 
 /** The encrypted records of the vault, as the background keeps them between syncs. */
-export function createCache(database = "pk-vault") {
+export function createCache(database = "pk-vault", onChanged: () => void = () => {}) {
   /** One connection and one transaction, and only CacheError escapes. */
   async function use<T>(
     mode: IDBTransactionMode,
@@ -183,11 +183,17 @@ export function createCache(database = "pk-vault") {
     /** Oldest first. */
     queue: async () => (await all<QueuedWrite>(QUEUE)).sort(oldest),
     /** Everything or nothing. */
-    commit: (change: CacheChange) => use("readwrite", (t) => apply(t, change)),
-    clear: () =>
-      use("readwrite", async (t) => {
+    async commit(change: CacheChange): Promise<void> {
+      await use("readwrite", (t) => apply(t, change));
+      const { items = [], folders = [], enqueue = [], dequeue = [] } = change;
+      if ([items, folders, enqueue, dequeue].some((it) => it.length > 0)) onChanged();
+    },
+    async clear(): Promise<void> {
+      await use("readwrite", async (t) => {
         for (const name of STORES) t.objectStore(name).clear();
-      }),
+      });
+      onChanged();
+    },
   };
 }
 export type Cache = ReturnType<typeof createCache>;

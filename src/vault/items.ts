@@ -1,0 +1,445 @@
+import { ProtocolError } from "@/src/protocol/errors.ts";
+import type { Part } from "@/src/protocol/kinds.ts";
+import type { Countdown, ItemSummary, ReplyPayload } from "@/src/protocol/messages.ts";
+import type { AutofillVault, Suggestion } from "./autofill.ts";
+import type { Cache } from "./cache.ts";
+import type { Core } from "./core.ts";
+import {
+  fieldsOf,
+  guardedParts,
+  type LoginUri,
+  partsOf,
+  TOTP_FIELD,
+  type VaultItem,
+} from "./item-fields.ts";
+import type { Mutations } from "./mutations.ts";
+import { folderRecord, itemRecord } from "./records.ts";
+import type { Session } from "./session.ts";
+
+// The unlocked vault, as the pages of the extension and autofill see it. Names, user names and
+// addresses of all items stay in memory while the vault is open. Everything else is decrypted for
+// one action and then forgotten.
+
+/** Decrypted at once. Other work gets its turn in between. */
+const CHUNK = 250;
+/** Items whose addresses are compared with a page at once. */
+const BLOCK = 128;
+/** How many origins to remember the matching items of. */
+const MAX_ORIGINS = 50;
+const DEFAULT_RULE = JSON.stringify("base_domain");
+
+const TYPES = {
+  ...{ login: "login", api_key: "apiKey", payment_card: "paymentCard" },
+  ...{ identity: "identity", secure_note: "secureNote", ssh_key: "sshKey" },
+} as const satisfies Record<string, ItemSummary["itemType"]>;
+
+/** What `decrypt_item_summaries` tells about an item. */
+interface Row {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly subtitle?: string;
+  readonly uris: readonly LoginUri[];
+  readonly deleted_at?: number;
+}
+interface Details {
+  readonly kinds: readonly Part[];
+  readonly guarded: readonly Part[];
+  readonly uris: readonly LoginUri[];
+}
+interface Entry {
+  /** Changes with the ciphertext. */
+  readonly version: string;
+  readonly summary: ItemSummary;
+  readonly uris: readonly LoginUri[];
+  /** Names, user names and hosts in the form in which they are searched. */
+  readonly text: string;
+  details?: Promise<Details>;
+}
+interface Match {
+  readonly schemeDowngrade: boolean;
+  readonly exactHost: boolean;
+  /** Host of the saved address. */
+  readonly host: string;
+}
+interface Index {
+  readonly entries: ReadonlyMap<string, Entry>;
+  /** By name. */
+  readonly sorted: readonly Entry[];
+  readonly folders: readonly { readonly id: string; readonly name: string }[];
+  readonly matches: Map<string, Promise<ReadonlyMap<string, Match>>>;
+}
+
+const normalize = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+const hostOf = (uri: string) => {
+  const url = uri.includes("://") ? uri : `https://${uri}`;
+  return URL.canParse(url) ? new URL(url).hostname : uri;
+};
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+export interface ItemsOptions {
+  readonly session: Pick<Session, "run" | "isLocked">;
+  readonly cache: Pick<Cache, "items" | "queue" | "folders">;
+  readonly mutations: Pick<Mutations, "read" | "save">;
+  readonly now: () => number;
+  /** Lets the user unlock in the extension's own window. */
+  readonly unlock: () => Promise<boolean>;
+}
+
+export function createItems({ session, cache, mutations, now, unlock }: ItemsOptions) {
+  let index: Promise<Index> | null = null;
+  /** What was already decrypted, so that a change costs only the items that it concerns. */
+  let known: ReadonlyMap<string, Entry> = new Map();
+  /** Goes up when the vault is locked, so that work in progress cannot bring anything back. */
+  let epoch = 0;
+
+  const toEntry = (row: Row, version: string): Entry | null => {
+    const itemType = Object.hasOwn(TYPES, row.kind) ? TYPES[row.kind as keyof typeof TYPES] : null;
+    // Of a newer version, or in the trash.
+    if (itemType === null || row.deleted_at !== undefined) return null;
+    const { id: itemId, name, subtitle = "", uris } = row;
+    const text = normalize([name, subtitle, ...uris.map(({ uri }) => hostOf(uri))].join("\n"));
+    return { version, uris, text, summary: { itemId, itemType, name, subtitle } };
+  };
+
+  async function build(): Promise<Index> {
+    const started = epoch;
+    const [items, queue, folders] = await Promise.all([
+      ...([cache.items(), cache.queue(), cache.folders()] as const),
+    ]);
+    const current = new Map<string, { version: string; envelope: Uint8Array }>();
+    for (const { id, revision, envelope, deletedAt } of items) {
+      if (deletedAt === null) current.set(id, { version: `r${revision}`, envelope });
+    }
+    // Changes that the server does not have yet.
+    for (const { id, writeId, envelope } of queue) {
+      if (envelope === null) current.delete(id);
+      else current.set(id, { version: `w${writeId}`, envelope });
+    }
+
+    const entries = new Map<string, Entry>();
+    const missing: [string, { version: string; envelope: Uint8Array }][] = [];
+    for (const [id, it] of current) {
+      const entry = known.get(id);
+      if (entry?.version === it.version) entries.set(id, entry);
+      else missing.push([id, it]);
+    }
+    for (let at = 0; at < missing.length; at += CHUNK) {
+      if (at > 0) await new Promise((resolve) => setTimeout(resolve));
+      const chunk = missing.slice(at, at + CHUNK);
+      const result = await session.run((core, handle, userId) => {
+        const records = chunk.map(([id]) => {
+          const [tenant_id, item_id, field_path] = itemRecord(userId, id);
+          return { tenant_id, item_id, field_path };
+        });
+        const envelopes = chunk.map(([, { envelope }]) => envelope);
+        return core.decrypt_item_summaries(handle, JSON.stringify(records), envelopes);
+      });
+      // Damaged items are left out. The rest of the vault stays usable.
+      for (const row of (JSON.parse(result) as { items: Row[] }).items) {
+        const entry = toEntry(row, current.get(row.id)?.version ?? "");
+        if (entry !== null) entries.set(row.id, entry);
+      }
+    }
+    const named = await session.run((core, handle, userId) =>
+      folders.flatMap(({ id, envelope, deletedAt }) => {
+        if (deletedAt !== null) return [];
+        try {
+          const text = core.decrypt_text(handle, envelope, ...folderRecord(userId, id));
+          return [{ id, name: (JSON.parse(text) as { name: string }).name }];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    if (epoch !== started) throw new ProtocolError("VaultLocked");
+    known = entries;
+    const byName = (a: { name: string }, b: { name: string }) => collator.compare(a.name, b.name);
+    return {
+      ...{ entries, matches: new Map(), folders: named.sort(byName) },
+      sorted: [...entries.values()].sort((a, b) => byName(a.summary, b.summary)),
+    };
+  }
+
+  /** Throws while the vault is locked, also if everything needed is in memory. */
+  async function load(): Promise<Index> {
+    await session.run(() => {});
+    if (index === null) {
+      const building = build();
+      index = building;
+      building.catch(() => {
+        if (index === building) index = null;
+      });
+    }
+    return index;
+  }
+
+  /** The whole item. Only for the action at hand. */
+  async function open(itemId: string): Promise<{ item: VaultItem; revision: number } | null> {
+    const local = await mutations.read(itemId);
+    if (local === undefined) {
+      await session.run(() => {});
+      return null;
+    }
+    const json = await session.run((core, handle, userId) =>
+      core.decrypt_item(handle, local.envelope, ...itemRecord(userId, itemId)),
+    );
+    return { item: JSON.parse(json) as VaultItem, revision: local.revision };
+  }
+  async function openOrThrow(itemId: string) {
+    const opened = await open(itemId);
+    if (opened === null) throw new ProtocolError("NotFound");
+    return opened;
+  }
+
+  /** What an item can fill. Holds the names of its parts and no values. */
+  function detailsOf(entry: Entry): Promise<Details> {
+    if (entry.details === undefined) {
+      const details = openOrThrow(entry.summary.itemId).then(({ item }): Details => {
+        const bound = item.data.api_key?.bound_domains ?? [];
+        const uris = bound.map((domain) => ({ uri: `https://${domain}`, match_rule: "host" }));
+        const kinds = [...partsOf(item).keys()];
+        return { kinds, guarded: guardedParts(item), uris: [...entry.uris, ...uris] };
+      });
+      entry.details = details;
+      details.catch(() => {
+        delete entry.details;
+      });
+    }
+    return entry.details;
+  }
+
+  /** Items whose addresses fit an origin. Cards and identities have none. */
+  function matchesFor(it: Index, origin: string): Promise<ReadonlyMap<string, Match>> {
+    const cached = it.matches.get(origin);
+    if (cached !== undefined) return cached;
+    const found = findMatches(it, origin);
+    if (it.matches.size >= MAX_ORIGINS) it.matches.clear();
+    it.matches.set(origin, found);
+    found.catch(() => it.matches.delete(origin));
+    return found;
+  }
+  async function findMatches(it: Index, origin: string): Promise<ReadonlyMap<string, Match>> {
+    const items = await Promise.all(
+      it.sorted
+        .filter(({ summary, uris }) => uris.length > 0 || summary.itemType === "apiKey")
+        .map(async (entry) => {
+          const { itemId, itemType } = entry.summary;
+          // The hosts of an API key are not part of the summary.
+          const { uris } = itemType === "apiKey" ? await detailsOf(entry) : entry;
+          return { itemId, uris };
+        }),
+    );
+    const matches = new Map<string, Match>();
+    // The module names only the best match of a list. So it gets many items at once, and only
+    // blocks with a match are split.
+    const block = (core: Core, start: number) => {
+      const search = (from: number, to: number): undefined => {
+        const part = items.slice(from, to);
+        const uris = part.flatMap((item) => item.uris);
+        if (uris.length === 0) return;
+        const result = JSON.parse(
+          core.match_uris(`${origin}/`, JSON.stringify(uris), DEFAULT_RULE),
+        ) as {
+          readonly matched: boolean;
+          readonly best_index: number | null;
+          readonly scheme_downgrade: boolean;
+          readonly exact_host_match: boolean;
+        };
+        if (!result.matched) return;
+        const [only] = part;
+        if (part.length > 1 || only === undefined) {
+          const middle = (from + to) >> 1;
+          search(from, middle);
+          search(middle, to);
+          return;
+        }
+        matches.set(only.itemId, {
+          ...{ schemeDowngrade: result.scheme_downgrade, exactHost: result.exact_host_match },
+          host: hostOf(uris[result.best_index ?? 0]?.uri ?? ""),
+        });
+      };
+      search(start, Math.min(start + BLOCK, items.length));
+    };
+    for (let start = 0; start < items.length; start += BLOCK) {
+      if (start > 0 && start % (8 * BLOCK) === 0)
+        await new Promise((resolve) => setTimeout(resolve));
+      await session.run((core) => block(core, start));
+    }
+    return matches;
+  }
+
+  /** Exact hosts first, and then by name. */
+  async function loginsAt(origin: string) {
+    const it = await load();
+    const matches = await matchesFor(it, origin);
+    const found = it.sorted.flatMap((entry) => {
+      const match = matches.get(entry.summary.itemId);
+      return match === undefined ? [] : [{ entry, match }];
+    });
+    return found.sort((a, b) => Number(b.match.exactHost) - Number(a.match.exactHost));
+  }
+  const savedHost = ({ exactHost, host }: Match) => (exactHost ? {} : { savedHost: host });
+
+  async function codeOf(item: VaultItem, time: number) {
+    const seed = item.data.login?.totp;
+    if (!seed) throw new ProtocolError("NotFound");
+    const seconds = Math.floor(time / 1000);
+    const { code, period, remaining_secs } = await session.run((core: Core) => {
+      try {
+        return JSON.parse(core.totp_now(seed, BigInt(seconds))) as {
+          readonly code: string;
+          readonly period: number;
+          readonly remaining_secs: number;
+        };
+      } catch {
+        // The module's error may quote the seed.
+        throw new ProtocolError("Malformed");
+      }
+    });
+    return { code, validUntil: (seconds + remaining_secs) * 1000, periodSeconds: period };
+  }
+
+  /** The value of one field that `get` has listed. */
+  async function reveal(
+    itemId: string,
+    field: string,
+  ): Promise<{ value: string; countdown?: Countdown }> {
+    const { item } = await openOrThrow(itemId);
+    const found = fieldsOf(item).find((it) => it.field === field);
+    if (found === undefined) throw new ProtocolError("NotFound");
+    if (found.secret && item.reprompt === true) throw new ProtocolError("ConfirmationNeeded");
+    if (field !== TOTP_FIELD) return { value: found.value };
+    const { code, ...countdown } = await codeOf(item, now());
+    return { value: code, countdown };
+  }
+
+  const vault: AutofillVault = {
+    ...{ isLocked: session.isLocked, unlock },
+    async describe(itemId) {
+      const entry = (await load()).entries.get(itemId);
+      if (entry === undefined) return null;
+      const { itemType } = entry.summary;
+      const { kinds, guarded } = await detailsOf(entry);
+      const purpose =
+        itemType === "paymentCard" ? "card" : itemType === "identity" ? "identity" : "login";
+      return { purpose, kinds, guarded };
+    },
+    async match(itemId, origin) {
+      const it = await load();
+      const itemType = it.entries.get(itemId)?.summary.itemType;
+      if (itemType === "paymentCard" || itemType === "identity") return null;
+      const match = (await matchesFor(it, origin)).get(itemId);
+      return { matches: match !== undefined, schemeDowngrade: match?.schemeDowngrade ?? false };
+    },
+    async reveal(itemId, kinds) {
+      const parts = partsOf((await openOrThrow(itemId)).item);
+      return new Map([...parts].filter(([part]) => kinds.includes(part) && part !== "totp"));
+    },
+    async suggest(origin, purpose): Promise<Suggestion[]> {
+      const describe = async (entry: Entry, match: Match | null): Promise<Suggestion> => {
+        const { itemId, name, subtitle } = entry.summary;
+        const { kinds } = await detailsOf(entry);
+        const about = match === null ? {} : savedHost(match);
+        return { itemId, name, subtitle, kinds, exactHost: match?.exactHost ?? true, ...about };
+      };
+      if (purpose === "login") {
+        const logins = await loginsAt(origin);
+        return Promise.all(logins.map(({ entry, match }) => describe(entry, match)));
+      }
+      const itemType = purpose === "card" ? "paymentCard" : "identity";
+      const { sorted } = await load();
+      return Promise.all(
+        sorted
+          .filter(({ summary }) => summary.itemType === itemType)
+          .map((entry) => describe(entry, null)),
+      );
+    },
+    codeAt: async (itemId, time) => codeOf((await openOrThrow(itemId)).item, time),
+    async loginsFor(origin) {
+      const logins = (await loginsAt(origin)).filter(
+        ({ entry }) => entry.summary.itemType === "login",
+      );
+      return Promise.all(
+        logins.map(async ({ entry: { summary } }) => {
+          const { login } = (await openOrThrow(summary.itemId)).item.data;
+          const { username, password } = login ?? {};
+          const { itemId, name } = summary;
+          return { itemId, name, username: username ?? "", password: password ?? "" };
+        }),
+      );
+    },
+    folders: async () => (await load()).folders,
+    async saveLogin({ name, username, password, uri, folderId }) {
+      const time = now();
+      const item = {
+        ...{ schema_version: 1, item_version: 1, created_at: time, updated_at: time, name },
+        ...(folderId === undefined ? {} : { folder_id: folderId }),
+        data: { login: { username, password, uris: [{ uri }] } },
+      };
+      await mutations.save({ item: JSON.stringify(item) });
+    },
+    async updateLogin(itemId, { name, username, password, folderId }) {
+      const { item, revision: expectedRevision } = await openOrThrow(itemId);
+      const time = now();
+      const { login } = item.data;
+      const before = login?.password;
+      const history =
+        before && before !== password ? [{ password: before, replaced_at: time }] : [];
+      const changed = {
+        ...{ ...item, name, item_version: item.item_version + 1, updated_at: time },
+        ...(folderId === undefined ? {} : { folder_id: folderId }),
+        password_history: [...history, ...(item.password_history ?? [])],
+        data: { login: { ...login, username, password, password_changed_at: time } },
+      };
+      await mutations.save({ itemId, expectedRevision, item: JSON.stringify(changed) });
+    },
+  };
+
+  return {
+    vault,
+
+    /** For the current page. Logins for exactly this host come first. */
+    suggest: async (origin: string): Promise<ItemSummary[]> =>
+      (await loginsAt(origin)).map(({ entry, match }) => ({
+        ...{ ...entry.summary, ...savedHost(match) },
+      })),
+
+    /** Every word has to occur. Items whose name starts with the query come first. */
+    async search(query: string, offset: number, limit: number) {
+      const { sorted } = await load();
+      const text = normalize(query).trim();
+      const words = text.split(/\s+/);
+      const found = sorted.filter((entry) => words.every((word) => entry.text.includes(word)));
+      const isFirst = (entry: Entry) => entry.text.startsWith(text);
+      const ranked = [...found.filter(isFirst), ...found.filter((entry) => !isFirst(entry))];
+      return {
+        total: ranked.length,
+        items: ranked.slice(offset, offset + limit).map(({ summary }) => summary),
+      };
+    },
+
+    async get(itemId: string): Promise<ReplyPayload<"items/get">> {
+      const entry = (await load()).entries.get(itemId);
+      if (entry === undefined) throw new ProtocolError("NotFound");
+      const { item, revision } = await openOrThrow(itemId);
+      const fields = fieldsOf(item).map(({ field, label, secret, value }) =>
+        secret ? { field, label, secret } : { field, label, secret, value },
+      );
+      return { item: entry.summary, revision, fields };
+    },
+    reveal,
+
+    /** The cache has something else now. */
+    changed(): void {
+      index = null;
+    },
+    /** The vault was locked or belongs to somebody else now. */
+    clear(): void {
+      epoch++;
+      index = null;
+      known = new Map();
+    },
+  };
+}
+export type Items = ReturnType<typeof createItems>;
