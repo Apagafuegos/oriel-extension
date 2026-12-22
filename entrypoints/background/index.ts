@@ -20,6 +20,7 @@ import { createCache } from "@/src/vault/cache.ts";
 import { createClipboard } from "@/src/vault/clipboard.ts";
 import { offscreenClipboard, pageClipboard } from "@/src/vault/clipboard-device.ts";
 import { type Core, loadCore } from "@/src/vault/core.ts";
+import { generate } from "@/src/vault/generator.ts";
 import { createGeneratorHistory, GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
 import { createItems } from "@/src/vault/items.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
@@ -130,13 +131,14 @@ export default defineBackground(() => {
     })
     .catch(onError);
   const confirmations = windowConfirmations();
+  const sites = createSiteSettings({ ...createSealer(session, "sites"), area: storage.local });
+  const history = createGeneratorHistory({
+    ...{ ...createSealer(session, "generated"), area: storage.local, now: () => Date.now() },
+  });
   const autofill = createAutofill({
     ...{ settings: settings.get, wakeAt, wake: scripts.wake, session: storage.session },
     ...{ vault: items.vault, copy: clipboard.copy, confirm: confirmations.ask },
-    sites: createSiteSettings({ ...createSealer(session, "sites"), area: storage.local }),
-    history: createGeneratorHistory({
-      ...{ ...createSealer(session, "generated"), area: storage.local, now: () => Date.now() },
-    }),
+    ...{ sites, history },
     // `pk-design` checks them against the schema that `Quirk` follows.
     quirks: lexicon.quirks as readonly Quirk[],
     registrableDomain: (host) => core?.registrable_domain(host) ?? null,
@@ -196,6 +198,45 @@ export default defineBackground(() => {
         await session.touch();
         return null;
       },
+      "account/get": async () => {
+        const it = await account.read();
+        return it && { server: it.server, email: it.email };
+      },
+      "sites/list": async () => {
+        // Without any entry, nothing has to be decrypted, and the locked vault would look empty.
+        await session.run(() => {});
+        return Object.entries(await sites.list()).map(([host, it]) => ({
+          ...{ host, suggestionsOff: it.suggestionsOff ?? false, neverSave: it.neverSave ?? false },
+          corrections: it.corrections ?? [],
+        }));
+      },
+      "sites/set": async ({ host, ...change }) => {
+        await sites.set(host, change);
+        return null;
+      },
+      "sites/forget-field": async ({ host, selector }) => {
+        await sites.correct(host, selector, undefined);
+        return null;
+      },
+      "sites/reset": async ({ host }) => {
+        await sites.reset(host);
+        return null;
+      },
+      "generator/generate": ({ options }) => session.run((core) => generate(core, options)),
+      "generator/keep": async ({ value, copy }) => {
+        await history.add(value, "");
+        if (copy) await clipboard.copy(value);
+        return null;
+      },
+      "generator/history": async () => {
+        await session.run(() => {});
+        return history.list();
+      },
+      "generator/clear-history": async () => {
+        await session.run(() => {});
+        await history.clear();
+        return null;
+      },
       "items/suggest": async ({ tabId }) => {
         const origin = await originOf(tabId);
         if (origin !== null) return items.suggest(origin);
@@ -209,7 +250,9 @@ export default defineBackground(() => {
         await clipboard.copy((await items.reveal(itemId, field)).value);
         return null;
       },
-      "items/save": (payload) => mutations.save(payload),
+      "items/edit": ({ itemId }) => items.edit(itemId),
+      "items/folders": () => items.vault.folders(),
+      "items/save": (payload) => items.save(payload),
       "items/delete": async ({ itemId, expectedRevision }) => {
         await mutations.remove(itemId, expectedRevision);
         return null;

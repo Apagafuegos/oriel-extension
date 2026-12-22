@@ -255,6 +255,19 @@ export const MESSAGES = {
   ),
   "settings/get": message(PAGES, nothing),
   "settings/update": message(["options"], object(settings)),
+  "account/get": message(PAGES, nothing),
+  "sites/list": message(["options"], nothing),
+  "sites/set": message(
+    ["options"],
+    object({
+      host: text(253),
+      suggestionsOff: v.exactOptional(v.boolean()),
+      neverSave: v.exactOptional(v.boolean()),
+    }),
+  ),
+  /** Takes back what the user said about one field of a site. */
+  "sites/forget-field": message(["options"], object({ host: text(253), selector: text(512) })),
+  "sites/reset": message(["options"], object({ host: text(253) })),
 
   "items/suggest": message(VAULT_UI, object({ tabId })),
   "items/search": message(
@@ -264,7 +277,10 @@ export const MESSAGES = {
   "items/get": message(VAULT_UI, object({ itemId })),
   "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
   "items/copy": message(VAULT_UI, object({ itemId, field: text(256) })),
-  /** `item` is the JSON of `decrypt_item`. `src/vault/mutations.ts` has `pk-domain` validate it. */
+  /** What a form can change, see `src/vault/item-draft.ts`. Refused for items with `reprompt`. */
+  "items/edit": message(VAULT_UI, object({ itemId })),
+  "items/folders": message(VAULT_UI, nothing),
+  /** `item` is the JSON that `items/edit` gave, or a new one. `pk-domain` validates it. */
   "items/save": message(
     VAULT_UI,
     object({
@@ -275,7 +291,15 @@ export const MESSAGES = {
   ),
   "items/delete": message(VAULT_UI, object({ itemId, expectedRevision: revision })),
   "fill/request": message(VAULT_UI, object({ tabId, itemId })),
+  /** Leaves no trace. A password that is really used has to be kept first. */
   "generator/generate": message(VAULT_UI, object({ options: generatorOptions })),
+  /** Stores a password in the history, before it is saved anywhere else. */
+  "generator/keep": message(
+    VAULT_UI,
+    object({ value: v.pipe(text(256), v.minLength(1)), copy: v.boolean() }),
+  ),
+  "generator/history": message(VAULT_UI, nothing),
+  "generator/clear-history": message(VAULT_UI, nothing),
 } as const;
 
 export type MessageType = keyof typeof MESSAGES;
@@ -412,6 +436,14 @@ export type WebAuthnOutcome =
   | { readonly outcome: "native" }
   | { readonly outcome: "credential"; readonly credential: Readonly<Record<string, unknown>> };
 
+/** What the user has decided for one site. */
+export interface SiteEntry {
+  readonly host: string;
+  readonly suggestionsOff: boolean;
+  readonly neverSave: boolean;
+  readonly corrections: SiteRules["fields"];
+}
+
 interface ReplyPayloads {
   "webauthn/create": WebAuthnOutcome;
   "webauthn/get": WebAuthnOutcome;
@@ -437,7 +469,19 @@ interface ReplyPayloads {
     /** Somebody else had changed the item. The edit is in this new item instead. */
     readonly conflictCopyId?: string;
   };
-  "generator/generate": { readonly value: string };
+  "items/edit": { readonly revision: number; readonly item: string };
+  "items/folders": readonly { readonly id: string; readonly name: string }[];
+  /** `bits` tells how hard it is to guess, for somebody who knows the options. */
+  "generator/generate": { readonly value: string; readonly bits: number };
+  /** Newest first. `site` is an origin, or empty for passwords from the generator view. */
+  "generator/history": readonly {
+    readonly password: string;
+    readonly site: string;
+    readonly createdAt: number;
+  }[];
+  /** `null` before the first sign-in. */
+  "account/get": { readonly server: string; readonly email: string } | null;
+  "sites/list": readonly SiteEntry[];
   "fill/request": FillOutcome;
 }
 /** Messages without an entry are answered with `null`. */

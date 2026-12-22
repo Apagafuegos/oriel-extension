@@ -8,7 +8,7 @@ const MAX_ENTRIES = 100;
 
 export interface GeneratedPassword {
   readonly password: string;
-  /** Origin of the page it was made for. */
+  /** Origin of the page it was made for. Empty if it came from the generator view. */
   readonly site: string;
   readonly createdAt: number;
 }
