@@ -1,4 +1,5 @@
 import { browser } from "wxt/browser";
+import { startAutoLock } from "@/src/vault/auto-lock.ts";
 import { wakeAt } from "@/src/vault/browser.ts";
 import { loadCore } from "@/src/vault/core.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
@@ -10,6 +11,7 @@ import { sessionBlob } from "@/test/vitest/support/session-blob.ts";
 
 const RECORD = ["jane", "a", "item"] as const;
 let restored = 0;
+let idleMs = 60_000;
 
 const session = createSession({
   ...{ wakeAt, area: browser.storage.session, keys: createKeyStore() },
@@ -24,12 +26,17 @@ const session = createSession({
     };
   },
   now: () => Date.now(),
-  idleMs: async () => 60_000,
+  idleMs: async () => idleMs,
   onLocked: async () => {},
   onUnlocked: async () => {},
 });
 
+startAutoLock(session, browser, (error) => console.error(error));
+
 const commands = {
+  setTimeout: async (milliseconds: number) => {
+    idleMs = milliseconds;
+  },
   unlock: (key: number[]) =>
     session.open("jane", async (core) => {
       const handle = core.unlock_with_session_blob(

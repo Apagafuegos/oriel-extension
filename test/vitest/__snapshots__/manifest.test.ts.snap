@@ -124,7 +124,6 @@ exports[`firefox manifest > matches the snapshot 1`] = `
     "activeTab",
     "contextMenus",
     "clipboardWrite",
-    "idle",
   ],
   "sidebar_action": {
     "default_panel": "sidepanel.html",

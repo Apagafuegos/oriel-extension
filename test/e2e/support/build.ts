@@ -13,7 +13,7 @@ const MANIFEST = {
   name: "pk end-to-end tests",
   version: "1",
   background: { service_worker: "background.js" },
-  permissions: ["storage", "alarms", "contextMenus"],
+  permissions: ["storage", "alarms", "contextMenus", "idle"],
   commands: PRODUCT.commands,
   web_accessible_resources: PRODUCT.web_accessible_resources,
   content_security_policy: PRODUCT.content_security_policy,

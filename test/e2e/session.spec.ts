@@ -1,11 +1,12 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
 import type { Command } from "./extension/session/background.ts";
 import { test as base, expect } from "./support/test.ts";
 
 const KEY = Array.from({ length: 32 }, (_, at) => at + 100);
 
 interface Extension {
-  readonly page: Page;
+  /** Everything that the browser keeps for the extension. Reading it wakes nobody. */
+  stored(): Promise<{ readonly session: object; readonly local: object }>;
   send(command: Command, input?: unknown): Promise<unknown>;
   /** Ends the background like the browser does when it was idle. */
   suspend(): Promise<void>;
@@ -17,13 +18,21 @@ const test = base.extend<{ extensionPage: Extension }>({
 });
 test.use({ variant: "session" });
 
+async function readStorage() {
+  const { chrome } = globalThis as unknown as {
+    chrome: { storage: Record<"session" | "local", { get(key: null): Promise<object> }> };
+  };
+  const { session, local } = chrome.storage;
+  return { session: await session.get(null), local: await local.get(null) };
+}
+
 async function connect(context: BrowserContext): Promise<Extension> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const page = await context.newPage();
   await page.goto(new URL("/menu.html", worker.url()).href);
   const devtools = await context.newCDPSession(page);
   return {
-    page,
+    stored: () => page.evaluate(readStorage),
     async send(command, input) {
       const reply = await page.evaluate(
         (message) =>
@@ -84,20 +93,37 @@ test.describe("session", () => {
     await expect(send("encrypt", "text")).rejects.toThrow("VaultLocked");
   });
 
-  test("leaves no key in the storage", async ({ extensionPage: { page, send } }) => {
+  test("ends when the computer is locked", async ({ context, extensionPage: { send } }) => {
     await send("unlock", KEY);
-    const stored = await page.evaluate(async () => {
-      const { chrome } = globalThis as unknown as {
-        chrome: { storage: Record<"session" | "local", { get(key: null): Promise<unknown> }> };
-      };
-      const [session, local] = await Promise.all([
-        chrome.storage.session.get(null),
-        chrome.storage.local.get(null),
-      ]);
-      return { session: session as { session: { blob: string } }, local };
-    });
-    expect(stored.local).toEqual({});
-    const blob = Buffer.from(stored.session.session.blob, "base64");
+    // What the browser does, which a test cannot cause.
+    const report = (state: string) =>
+      context.serviceWorkers()[0]?.evaluate((it) => {
+        const { chrome } = globalThis as unknown as {
+          chrome: { idle: { onStateChanged: { dispatch(state: string): void } } };
+        };
+        chrome.idle.onStateChanged.dispatch(it);
+      }, state);
+    await report("idle");
+    expect(await send("isLocked")).toBe(false);
+    await report("locked");
+    expect(await send("isLocked")).toBe(true);
+  });
+
+  test("ends on time while the background is suspended", async ({ extensionPage }) => {
+    const { send, suspend, stored } = extensionPage;
+    await send("setTimeout", 4_000);
+    await send("unlock", KEY);
+    await suspend();
+    expect((await stored()).session).toHaveProperty("session");
+    // Nothing here wakes the background, so only the alarm can.
+    await expect.poll(async () => (await stored()).session, { timeout: 15_000 }).toEqual({});
+  });
+
+  test("leaves no key in the storage", async ({ extensionPage: { send, stored } }) => {
+    await send("unlock", KEY);
+    const { session, local } = await stored();
+    expect(local).toEqual({});
+    const blob = Buffer.from((session as { session: { blob: string } }).session.blob, "base64");
     expect(blob.length).toBeGreaterThan(KEY.length);
     expect(blob.includes(Buffer.from(KEY.slice(0, 8)))).toBe(false);
   });
