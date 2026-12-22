@@ -25,7 +25,7 @@ interface Chrome {
 type Scope = typeof globalThis & { chrome: Chrome };
 
 /** What signing in leaves on the device. */
-async function createAccountRecord(): Promise<object> {
+export async function createAccountRecord(): Promise<object> {
   const core = await loadCore();
   const handle = core.unlock_with_session_blob(USER, SESSION, 1n);
   const record = await core.create_unlock_record(
