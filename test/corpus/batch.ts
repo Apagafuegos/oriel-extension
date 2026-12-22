@@ -80,6 +80,39 @@ export interface Flow {
   readonly saves?: { readonly username: string; readonly password: string } | null;
 }
 
+/** One call of a site for a passkey, and what the user does about it. */
+export interface Ceremony {
+  /**
+   * An expression that returns a promise. `register(options, rest)` and `signIn(options, rest)` of
+   * `test/mock-server/rp.ts` add what every site sends. `options` go into `publicKey`, and `rest`
+   * next to it. `registered` is an array with the IDs of the passkeys made so far.
+   */
+  readonly call: string;
+  /**
+   * The buttons that the user presses in the window of the extension, one after the other. Without
+   * this, no window may appear.
+   */
+  readonly presses?: readonly string[];
+  /** The field where the user takes the first option of the menu. */
+  readonly takesFrom?: `#${string}`;
+  /** What the page runs while the call is still open, once the window or the browser waits. */
+  readonly meanwhile?: string;
+  /**
+   * `vault`: a passkey of the vault that the site accepts. `browser`: one that the browser made
+   * itself. Otherwise the name of the error, or `null` for a call that ends without a credential.
+   */
+  readonly ends: "vault" | "browser" | `${string}Error` | null;
+}
+export interface Passkeys {
+  /** Where the page is. The default is `shop.pk.test`. */
+  readonly host?: string;
+  /** The page is in a frame of a page on this host, with this `allow` attribute. */
+  readonly framedBy?: { readonly host: string; readonly allow: string };
+  /** The `rpId` that the site expects in the answers. The default is `host`. */
+  readonly rpId?: string;
+  readonly ceremonies: readonly Ceremony[];
+}
+
 export interface Fixture {
   /** `<language>-<words>-<two digits>`, for example `de-login-03`. Unique in the whole corpus. */
   readonly id: string;
@@ -91,6 +124,8 @@ export interface Fixture {
   readonly attack?: Attack;
   /** Only and always in the category `flow`. */
   readonly flow?: Flow;
+  /** Only and always in the category `webauthn`. */
+  readonly passkeys?: Passkeys;
 }
 
 /** Default export of every `*.fixture.ts` file. */
