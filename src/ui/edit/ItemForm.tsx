@@ -13,10 +13,13 @@ import type { ItemSummary, Payload } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "../client.ts";
 import { Checkbox, Confirm, Select, TextField, ViewHeader } from "../controls.tsx";
 import { errorText, t } from "../i18n.ts";
+import { ApiKeyForm } from "./ApiKeyForm.tsx";
 import { CardForm } from "./CardForm.tsx";
+import { CustomFields, isEmptyField } from "./CustomFields.tsx";
 import { type Data, type Draft, listOf, type PartProps, textOf } from "./draft.ts";
 import { IdentityForm } from "./IdentityForm.tsx";
 import { LoginForm } from "./LoginForm.tsx";
+import { SshKeyForm } from "./SshKeyForm.tsx";
 
 // The form of one item: the fields that every kind has, and the part that only some kinds have.
 
@@ -37,6 +40,8 @@ const PARTS: Partial<Record<string, Component<PartProps>>> = {
   login: LoginForm,
   payment_card: CardForm,
   identity: IdentityForm,
+  api_key: ApiKeyForm,
+  ssh_key: SshKeyForm,
 };
 
 /** The key of `data` for each kind of item. */
@@ -49,9 +54,18 @@ const DATA_KEY: Readonly<Record<ItemType, string>> = {
   sshKey: "ssh_key",
 };
 
+/** A new SSH key starts with the modern algorithm and empty keys. */
+const SSH_START: Data = {
+  algorithm: "ed25519",
+  private_key: "",
+  public_key: "",
+  fingerprint: "",
+};
+
 /** A new item only has what the caller filled in, under the key of its kind. */
 function newDraft(itemType: ItemType, initial: ItemFormProps["initial"]): Draft {
-  const data = { ...(initial?.data ?? {}) };
+  const base = itemType === "sshKey" ? SSH_START : {};
+  const data = { ...base, ...(initial?.data ?? {}) };
   return { name: initial?.name ?? "", data: { [DATA_KEY[itemType]]: data } };
 }
 
@@ -63,6 +77,29 @@ function withoutEmptyWebsites(draft: Draft): Draft {
   const kept = listOf(part, "uris").filter((it) => textOf(it, "uri").trim() !== "");
   if (part["uris"] === undefined) return draft;
   return { ...draft, data: { [key]: { ...part, uris: kept } } };
+}
+
+/** Custom fields without a name and a value say nothing, so they are left out. */
+function withoutEmptyFields(draft: Draft): Draft {
+  if (draft["fields"] === undefined) return draft;
+  const kept = listOf(draft, "fields").filter((it) => !isEmptyField(it));
+  return { ...draft, fields: kept };
+}
+
+/** An SSH key needs all three parts; the first missing one is named. */
+function sshError(draft: Draft): string | null {
+  const [key] = Object.keys(draft.data);
+  if (key !== "ssh_key") return null;
+  const part = draft.data[key] ?? {};
+  const needed: readonly (readonly [string, string])[] = [
+    ["private_key", t("field.private_key")],
+    ["public_key", t("field.public_key")],
+    ["fingerprint", t("field.fingerprint")],
+  ];
+  for (const [field, label] of needed) {
+    if (textOf(part, field).trim() === "") return `${label}: ${t("edit.needed")}`;
+  }
+  return null;
 }
 
 function errorFor(code: ErrorCode): string {
@@ -161,10 +198,15 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
       return;
     }
     setNameError(null);
+    const missing = sshError(current);
+    if (missing !== null) {
+      setError(missing);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
-      const item = JSON.stringify(withoutEmptyWebsites(current));
+      const item = JSON.stringify(withoutEmptyFields(withoutEmptyWebsites(current)));
       // A new item has no revision to check against.
       const payload: Payload<"items/save"> =
         props.itemId === null
@@ -235,6 +277,10 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
                   </Show>
                 )}
               </Show>
+              <CustomFields
+                fields={listOf(current(), "fields")}
+                onChange={(fields) => change({ fields })}
+              />
               <TextField
                 label={t("field.notes")}
                 value={current().notes ?? ""}

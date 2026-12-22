@@ -29,7 +29,7 @@ export function TextField(props: TextFieldProps) {
     id,
     class: "input",
     value: props.value,
-    maxLength: props.maxLength ?? 10_000,
+    maxLength: props.maxLength ?? (props.multiline ? 100_000 : 10_000),
     autocomplete: props.autocomplete ?? "off",
     spellcheck: false,
     "aria-invalid": props.error ? true : undefined,
