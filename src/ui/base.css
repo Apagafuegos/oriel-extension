@@ -1,0 +1,163 @@
+@import "@pk/design-tokens/tokens.css";
+
+/* What all pages of the extension share. Colors, sizes and fonts only come from the tokens. */
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--pk-color-surface-base);
+  color: var(--pk-color-text-default);
+  font:
+    var(--pk-typography-body-font-weight) var(--pk-typography-body-font-size) /
+    var(--pk-typography-body-line-height) var(--pk-typography-body-font-family);
+}
+h1,
+p {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+}
+:focus-visible {
+  outline: var(--pk-stroke-focus) solid var(--pk-color-focus-indicator);
+  outline-offset: var(--pk-stroke-focus-offset);
+}
+
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.title {
+  font-size: var(--pk-typography-title-font-size);
+  font-weight: var(--pk-typography-title-font-weight);
+  line-height: var(--pk-typography-title-line-height);
+}
+.label {
+  font-size: var(--pk-typography-label-font-size);
+  font-weight: var(--pk-typography-label-font-weight);
+}
+.input {
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--pk-space-x3);
+  border: var(--pk-stroke-thin) solid var(--pk-color-border-control);
+  border-radius: var(--pk-radius-md);
+  background: var(--pk-color-surface-base);
+  color: inherit;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--pk-color-status-danger-fg);
+}
+.error {
+  color: var(--pk-color-status-danger-fg);
+}
+
+.button {
+  min-height: 36px;
+  padding: 0 var(--pk-space-x4);
+  border: var(--pk-stroke-thin) solid var(--pk-color-border-control);
+  border-radius: var(--pk-radius-md);
+  background: transparent;
+  color: inherit;
+  font-weight: var(--pk-typography-label-font-weight);
+  transition: background-color var(--pk-motion-duration-state) var(--pk-motion-easing-standard);
+}
+.button:hover {
+  background: var(--pk-color-surface-subtle);
+}
+.button.primary {
+  border-color: transparent;
+  background: var(--pk-color-action-primary-bg);
+  color: var(--pk-color-action-primary-fg);
+}
+.button.primary:hover {
+  background: var(--pk-color-action-primary-hover);
+}
+.button.primary:active {
+  background: var(--pk-color-action-primary-pressed);
+}
+.button:disabled,
+.button.primary:disabled {
+  border-color: var(--pk-color-border-divider);
+  background: var(--pk-color-surface-subtle);
+  color: var(--pk-color-text-muted);
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pk-radius-md);
+  background: transparent;
+  color: var(--pk-color-text-muted);
+}
+.icon-button:hover {
+  background: var(--pk-color-surface-subtle);
+  color: var(--pk-color-text-default);
+}
+
+/* Lists of items. The current row is the one that Enter chooses. */
+.list {
+  padding: 0 var(--pk-space-x2) var(--pk-space-x2);
+}
+/* The current row shows where the user is. */
+.list:focus-visible {
+  outline: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-x3);
+  min-height: 52px;
+  padding: var(--pk-space-x2) var(--pk-space-x3);
+  border-radius: var(--pk-radius-lg);
+  cursor: default;
+}
+.row .icon {
+  color: var(--pk-color-text-muted);
+}
+.row[aria-selected="true"] {
+  background: var(--pk-color-surface-subtle);
+}
+.list:focus-visible .row[aria-selected="true"] {
+  outline: var(--pk-stroke-focus) solid var(--pk-color-focus-indicator);
+  outline-offset: calc(-1 * var(--pk-stroke-focus));
+}
+.row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-title {
+  font-weight: var(--pk-typography-body-strong-font-weight);
+}
+.row-subtitle,
+.row-warning {
+  font-size: var(--pk-typography-label-font-size);
+}
+.row-subtitle {
+  color: var(--pk-color-text-muted);
+}
+.row-warning {
+  color: var(--pk-color-status-warning-fg);
+}
+.row-action {
+  visibility: hidden;
+  color: var(--pk-color-text-brand);
+  font-size: var(--pk-typography-label-font-size);
+  font-weight: var(--pk-typography-label-font-weight);
+}
+.row[aria-selected="true"] .row-action {
+  visibility: visible;
+}

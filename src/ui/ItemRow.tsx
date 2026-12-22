@@ -1,0 +1,49 @@
+import { Show } from "solid-js";
+import type { ItemSummary } from "@/src/protocol/messages.ts";
+import { Icon } from "./Icon.tsx";
+import { t } from "./i18n.ts";
+
+export interface ItemRowProps {
+  readonly item: ItemSummary;
+  readonly isActive: boolean;
+  readonly position: number;
+  /** Of the whole list, also of rows that are not rendered. */
+  readonly count: number;
+  readonly onChoose: (itemId: string) => void;
+  readonly onHover: (itemId: string) => void;
+}
+export const rowId = (itemId: string): string => `item-${itemId}`;
+
+/** One item in a list. The list has the focus, see `list-keys.ts`. */
+export function ItemRow(props: ItemRowProps) {
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The list handles the keys.
+    <div
+      id={rowId(props.item.itemId)}
+      role="option"
+      tabindex={-1}
+      class="row"
+      aria-selected={props.isActive}
+      aria-posinset={props.position}
+      aria-setsize={props.count}
+      // Keeps the focus where it is.
+      onMouseDown={(event) => event.preventDefault()}
+      onMouseMove={() => props.onHover(props.item.itemId)}
+      onClick={() => props.onChoose(props.item.itemId)}
+    >
+      <Icon name={`item.${props.item.itemType}`} />
+      <span class="row-text">
+        <span class="row-title">{props.item.name}</span>
+        <Show when={props.item.subtitle}>
+          <span class="row-subtitle">{props.item.subtitle}</span>
+        </Show>
+        <Show when={props.item.savedHost}>
+          {(host) => <span class="row-warning">{t("popup.savedFor", { host: host() })}</span>}
+        </Show>
+      </span>
+      <span class="row-action" aria-hidden="true">
+        {t("action.fill")}
+      </span>
+    </div>
+  );
+}
