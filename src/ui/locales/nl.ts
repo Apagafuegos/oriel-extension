@@ -165,9 +165,5 @@ export default {
       "Om inloggegevens naast velden voor te stellen, moet Password Keeper de pagina's die je bezoekt kunnen lezen en wijzigen. Zonder dat kun je pagina's nog steeds invullen met de knop in de werkbalk.",
     "setup.later": "Niet nu",
     "setup.done": "Klaar. Je kunt dit tabblad sluiten.",
-    "badge.locked": "Password Keeper is vergrendeld",
-    "badge.offline": "Password Keeper is offline",
-    "badge.minimal": "Password Keeper werkt alleen op klik",
-    "badge.count": "Inloggegevens voor deze website: {count}",
   },
 } satisfies Texts;

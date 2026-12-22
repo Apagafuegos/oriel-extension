@@ -165,9 +165,5 @@ export default {
       "Um Zugangsdaten neben Feldern vorzuschlagen, muss Password Keeper die Seiten, die du besuchst, lesen und ändern können. Ohne das kannst du Seiten weiterhin über die Schaltfläche in der Symbolleiste ausfüllen.",
     "setup.later": "Später",
     "setup.done": "Fertig. Du kannst diesen Tab schließen.",
-    "badge.locked": "Password Keeper ist gesperrt",
-    "badge.offline": "Password Keeper ist offline",
-    "badge.minimal": "Password Keeper arbeitet nur auf Klick",
-    "badge.count": "Zugangsdaten für diese Website: {count}",
   },
 } satisfies Texts;

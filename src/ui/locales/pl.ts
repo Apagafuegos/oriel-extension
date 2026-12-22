@@ -164,9 +164,5 @@ export default {
       "Aby proponować dane logowania obok pól, Password Keeper musi móc odczytywać i zmieniać odwiedzane strony. Bez tego nadal możesz wypełniać strony przyciskiem na pasku narzędzi.",
     "setup.later": "Nie teraz",
     "setup.done": "Gotowe. Możesz zamknąć tę kartę.",
-    "badge.locked": "Password Keeper jest zablokowany",
-    "badge.offline": "Password Keeper jest w trybie offline",
-    "badge.minimal": "Password Keeper działa tylko po kliknięciu",
-    "badge.count": "Dane logowania dla tej witryny: {count}",
   },
 } satisfies Texts;

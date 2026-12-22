@@ -165,9 +165,5 @@ export default {
       "To suggest logins next to fields, Password Keeper has to be able to read and change the pages you visit. Without that, you can still fill pages with its toolbar button.",
     "setup.later": "Not now",
     "setup.done": "All set. You can close this tab.",
-    "badge.locked": "Password Keeper is locked",
-    "badge.offline": "Password Keeper is offline",
-    "badge.minimal": "Password Keeper only works on click",
-    "badge.count": "Logins for this website: {count}",
   },
 } as const;

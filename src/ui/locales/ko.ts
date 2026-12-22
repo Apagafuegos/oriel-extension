@@ -163,9 +163,5 @@ export default {
       "필드 옆에 로그인을 제안하려면 Password Keeper가 방문하는 페이지를 읽고 변경할 수 있어야 합니다. 이 권한이 없어도 도구 모음 버튼으로 페이지를 채울 수 있습니다.",
     "setup.later": "나중에",
     "setup.done": "모두 완료되었습니다. 이 탭을 닫아도 됩니다.",
-    "badge.locked": "Password Keeper가 잠겨 있습니다",
-    "badge.offline": "Password Keeper가 오프라인 상태입니다",
-    "badge.minimal": "Password Keeper는 클릭할 때만 동작합니다",
-    "badge.count": "이 웹사이트의 로그인: {count}개",
   },
 } satisfies Texts;

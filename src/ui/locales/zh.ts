@@ -159,9 +159,5 @@ export default {
       "为了在字段旁建议登录信息，Password Keeper 需要能够读取和更改你访问的页面。即使不授予此权限，你仍可以用工具栏按钮填充页面。",
     "setup.later": "以后再说",
     "setup.done": "全部就绪。你可以关闭此标签页。",
-    "badge.locked": "Password Keeper 已锁定",
-    "badge.offline": "Password Keeper 处于离线状态",
-    "badge.minimal": "Password Keeper 仅在点击时工作",
-    "badge.count": "此网站的登录信息：{count} 个",
   },
 } satisfies Texts;

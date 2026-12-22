@@ -163,9 +163,5 @@ export default {
       "Alanların yanında giriş bilgisi önerebilmesi için Password Keeper'ın ziyaret ettiğiniz sayfaları okuyup değiştirebilmesi gerekir. Bu izin olmadan da araç çubuğu düğmesiyle sayfaları doldurabilirsiniz.",
     "setup.later": "Şimdi değil",
     "setup.done": "Hazır. Bu sekmeyi kapatabilirsiniz.",
-    "badge.locked": "Password Keeper kilitli",
-    "badge.offline": "Password Keeper çevrimdışı",
-    "badge.minimal": "Password Keeper yalnızca tıklamayla çalışır",
-    "badge.count": "Bu site için giriş bilgileri: {count}",
   },
 } satisfies Texts;

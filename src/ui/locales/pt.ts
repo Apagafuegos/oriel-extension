@@ -165,9 +165,5 @@ export default {
       "Para sugerir logins ao lado dos campos, o Password Keeper precisa poder ler e alterar as páginas que você visita. Sem isso, você ainda pode preencher páginas com o botão da barra de ferramentas.",
     "setup.later": "Agora não",
     "setup.done": "Tudo pronto. Você pode fechar esta aba.",
-    "badge.locked": "O Password Keeper está bloqueado",
-    "badge.offline": "O Password Keeper está offline",
-    "badge.minimal": "O Password Keeper só funciona ao clicar",
-    "badge.count": "Logins para este site: {count}",
   },
 } satisfies Texts;

@@ -164,9 +164,5 @@ export default {
       "Чтобы предлагать логины рядом с полями, Password Keeper должен иметь возможность читать и изменять посещаемые вами страницы. Без этого вы всё равно можете заполнять страницы кнопкой на панели инструментов.",
     "setup.later": "Не сейчас",
     "setup.done": "Готово. Эту вкладку можно закрыть.",
-    "badge.locked": "Password Keeper заблокирован",
-    "badge.offline": "Password Keeper не в сети",
-    "badge.minimal": "Password Keeper работает только по нажатию",
-    "badge.count": "Логины для этого сайта: {count}",
   },
 } satisfies Texts;

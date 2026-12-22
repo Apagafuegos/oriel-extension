@@ -164,9 +164,5 @@ export default {
       "フィールドの横にログインを提案するには、Password Keeper がアクセスするページを読み取り、変更できる必要があります。これがなくても、ツールバーのボタンでページに入力できます。",
     "setup.later": "後で",
     "setup.done": "完了しました。このタブを閉じてもかまいません。",
-    "badge.locked": "Password Keeper はロックされています",
-    "badge.offline": "Password Keeper はオフラインです",
-    "badge.minimal": "Password Keeper はクリック時のみ動作します",
-    "badge.count": "このウェブサイトのログイン: {count} 件",
   },
 } satisfies Texts;

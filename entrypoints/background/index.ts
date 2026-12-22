@@ -9,6 +9,8 @@ import { createRouter } from "@/src/protocol/router.ts";
 import { createAccount } from "@/src/vault/account.ts";
 import { startAutoLock } from "@/src/vault/auto-lock.ts";
 import { createAutofill } from "@/src/vault/autofill.ts";
+import { createBadge } from "@/src/vault/badge.ts";
+import { badgeTexts } from "@/src/vault/badge-texts.ts";
 import {
   createUnlockWindow,
   listenToBrowser,
@@ -46,7 +48,10 @@ export default defineBackground(() => {
   void storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
   const onError = (error: unknown) => console.error("The background failed", error);
   const settings = createSettings(storage.local);
-  const cache = createCache(undefined, () => items.changed());
+  const cache = createCache(undefined, () => {
+    items.changed();
+    badge.refreshSoon();
+  });
   const clipboard = createClipboard({
     ...{ wakeAt, onError, area: storage.session, now: () => Date.now() },
     device: import.meta.env.BROWSER === "chrome" ? offscreenClipboard() : pageClipboard(),
@@ -78,6 +83,7 @@ export default defineBackground(() => {
   const account = createAccount({
     ...{ loadCore, session, area: storage.local, now: () => Date.now() },
     canReach,
+    onConnection: () => void announce().catch(onError),
     device: { name: "Browser extension", platform: import.meta.env.BROWSER },
     async onReplaced(discardUnsaved) {
       if (!discardUnsaved && (await cache.queue()).length > 0) {
@@ -160,8 +166,26 @@ export default defineBackground(() => {
       status: isSignedOut ? "signed-out" : isLocked ? "locked" : "unlocked",
     };
   };
+  const badge = createBadge({
+    ...{ action: browser.action, tabs: browser.tabs, state, onError },
+    texts: badgeTexts(browser.i18n.getUILanguage()),
+    async count(tabId) {
+      const origin = await originOf(tabId);
+      return origin === null ? null : (await items.suggest(origin)).length;
+    },
+  });
+  browser.tabs.onActivated.addListener(({ tabId }) => badge.update(tabId));
+  browser.tabs.onUpdated.addListener((tabId, { status, url }, { active }) => {
+    // The browser forgets the badge of a tab that goes to another page.
+    if (active && (status === "complete" || url !== undefined)) badge.update(tabId);
+  });
+  browser.tabs.onRemoved.addListener(badge.closed);
+  // It also forgets everything when it is closed, or when the extension is updated.
+  runtime.onStartup.addListener(badge.refresh);
+  runtime.onInstalled.addListener(badge.refresh);
   /** Tells the open pages of the extension. Without any, nobody listens, which is no error. */
   async function announce(): Promise<void> {
+    badge.refresh();
     const event: BroadcastEvent = {
       ...{ v: 1, id: crypto.randomUUID(), type: "session/changed", payload: await state() },
     };

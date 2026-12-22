@@ -165,9 +165,5 @@ export default {
       "Para sugerir inicios de sesión junto a los campos, Password Keeper tiene que poder leer y cambiar las páginas que visitas. Sin eso, aún puedes rellenar páginas con su botón de la barra de herramientas.",
     "setup.later": "Ahora no",
     "setup.done": "Todo listo. Puedes cerrar esta pestaña.",
-    "badge.locked": "Password Keeper está bloqueado",
-    "badge.offline": "Password Keeper está sin conexión",
-    "badge.minimal": "Password Keeper solo funciona al pulsar",
-    "badge.count": "Inicios de sesión para este sitio web: {count}",
   },
 } satisfies Texts;

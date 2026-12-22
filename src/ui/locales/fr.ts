@@ -165,9 +165,5 @@ export default {
       "Pour proposer des identifiants à côté des champs, Password Keeper doit pouvoir lire et modifier les pages que vous visitez. Sans cela, vous pouvez toujours remplir les pages avec son bouton dans la barre d’outils.",
     "setup.later": "Plus tard",
     "setup.done": "Tout est prêt. Vous pouvez fermer cet onglet.",
-    "badge.locked": "Password Keeper est verrouillé",
-    "badge.offline": "Password Keeper est hors ligne",
-    "badge.minimal": "Password Keeper ne fonctionne qu’au clic",
-    "badge.count": "Identifiants pour ce site web : {count}",
   },
 } satisfies Texts;
