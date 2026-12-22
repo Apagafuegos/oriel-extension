@@ -205,8 +205,15 @@ describe("scoring", () => {
     );
     const missed = page({ "#a": "username" }, [field("#a", null)]);
     const turkish = { ...missed, entry: entry({ ...missed.entry.fixture, lang: "tr" }) };
-    expect(gateFailures(scoreCorpus([...good, turkish]))).toEqual([
-      "tr: recall 0.0000 is below 0.93",
+    const score = scoreCorpus([...good, turkish]);
+    expect(gateFailures(score)).toEqual(["tr: recall 0.0000 is below 0.93"]);
+    expect(gateFailures(score, true)).toEqual([]);
+  });
+
+  it("holds the holdout to the overall limits", () => {
+    const missed = page({ "#a": "username" }, [field("#a", null)]);
+    expect(gateFailures(scoreCorpus([missed]), true)).toEqual([
+      "overall: recall 0.0000 is below 0.98",
     ]);
   });
 });

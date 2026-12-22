@@ -101,7 +101,7 @@ try {
       console.log(`INTENT ${fixture}: expected ${expected}, got ${actual}`);
     }
   }
-  const failures = gateFailures(score);
+  const failures = gateFailures(score, values.holdout);
   for (const failure of failures)
     console.log(`${values.gate ? "ERROR" : "below gate:"} ${failure}`);
   if ((values.gate ? failures : safetyFailures(score)).length > 0) process.exitCode = 1;

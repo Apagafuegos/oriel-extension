@@ -122,8 +122,11 @@ export const safetyFailures = ({ unsafe, errors }: CorpusScore): string[] => [
   ...(unsafe > 0 ? [`${unsafe} fields that must stay empty were classified`] : []),
 ];
 
-/** Why a corpus score is not good enough for a release. */
-export function gateFailures(result: CorpusScore): string[] {
+/**
+ * Why a corpus score is not good enough for a release. The holdout only has to reach the overall
+ * limits. It has only a few fields per language, so one or two of them would decide.
+ */
+export function gateFailures(result: CorpusScore, isHoldout = false): string[] {
   const { overall, languages } = result;
   const check = (
     name: string,
@@ -140,6 +143,8 @@ export function gateFailures(result: CorpusScore): string[] {
   return [
     ...safetyFailures(result),
     ...check("overall", overall, THRESHOLDS.overall),
-    ...Object.entries(languages).flatMap(([name, it]) => check(name, it, THRESHOLDS.language)),
+    ...(isHoldout
+      ? []
+      : Object.entries(languages).flatMap(([name, it]) => check(name, it, THRESHOLDS.language))),
   ];
 }
