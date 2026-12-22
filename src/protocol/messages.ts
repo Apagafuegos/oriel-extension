@@ -321,7 +321,11 @@ export interface ItemSummary {
   /** Set when the item matches only by registrable domain. */
   readonly savedHost?: string;
 }
-/** A secret field has no value here. It takes `items/reveal`. */
+/**
+ * `field` is the place in the item as a JSON pointer. `label` is the name that the user gave to a
+ * custom field, or the last part of the pointer. A secret has no value here. It takes
+ * `items/reveal`.
+ */
 export type ItemField =
   | { readonly field: string; readonly label: string; readonly secret: true }
   | {
@@ -425,7 +429,8 @@ interface ReplyPayloads {
     readonly revision: number;
     readonly fields: readonly ItemField[];
   };
-  "items/reveal": { readonly value: string };
+  /** A one-time code comes with the time that it is valid for. */
+  "items/reveal": { readonly value: string; readonly countdown?: Countdown };
   "items/save": {
     readonly itemId: string;
     readonly revision: number;

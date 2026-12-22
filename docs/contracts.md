@@ -40,11 +40,12 @@ decrypt_item_summaries(session, records_json, ciphertexts): Promise<string>
 
 **Names of records.** All clients have to use the same three values, or they cannot read each other's records:
 
-| Record              | `tenant_id` | `item_id` | `field_path` |
-| ------------------- | ----------- | --------- | ------------ |
-| Item                | `user_id`   | Its ID    | `item`       |
-| Folder name         | `user_id`   | Its ID    | `folder`     |
-| Only this extension | `user_id`   | `account` | Its purpose  |
+| Record              | `tenant_id` | `item_id` | `field_path`         |
+| ------------------- | ----------- | --------- | -------------------- |
+| Item                | `user_id`   | Its ID    | `item`               |
+| Folder name         | `user_id`   | Its ID    | `folder`             |
+| Data of a device    | `user_id`   | `device`  | `sites`, `generated` |
+| Only this extension | `user_id`   | `account` | Its purpose          |
 
 ## CR-2 Account and unlocking
 

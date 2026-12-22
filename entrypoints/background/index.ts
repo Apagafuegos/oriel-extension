@@ -1,27 +1,37 @@
+import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import type { Quirk } from "@/src/engine/quirks.ts";
 import { canReach } from "@/src/permissions.ts";
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { BroadcastEvent, SessionState } from "@/src/protocol/messages.ts";
 import { createRouter } from "@/src/protocol/router.ts";
 import { createAccount } from "@/src/vault/account.ts";
 import { startAutoLock } from "@/src/vault/auto-lock.ts";
-import { wakeAt } from "@/src/vault/browser.ts";
+import { createAutofill } from "@/src/vault/autofill.ts";
+import {
+  createUnlockWindow,
+  listenToBrowser,
+  openPopup,
+  wakeAt,
+  windowConfirmations,
+} from "@/src/vault/browser.ts";
 import { createCache } from "@/src/vault/cache.ts";
 import { createClipboard } from "@/src/vault/clipboard.ts";
 import { offscreenClipboard, pageClipboard } from "@/src/vault/clipboard-device.ts";
-import { loadCore } from "@/src/vault/core.ts";
-import { GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
+import { type Core, loadCore } from "@/src/vault/core.ts";
+import { createGeneratorHistory, GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
+import { createItems } from "@/src/vault/items.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
 import { createMutations } from "@/src/vault/mutations.ts";
 import { createPageScripts } from "@/src/vault/page-scripts.ts";
+import { createSealer } from "@/src/vault/sealer.ts";
 import { createSession } from "@/src/vault/session.ts";
-import { SITE_SETTINGS } from "@/src/vault/site-settings.ts";
+import { createSettings } from "@/src/vault/settings.ts";
+import { createSiteSettings, SITE_SETTINGS } from "@/src/vault/site-settings.ts";
 import { createSync } from "@/src/vault/sync.ts";
 import { createLive } from "@/src/vault/ws.ts";
 
-const IDLE_MS = 15 * 60 * 1000;
-const CLIPBOARD_SECONDS = 30;
 /**
  * The browser may suspend the background although its socket is open. Nothing keeps it awake, so
  * this alarm looks for changes from then on.
@@ -34,27 +44,34 @@ export default defineBackground(() => {
   // The default, but the session depends on it. Not every browser has the function.
   void storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
   const onError = (error: unknown) => console.error("The background failed", error);
-  const cache = createCache();
+  const settings = createSettings(storage.local);
+  const cache = createCache(undefined, () => items.changed());
   const clipboard = createClipboard({
     ...{ wakeAt, onError, area: storage.session, now: () => Date.now() },
     device: import.meta.env.BROWSER === "chrome" ? offscreenClipboard() : pageClipboard(),
-    clearAfterSeconds: async () => CLIPBOARD_SECONDS,
+    clearAfterSeconds: async () => (await settings.get()).clipboardClearSeconds,
   });
   const session = createSession({
     ...{ loadCore, wakeAt, area: storage.session, keys: createKeyStore() },
     now: () => Date.now(),
-    idleMs: async () => IDLE_MS,
+    idleMs: async () => (await settings.get()).lockAfterMinutes * 60_000,
     async onLocked() {
+      items.clear();
       live.stop();
       void alarms.clear(SYNC_ALARM);
       account.cancel();
       void announce().catch(onError);
       // Locking does not wait for this. If it fails, the clipboard tries again later.
       void clipboard.clear().catch(onError);
+      await autofill.locked();
     },
     async onUnlocked() {
+      // Whoever signed in may be somebody else.
+      items.changed();
       goLive();
+      unlockWindow.unlocked();
       void announce().catch(onError);
+      void autofill.unlocked().catch(onError);
     },
   });
   const account = createAccount({
@@ -72,6 +89,10 @@ export default defineBackground(() => {
   });
   const mutations = createMutations({
     ...{ session, cache, request: account.request, now: () => Date.now() },
+  });
+  const unlockWindow = createUnlockWindow(session.isLocked);
+  const items = createItems({
+    ...{ session, cache, mutations, unlock: unlockWindow.ask, now: () => Date.now() },
   });
   const sync = createSync({
     ...{ cache, request: account.request, flush: mutations.flush },
@@ -100,6 +121,35 @@ export default defineBackground(() => {
     onChanged: () => void announce().catch(onError),
   });
   scripts.listen();
+
+  /** Loaded early, because some answers cannot wait for it. Until then, every host is its own site. */
+  let core: Core | null = null;
+  void loadCore()
+    .then((loaded) => {
+      core = loaded;
+    })
+    .catch(onError);
+  const confirmations = windowConfirmations();
+  const autofill = createAutofill({
+    ...{ settings: settings.get, wakeAt, wake: scripts.wake, session: storage.session },
+    ...{ vault: items.vault, copy: clipboard.copy, confirm: confirmations.ask },
+    sites: createSiteSettings({ ...createSealer(session, "sites"), area: storage.local }),
+    history: createGeneratorHistory({
+      ...{ ...createSealer(session, "generated"), area: storage.local, now: () => Date.now() },
+    }),
+    // `pk-design` checks them against the schema that `Quirk` follows.
+    quirks: lexicon.quirks as readonly Quirk[],
+    registrableDomain: (host) => core?.registrable_domain(host) ?? null,
+    openChooser: (tabId) => void openPopup(tabId).catch(onError),
+  });
+  listenToBrowser(autofill);
+  /** The browser tells the address only of tabs that the user has given access to. */
+  const originOf = async (tabId: number): Promise<string | null> => {
+    const { url } = await browser.tabs.get(tabId).catch(() => ({ url: undefined }));
+    if (url === undefined || !URL.canParse(url)) return null;
+    const { origin, protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" ? origin : null;
+  };
   const state = async (): Promise<SessionState> => {
     const { isSignedOut, ...rest } = await account.state();
     const [isLocked, isFull] = await Promise.all([session.isLocked(), scripts.isFull()]);
@@ -127,6 +177,8 @@ export default defineBackground(() => {
   const router = createRouter({
     extension: { id: runtime.id, baseUrl: runtime.getURL("/") },
     handlers: {
+      ...autofill.handlers,
+      ...confirmations.handlers,
       "session/state": state,
       "session/unlock": async ({ password }) => {
         await account.unlock(password);
@@ -135,6 +187,26 @@ export default defineBackground(() => {
       "auth/sign-in": async (payload) => ({ next: await account.signIn(payload) }),
       "auth/second-factor": async (payload) => {
         await account.secondFactor(payload);
+        return null;
+      },
+      "settings/get": settings.get,
+      "settings/update": async (change) => {
+        await settings.update(change);
+        // The new timeout counts from now on.
+        await session.touch();
+        return null;
+      },
+      "items/suggest": async ({ tabId }) => {
+        const origin = await originOf(tabId);
+        if (origin !== null) return items.suggest(origin);
+        await session.run(() => {});
+        return [];
+      },
+      "items/search": ({ query, offset, limit }) => items.search(query, offset, limit),
+      "items/get": ({ itemId }) => items.get(itemId),
+      "items/reveal": ({ itemId, field }) => items.reveal(itemId, field),
+      "items/copy": async ({ itemId, field }) => {
+        await clipboard.copy((await items.reveal(itemId, field)).value);
         return null;
       },
       "items/save": (payload) => mutations.save(payload),

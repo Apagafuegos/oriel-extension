@@ -24,6 +24,8 @@ export type ErrorCode =
   | "SignInNeeded"
   /** The previous account has changes that its server never got. */
   | "UnsavedChanges"
+  /** The item wants the user to confirm who they are first. */
+  | "ConfirmationNeeded"
   | "NotFound"
   | "Internal";
 

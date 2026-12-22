@@ -172,6 +172,15 @@ importers:
       '@pk/core-wasm':
         specifier: file:vendor/pk-core-wasm-0.1.1.tgz
         version: file:vendor/pk-core-wasm-0.1.1.tgz
+      '@pk/design-tokens':
+        specifier: file:vendor/pk-design-tokens-0.1.0.tgz
+        version: file:vendor/pk-design-tokens-0.1.0.tgz
+      '@pk/i18n':
+        specifier: file:vendor/pk-i18n-0.1.0.tgz
+        version: file:vendor/pk-i18n-0.1.0.tgz
+      '@pk/icons':
+        specifier: file:vendor/pk-icons-0.1.0.tgz
+        version: file:vendor/pk-icons-0.1.0.tgz
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -656,6 +665,18 @@ packages:
     resolution: {integrity: sha512-Dj6cbLSV2y/H4pxfLvaNLLA3hJO+MjIWZQxCgIW7y6uSnfS9sZpQ7kM1HS0y2zdQrfMIhxYTkzZR8yquBhX9tA==, tarball: file:vendor/pk-core-wasm-0.1.1.tgz}
     version: 0.1.1
     engines: {node: '>=24'}
+
+  '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz':
+    resolution: {integrity: sha512-TSqhJccW0KEBwdg04FnoHZLaVCEdgESMQOmEnGgJ/G3rWpE3yg8LiFMCmeefWzGJt0p1pkm57UtjrWYek7+SpQ==, tarball: file:vendor/pk-design-tokens-0.1.0.tgz}
+    version: 0.1.0
+
+  '@pk/i18n@file:vendor/pk-i18n-0.1.0.tgz':
+    resolution: {integrity: sha512-hIw33N4Dk7HDqvEU5E9r0qX6MKjJ3Z5ORzVdWuuR7pKWgsmjtJq5EuvZgF9QDk+pwdPUY31QwD/mr70HxPSsvw==, tarball: file:vendor/pk-i18n-0.1.0.tgz}
+    version: 0.1.0
+
+  '@pk/icons@file:vendor/pk-icons-0.1.0.tgz':
+    resolution: {integrity: sha512-cIPsHhjEQiYYu4waN69HThlfXArsr/uQm6KLwvj/feDSPAH6GLxwZ2PvxFOlfsx//1FgCvr/bhI9QbU0y8vbnw==, tarball: file:vendor/pk-icons-0.1.0.tgz}
+    version: 0.1.0
 
   '@playwright/test@1.64.0':
     resolution: {integrity: sha512-oTN9FNYuN6bqQMwiho6jJKLCG2/QOYCixGXuCjRmzOq23eODeukuY2XiAVoVpAECbuezMt1MHQjAiQxK8F+Y+g==}
@@ -3406,6 +3427,12 @@ snapshots:
   '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz': {}
 
   '@pk/core-wasm@file:vendor/pk-core-wasm-0.1.1.tgz': {}
+
+  '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz': {}
+
+  '@pk/i18n@file:vendor/pk-i18n-0.1.0.tgz': {}
+
+  '@pk/icons@file:vendor/pk-icons-0.1.0.tgz': {}
 
   '@playwright/test@1.64.0':
     dependencies:

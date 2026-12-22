@@ -53,3 +53,52 @@ export function listenToBrowser(autofill: Autofill): void {
     }
   });
 }
+
+/** The popup, in the toolbar where the browser can do that and in a small window otherwise. */
+export async function openPopup(tabId?: number): Promise<void> {
+  const tab =
+    tabId === undefined ? undefined : await browser.tabs.get(tabId).catch(() => undefined);
+  try {
+    await browser.action.openPopup(tab?.windowId === undefined ? {} : { windowId: tab.windowId });
+  } catch {
+    await openPopupWindow(tabId);
+  }
+}
+/** A window has no current tab of its own, so it is told which one is meant. */
+async function openPopupWindow(tabId?: number): Promise<number | undefined> {
+  const page = browser.runtime.getURL("/popup.html");
+  const url = tabId === undefined ? page : `${page}?tab=${tabId}`;
+  const opened = await browser.windows.create({ ...WINDOW, url, type: "popup", focused: true });
+  return opened?.id;
+}
+
+/** Lets the user unlock in a window. Resolves to whether they did. */
+export function createUnlockWindow(isLocked: () => Promise<boolean>) {
+  let waiting: { readonly windowId: number | undefined; finish(isOpen: boolean): void } | null =
+    null;
+  let asked: Promise<boolean> | null = null;
+  browser.windows.onRemoved.addListener((windowId) => {
+    if (waiting?.windowId === windowId) waiting.finish(false);
+  });
+  async function ask(): Promise<boolean> {
+    if (!(await isLocked())) return true;
+    const windowId = await openPopupWindow();
+    if (windowId === undefined) return false;
+    const isOpen = await new Promise<boolean>((resolve) => {
+      waiting = { windowId, finish: resolve };
+    });
+    waiting = null;
+    if (isOpen) await browser.windows.remove(windowId).catch(() => {});
+    return isOpen;
+  }
+  return {
+    /** Several requests share one window. */
+    ask: (): Promise<boolean> => {
+      asked ??= ask().finally(() => {
+        asked = null;
+      });
+      return asked;
+    },
+    unlocked: (): void => waiting?.finish(true),
+  };
+}
