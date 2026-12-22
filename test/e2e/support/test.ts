@@ -1,4 +1,6 @@
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type BrowserContext, test as base, chromium, type Worker } from "@playwright/test";
 import { HOST_RULES, startServer, type TestServer } from "../../corpus/server.ts";
 import type { Harness } from "../extension/background.ts";
@@ -20,6 +22,10 @@ interface TestFixtures {
   /** Address of a page. */
   url: TestServer["url"];
   background: Background;
+  /** Where the browser keeps everything about its user. */
+  profile: string;
+  /** Starts the browser with an extension from a directory. */
+  launch: (extension: string) => Promise<BrowserContext>;
 }
 interface WorkerFixtures {
   variant: Variant;
@@ -54,20 +60,31 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(server.pages);
   },
   url: async ({ server }, use) => use(server.server.url),
-  context: async ({ extension }, use) => {
-    const context = await chromium.launchPersistentContext("", {
-      // The headless shell has no extensions.
-      channel: "chromium",
-      // Real users have the back/forward cache, which keeps documents alive after they are left.
-      ignoreDefaultArgs: ["--disable-back-forward-cache"],
-      args: [
-        ...HOST_RULES,
-        ...[`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
-      ],
-    });
-    await use(context);
-    await context.close();
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
+  profile: async ({}, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "pk-e2e-profile-"));
+    await use(directory);
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
   },
+  launch: async ({ profile }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (extension) => {
+      const context = await chromium.launchPersistentContext(profile, {
+        // The headless shell has no extensions.
+        channel: "chromium",
+        // Real users have the back/forward cache, which keeps documents alive after they are left.
+        ignoreDefaultArgs: ["--disable-back-forward-cache"],
+        args: [
+          ...HOST_RULES,
+          ...[`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+        ],
+      });
+      contexts.push(context);
+      return context;
+    });
+    for (const context of contexts) await context.close();
+  },
+  context: async ({ extension, launch }, use) => use(await launch(extension)),
   page: async ({ context }, use) => use(context.pages()[0] ?? (await context.newPage())),
   background: async ({ context }, use) => use(await connect(context)),
 });

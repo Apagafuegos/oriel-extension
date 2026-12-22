@@ -178,5 +178,30 @@ export default {
       "Para sugerir inicios de sesión junto a los campos, Password Keeper tiene que poder leer y cambiar las páginas que visitas. Sin eso, aún puedes rellenar páginas con su botón de la barra de herramientas.",
     "setup.later": "Ahora no",
     "setup.done": "Todo listo. Puedes cerrar esta pestaña.",
+    "desktop.title": "Aplicación de escritorio",
+    "desktop.about":
+      "Desbloquea el navegador junto con la aplicación de escritorio y abre credenciales desde su lanzador.",
+    "desktop.connect": "Conectar la aplicación de escritorio",
+    "desktop.connecting": "Conectando…",
+    "desktop.compare": "¿Muestra la aplicación de escritorio las mismas palabras?",
+    "desktop.compareHint":
+      "Si alguna palabra es distinta, puede que alguien esté leyendo la conexión. En ese caso, no la conectes.",
+    "desktop.same": "Las palabras son iguales",
+    "desktop.different": "Son distintas",
+    "desktop.waiting": "Ahora confirma las palabras en la aplicación de escritorio.",
+    "desktop.connected": "Conectada",
+    "desktop.notConnected": "No conectada",
+    "desktop.tryAgain": "Reintentar",
+    "desktop.remove": "Eliminar conexión",
+    "desktop.notInstalled":
+      "No se encontró la aplicación de escritorio. Instálala, iníciala una vez e inténtalo de nuevo.",
+    "desktop.notRunning": "Inicia la aplicación de escritorio e inténtalo de nuevo.",
+    "desktop.changed":
+      "Respondió una aplicación de escritorio distinta de la que conectaste, así que no se envió nada. Si la has reinstalado, vuelve a conectarla.",
+    "desktop.failed": "La conexión ha fallado. Inténtalo de nuevo.",
+    "desktop.notAllowed": "Permite la conexión con la aplicación de escritorio para continuar.",
+    "desktop.unlock": "Desbloquear con la aplicación de escritorio",
+    "desktop.unlockDenied": "La aplicación de escritorio no desbloqueó la caja fuerte.",
+    "desktop.otherAccount": "La aplicación de escritorio ha iniciado sesión en otra cuenta.",
   },
 } satisfies Texts;

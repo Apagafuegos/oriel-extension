@@ -178,5 +178,30 @@ export default {
       "Pour proposer des identifiants à côté des champs, Password Keeper doit pouvoir lire et modifier les pages que vous visitez. Sans cela, vous pouvez toujours remplir les pages avec son bouton dans la barre d’outils.",
     "setup.later": "Plus tard",
     "setup.done": "Tout est prêt. Vous pouvez fermer cet onglet.",
+    "desktop.title": "Application de bureau",
+    "desktop.about":
+      "Déverrouillez le navigateur en même temps que l’application de bureau et ouvrez des identifiants depuis son lanceur.",
+    "desktop.connect": "Connecter l’application de bureau",
+    "desktop.connecting": "Connexion…",
+    "desktop.compare": "L’application de bureau affiche-t-elle les mêmes mots ?",
+    "desktop.compareHint":
+      "Si un mot est différent, quelqu’un intercepte peut-être la connexion. Dans ce cas, ne la connectez pas.",
+    "desktop.same": "Les mots sont identiques",
+    "desktop.different": "Ils sont différents",
+    "desktop.waiting": "Confirmez maintenant les mots dans l’application de bureau.",
+    "desktop.connected": "Connectée",
+    "desktop.notConnected": "Non connectée",
+    "desktop.tryAgain": "Réessayer",
+    "desktop.remove": "Supprimer la connexion",
+    "desktop.notInstalled":
+      "L’application de bureau est introuvable. Installez-la, lancez-la une fois, puis réessayez.",
+    "desktop.notRunning": "Lancez l’application de bureau, puis réessayez.",
+    "desktop.changed":
+      "Une autre application de bureau que celle que vous avez connectée a répondu. Rien n’a donc été envoyé. Si vous l’avez réinstallée, connectez-la à nouveau.",
+    "desktop.failed": "La connexion a échoué. Réessayez.",
+    "desktop.notAllowed": "Autorisez la connexion à l’application de bureau pour continuer.",
+    "desktop.unlock": "Déverrouiller avec l’application de bureau",
+    "desktop.unlockDenied": "L’application de bureau n’a pas déverrouillé le coffre.",
+    "desktop.otherAccount": "L’application de bureau est connectée à un autre compte.",
   },
 } satisfies Texts;

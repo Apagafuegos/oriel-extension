@@ -1,6 +1,11 @@
 import { render } from "solid-js/web";
 import { browser } from "wxt/browser";
-import { dropFullAccess, requestFullAccess, requestServer } from "@/src/permissions.ts";
+import {
+  dropFullAccess,
+  requestFullAccess,
+  requestNative,
+  requestServer,
+} from "@/src/permissions.ts";
 import { client } from "@/src/ui/client.ts";
 import { loadTexts, t } from "@/src/ui/i18n.ts";
 import { UNKNOWN } from "@/src/ui/tab.ts";
@@ -11,6 +16,7 @@ import "./style.css";
 
 const ACCESS = {
   ...{ requestServer, requestFull: requestFullAccess, dropFull: dropFullAccess },
+  ...(import.meta.env.BROWSER === "safari" ? {} : { requestNative }),
 };
 
 const root = document.getElementById("app");

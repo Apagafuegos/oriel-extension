@@ -7,7 +7,12 @@ import { App, type AppProps } from "@/src/ui/App.tsx";
 import "@/src/ui/base.css";
 import "@/src/ui/app.css";
 import { type ErrorCode, ProtocolError } from "@/src/protocol/errors.ts";
-import type { FillOutcome, ItemSummary, SessionState } from "@/src/protocol/messages.ts";
+import type {
+  DesktopUnlock,
+  FillOutcome,
+  ItemSummary,
+  SessionState,
+} from "@/src/protocol/messages.ts";
 import type { Client } from "@/src/ui/client.ts";
 import { chooseLocale, LOCALES, loadTexts, t } from "@/src/ui/i18n.ts";
 import { createListKeys } from "@/src/ui/list-keys.ts";
@@ -41,6 +46,7 @@ function mount(answers: Answers = {}, props: Partial<AppProps> = {}) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onDesktopChanged: () => () => {},
   };
   const host = document.createElement("div");
   document.body.append(host);
@@ -152,8 +158,36 @@ describe("ui-foundation: session", () => {
     const { host, log } = mount({ "session/unlock": () => UNLOCKED }, { state: LOCKED });
     await userEvent.keyboard("secret{Enter}");
     await hasList(host);
-    expect(log[0]).toBe('session/unlock {"password":"secret"}');
+    expect(log.slice(0, 2)).toEqual([
+      ...["desktop/state {}", 'session/unlock {"password":"secret"}'],
+    ]);
     expect(host.querySelector("input")).toBeNull();
+  });
+
+  it("unlocks with a paired desktop app, or says why not", async () => {
+    let outcome: DesktopUnlock = "denied";
+    const { host } = mount(
+      {
+        "desktop/state": () => ({ isPaired: true, state: { status: "connected" } }),
+        ...{ "desktop/unlock": () => outcome, "session/state": () => UNLOCKED },
+      },
+      { state: LOCKED },
+    );
+    const button = () =>
+      [...host.querySelectorAll("button")].find((it) => it.textContent === t("desktop.unlock"));
+    await expect.poll(button).toBeDefined();
+    for (const [next, text] of [
+      ["denied", t("desktop.unlockDenied")],
+      ["other-account", t("desktop.otherAccount")],
+      ["unavailable", t("desktop.notRunning")],
+    ] as const) {
+      outcome = next;
+      await userEvent.click(button() as HTMLButtonElement);
+      await expect.poll(() => host.querySelector("[role=alert]")?.textContent).toBe(text);
+    }
+    outcome = "unlocked";
+    await userEvent.click(button() as HTMLButtonElement);
+    await hasList(host);
   });
 
   it("explains a wrong password, and waits after too many", async () => {

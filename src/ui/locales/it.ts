@@ -178,5 +178,30 @@ export default {
       "Per proporre i login accanto ai campi, Password Keeper deve poter leggere e modificare le pagine che visiti. Senza questo, puoi comunque compilare le pagine con il pulsante della barra degli strumenti.",
     "setup.later": "Non ora",
     "setup.done": "Tutto pronto. Puoi chiudere questa scheda.",
+    "desktop.title": "App desktop",
+    "desktop.about":
+      "Sblocca il browser insieme all’app desktop e apri le credenziali dal suo launcher.",
+    "desktop.connect": "Collega l’app desktop",
+    "desktop.connecting": "Connessione in corso…",
+    "desktop.compare": "L’app desktop mostra le stesse parole?",
+    "desktop.compareHint":
+      "Se una parola è diversa, qualcuno potrebbe intercettare la connessione. In tal caso non collegarla.",
+    "desktop.same": "Le parole sono uguali",
+    "desktop.different": "Sono diverse",
+    "desktop.waiting": "Ora conferma le parole nell’app desktop.",
+    "desktop.connected": "Collegata",
+    "desktop.notConnected": "Non collegata",
+    "desktop.tryAgain": "Riprova",
+    "desktop.remove": "Rimuovi collegamento",
+    "desktop.notInstalled":
+      "L’app desktop non è stata trovata. Installala, avviala una volta e riprova.",
+    "desktop.notRunning": "Avvia l’app desktop e riprova.",
+    "desktop.changed":
+      "Ha risposto un’app desktop diversa da quella collegata, quindi non è stato inviato nulla. Se l’hai reinstallata, collegala di nuovo.",
+    "desktop.failed": "Connessione non riuscita. Riprova.",
+    "desktop.notAllowed": "Consenti la connessione all’app desktop per continuare.",
+    "desktop.unlock": "Sblocca con l’app desktop",
+    "desktop.unlockDenied": "L’app desktop non ha sbloccato la cassaforte.",
+    "desktop.otherAccount": "L’app desktop ha eseguito l’accesso con un altro account.",
   },
 } satisfies Texts;

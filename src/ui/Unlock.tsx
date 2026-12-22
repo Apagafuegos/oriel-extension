@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createResource, createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { SessionState } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "./client.ts";
 import { Icon } from "./Icon.tsx";
@@ -10,6 +10,12 @@ export interface UnlockProps {
   readonly retryAt: number | null;
   readonly onState: (state: SessionState) => void;
 }
+
+const DESKTOP_ERRORS = {
+  denied: "desktop.unlockDenied",
+  "other-account": "desktop.otherAccount",
+  unavailable: "desktop.notRunning",
+} as const;
 
 export function Unlock(props: UnlockProps) {
   let field: HTMLInputElement | undefined;
@@ -43,6 +49,24 @@ export function Unlock(props: UnlockProps) {
     }
   }
 
+  const [isPaired] = createResource(async () => {
+    const view = await props.client.send("desktop/state", {}).catch(() => null);
+    return view?.isPaired ?? false;
+  });
+  async function unlockWithDesktop(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const outcome = await props.client.send("desktop/unlock", {});
+      if (outcome === "unlocked") props.onState(await props.client.send("session/state", {}));
+      else setError(t(DESKTOP_ERRORS[outcome]));
+    } catch (failure) {
+      setError(errorText(codeOf(failure)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <form class="unlock" onSubmit={(event) => void submit(event)}>
       <span class="badge">
@@ -70,6 +94,16 @@ export function Unlock(props: UnlockProps) {
       <button type="submit" class="button primary" disabled={isBusy() || seconds() > 0}>
         {isBusy() ? t("popup.unlocking") : t("unlock.action")}
       </button>
+      <Show when={isPaired()}>
+        <button
+          type="button"
+          class="button"
+          disabled={isBusy()}
+          onClick={() => void unlockWithDesktop()}
+        >
+          {t("desktop.unlock")}
+        </button>
+      </Show>
     </form>
   );
 }

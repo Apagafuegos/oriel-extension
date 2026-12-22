@@ -178,5 +178,30 @@ export default {
       "Om inloggegevens naast velden voor te stellen, moet Password Keeper de pagina's die je bezoekt kunnen lezen en wijzigen. Zonder dat kun je pagina's nog steeds invullen met de knop in de werkbalk.",
     "setup.later": "Niet nu",
     "setup.done": "Klaar. Je kunt dit tabblad sluiten.",
+    "desktop.title": "Desktop-app",
+    "desktop.about":
+      "Ontgrendel de browser samen met de desktop-app en open logins vanuit de snelstarter.",
+    "desktop.connect": "Desktop-app verbinden",
+    "desktop.connecting": "Verbinden…",
+    "desktop.compare": "Toont de desktop-app dezelfde woorden?",
+    "desktop.compareHint":
+      "Als een woord anders is, leest er misschien iemand mee. Maak dan geen verbinding.",
+    "desktop.same": "De woorden zijn gelijk",
+    "desktop.different": "Ze zijn anders",
+    "desktop.waiting": "Bevestig de woorden nu in de desktop-app.",
+    "desktop.connected": "Verbonden",
+    "desktop.notConnected": "Niet verbonden",
+    "desktop.tryAgain": "Opnieuw proberen",
+    "desktop.remove": "Verbinding verwijderen",
+    "desktop.notInstalled":
+      "De desktop-app is niet gevonden. Installeer de app, start hem één keer en probeer het opnieuw.",
+    "desktop.notRunning": "Start de desktop-app en probeer het opnieuw.",
+    "desktop.changed":
+      "Er antwoordde een andere desktop-app dan de verbonden app, dus er is niets verzonden. Heb je de app opnieuw geïnstalleerd, verbind hem dan opnieuw.",
+    "desktop.failed": "De verbinding is mislukt. Probeer het opnieuw.",
+    "desktop.notAllowed": "Sta de verbinding met de desktop-app toe om door te gaan.",
+    "desktop.unlock": "Ontgrendelen met de desktop-app",
+    "desktop.unlockDenied": "De desktop-app heeft de kluis niet ontgrendeld.",
+    "desktop.otherAccount": "De desktop-app is aangemeld bij een ander account.",
   },
 } satisfies Texts;

@@ -177,5 +177,30 @@ export default {
       "フィールドの横にログインを提案するには、Password Keeper がアクセスするページを読み取り、変更できる必要があります。これがなくても、ツールバーのボタンでページに入力できます。",
     "setup.later": "後で",
     "setup.done": "完了しました。このタブを閉じてもかまいません。",
+    "desktop.title": "デスクトップアプリ",
+    "desktop.about":
+      "デスクトップアプリと一緒にブラウザーのロックを解除し、ランチャーからログイン情報を開けます。",
+    "desktop.connect": "デスクトップアプリを接続",
+    "desktop.connecting": "接続しています…",
+    "desktop.compare": "デスクトップアプリに同じ単語が表示されていますか？",
+    "desktop.compareHint":
+      "違う単語がある場合は、通信が盗み見られているおそれがあります。接続しないでください。",
+    "desktop.same": "単語は同じです",
+    "desktop.different": "違います",
+    "desktop.waiting": "次に、デスクトップアプリで単語を確認してください。",
+    "desktop.connected": "接続済み",
+    "desktop.notConnected": "未接続",
+    "desktop.tryAgain": "再試行",
+    "desktop.remove": "接続を削除",
+    "desktop.notInstalled":
+      "デスクトップアプリが見つかりません。インストールして一度起動してから、もう一度お試しください。",
+    "desktop.notRunning": "デスクトップアプリを起動して、もう一度お試しください。",
+    "desktop.changed":
+      "接続したものとは別のデスクトップアプリが応答したため、何も送信しませんでした。再インストールした場合は、もう一度接続してください。",
+    "desktop.failed": "接続できませんでした。もう一度お試しください。",
+    "desktop.notAllowed": "続けるには、デスクトップアプリへの接続を許可してください。",
+    "desktop.unlock": "デスクトップアプリでロックを解除",
+    "desktop.unlockDenied": "デスクトップアプリは保管庫のロックを解除しませんでした。",
+    "desktop.otherAccount": "デスクトップアプリは別のアカウントでサインインしています。",
   },
 } satisfies Texts;
