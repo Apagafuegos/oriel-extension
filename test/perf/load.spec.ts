@@ -427,7 +427,7 @@ test("background heap with 5,000 items", async ({ product, page, context }) => {
   await search();
   const devtools = await context.newCDPSession(page);
   const first = await attachBackground(devtools);
-  // Checking the master password takes 64 MB, and a module never gives memory back.
+  // Checking the master password takes 64 MB, in a copy of the module that has to be gone by now.
   await recordBackground("background heap, password just checked", page, first.session);
 
   // The browser suspends the background when it has nothing to do for half a minute.

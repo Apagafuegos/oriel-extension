@@ -8,3 +8,16 @@ export async function loadCore(): Promise<Core> {
   core.initSync({ module: readFileSync(file) });
   return core;
 }
+
+let copies = 0;
+/** A copy with a memory of its own. Its handles differ from those of the usual one. */
+export async function loadPasswordCore(): Promise<Core> {
+  const script = `${import.meta.resolve("@pk/core-wasm")}?copy=${++copies}`;
+  const { initSync, ...copy }: typeof core = await import(/* @vite-ignore */ script);
+  const file = new URL(import.meta.resolve("@pk/core-wasm/pk_wasm_bg.wasm"));
+  initSync({ module: readFileSync(file) });
+  // Both would count from 1, and a handle in the wrong copy would seem to work.
+  for (let count = 0; count < 1_000; count++)
+    copy.bridge_close(copy.bridge_handshake_start().handle);
+  return copy;
+}

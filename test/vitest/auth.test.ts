@@ -6,7 +6,7 @@ import { createNet } from "../../src/vault/net.ts";
 import { createSession } from "../../src/vault/session.ts";
 import { type MockServer, type MockUser, startMockServer } from "../mock-server/server.ts";
 import { memoryArea } from "./support/background.ts";
-import { loadCore } from "./support/core.ts";
+import { loadCore, loadPasswordCore } from "./support/core.ts";
 import { withFakeSignIn } from "./support/opaque.ts";
 
 // Most of these derive a key from a password, which takes long on a busy machine.
@@ -19,11 +19,14 @@ const refresh = "auth/token/refresh";
 const anything = v.unknown();
 
 let core: Core;
+/** The copy for the master password. */
+let other: Core;
 let server: MockServer;
 let user: MockUser;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00Z") });
   core = await loadCore();
+  other ??= await loadPasswordCore();
   user = {
     ...{ email: "jane@pk.test", password: PASSWORD, accountWrap: btoa("wrap") },
     kdfParams: Buffer.from(core.default_kdf_params()).toString("base64"),
@@ -38,18 +41,18 @@ afterEach(async () => {
 /** A browser profile. `wake` starts a background, which only knows what was stored. */
 function createProfile() {
   const local = memoryArea();
-  const fake = withFakeSignIn(core, KEY);
+  const fake = withFakeSignIn(other, KEY);
   const canReach = vi.fn(async (_: string) => true);
   const onReplaced = vi.fn(async () => {});
   function wake() {
     const session = createSession<Core>({
       ...{ area: memoryArea(), now: () => Date.now(), idleMs: async () => 60 * MINUTE },
-      ...{ loadCore: async () => fake.core, wakeAt: () => {} },
+      ...{ loadCore: async () => core, wakeAt: () => {} },
       ...{ onLocked: async () => {}, onUnlocked: async () => {} },
       keys: { get: async () => undefined, set: async () => {}, delete: async () => {} },
     });
     const account = createAccount({
-      ...{ loadCore: async () => fake.core, session, area: local, onReplaced, canReach },
+      ...{ loadPasswordCore: async () => fake.core, session, area: local, onReplaced, canReach },
       ...{ now: () => Date.now(), device: { name: "Test browser", platform: "chrome" } },
     });
     const signIn = (change: object = {}) =>
@@ -84,6 +87,45 @@ describe("signing in", () => {
     expect(await read).toBe("text");
     await expect(later.sync()).rejects.toMatchObject({ code: "Offline" });
     expect(await later.account.state()).toMatchObject({ offline: true });
+  });
+
+  it("leaves nothing in the copy of the module that saw the password", async () => {
+    const profile = createProfile();
+    const { core: copy } = profile.fake;
+    const opened = [
+      vi.spyOn(copy, "unlock_with_account_wrap"),
+      vi.spyOn(copy, "unlock_with_password"),
+    ];
+    const moved = vi.spyOn(copy, "export_session_blob");
+    const { account, session, signIn } = profile.wake();
+    const works = () =>
+      session.run((it, handle, id) => {
+        expect(it).toBe(core);
+        return it.decrypt_text(handle, it.encrypt_item(handle, "x", id, "a", "b"), id, "a", "b");
+      });
+    await signIn();
+    expect(await works()).toBe("x");
+    await account.unlock(PASSWORD);
+    expect(await works()).toBe("x");
+    const results = opened.flatMap((it) => it.mock.settledResults);
+    expect(results).toHaveLength(2);
+    // Locking says whether there was something to lock.
+    for (const { value } of results) expect(other.lock(value as number)).toBe(false);
+    expect(moved.mock.results).toHaveLength(2);
+    for (const { value } of moved.mock.results) expect(new Set(value)).toEqual(new Set([0]));
+  });
+
+  it("leaves nothing open when the vault cannot move to the usual copy", async () => {
+    const profile = createProfile();
+    await profile.wake().signIn();
+    const opened = vi.spyOn(profile.fake.core, "unlock_with_password");
+    vi.spyOn(profile.fake.core, "export_session_blob").mockImplementationOnce(() => {
+      throw new Error("Out of memory");
+    });
+    const { account, session } = profile.wake();
+    await expect(account.unlock(PASSWORD)).rejects.toThrow("Out of memory");
+    expect(await session.isLocked()).toBe(true);
+    expect(other.lock((await opened.mock.results[0]?.value) as number)).toBe(false);
   });
 
   it("neither sends nor stores a secret", async () => {
