@@ -2,7 +2,7 @@ import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { DesktopState, DesktopUnlock, DesktopView } from "@/src/protocol/messages.ts";
 import type { Session } from "@/src/vault/session.ts";
 import { type BridgeOptions, createBridge } from "./client.ts";
-import type { FromDesktop, ToDesktop } from "./messages.ts";
+import type { AgentFillResult, FromDesktop, ToDesktop } from "./messages.ts";
 
 // What the extension and the paired desktop app do for each other: unlock on request, lock together,
 // and open the login that the user chose in the launcher. Losing the connection changes nothing about the vault.
@@ -20,12 +20,27 @@ export interface DesktopOptions extends Omit<BridgeOptions, "onState" | "onMessa
   readonly now: () => number;
   /** The user has chosen a login in the launcher. The time is in milliseconds. */
   readonly onOpen: (it: { itemId: string; uri: string; expiresAt: number }) => Promise<void>;
+  /** An agent wants a login to be filled. `peer` are the keys of the paired desktop app. */
+  readonly onAgentFill: (
+    request: Bodies["agent/fill"],
+    peer: Uint8Array,
+  ) => Promise<AgentFillResult>;
   readonly onView: (view: DesktopView) => void;
   readonly onError: (error: unknown) => void;
 }
 
 export function createDesktop(options: DesktopOptions) {
-  const { session, accountId, isAllowed, locksTogether, now, onView, onError, onOpen } = options;
+  const {
+    session,
+    accountId,
+    isAllowed,
+    locksTogether,
+    now,
+    onView,
+    onError,
+    onOpen,
+    onAgentFill,
+  } = options;
   const { loadCore, pairings, connect, version } = options;
   const waiting = new Map<string, (reply: Bodies["unlock/response"] | null) => void>();
   /** The desktop app has asked for the lock that is going on, so it needs no message about it. */
@@ -49,11 +64,14 @@ export function createDesktop(options: DesktopOptions) {
       }
       report(announce());
     },
-    onMessage(message) {
+    onMessage(message, reply, peer) {
       const [type, body] = message;
       if (type === "lock/broadcast") report(lockForDesktop());
       // An answer that comes too late has nobody waiting for it.
       if (type === "unlock/response") waiting.get(body.request_id)?.(body);
+      if (type === "agent/fill") {
+        report(onAgentFill(body, peer).then((it) => reply({ "agent/fill-result": it })));
+      }
       if (type === "fill/open") {
         const { item_id: itemId, uri, expires_at } = body;
         report(onOpen({ itemId, uri, expiresAt: expires_at * 1000 }));

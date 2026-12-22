@@ -112,6 +112,16 @@ test.describe("conditional", () => {
     expect(await ended(page)).toBe(id);
   });
 
+  test("still opens the menu when the background goes away at that moment", async ({
+    context,
+    page,
+  }) => {
+    await addAuthenticator(page, false);
+    await register(context, page);
+    await Promise.all([suspend(context, page), page.locator("[name=user]").click()]);
+    await expect.poll(() => optionsIn(page)).toEqual([HOST]);
+  });
+
   test("takes the option away when the page withdraws the request", async ({ context, page }) => {
     await addAuthenticator(page, false);
     await register(context, page);

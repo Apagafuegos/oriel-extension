@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { Settings, SiteEntry } from "@/src/protocol/messages.ts";
 import { errorText, loadTexts, t } from "@/src/ui/i18n.ts";
+import { Agents } from "@/src/ui/settings/Agents.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
 import { Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
@@ -22,6 +23,7 @@ const SETTINGS: Settings = {
   copyTotpAfterFill: false,
   passkeyUpgrades: true,
   lockWithDesktop: false,
+  agentFill: false,
 };
 
 /** The control that belongs to the label with this text. */
@@ -100,6 +102,38 @@ describe("options: the settings sections", () => {
       { copyTotpAfterFill: true },
       { passkeyUpgrades: false },
     ]);
+  });
+
+  it("lets agents fill only after the user has acknowledged what that means", async () => {
+    const changes: unknown[] = [];
+    const onChange = (change: unknown) => changes.push(change);
+    const host = mount(() => <Agents settings={SETTINGS} onChange={onChange} />);
+    buttonOf(host, t("agents.turnOn"))?.click();
+    expect(changes).toEqual([]);
+    for (const text of ["agents.limit", "agent.fill.exposure", "agent.fill.separateProfile"]) {
+      expect(host.textContent).toContain(t(text as "agents.limit"));
+    }
+    expect(buttonOf(host, t("agents.turnOn"))?.disabled).toBe(true);
+    await expectAccessible(host);
+    // Going back forgets the acknowledgement.
+    fieldOf<HTMLInputElement>(host, t("agents.understood")).click();
+    buttonOf(host, t("action.cancel"))?.click();
+    buttonOf(host, t("agents.turnOn"))?.click();
+    expect(buttonOf(host, t("agents.turnOn"))?.disabled).toBe(true);
+    fieldOf<HTMLInputElement>(host, t("agents.understood")).click();
+    buttonOf(host, t("agents.turnOn"))?.click();
+    expect(changes).toEqual([{ agentFill: true }]);
+  });
+
+  it("turns agents off with one click", async () => {
+    const changes: unknown[] = [];
+    const settings = { ...SETTINGS, agentFill: true };
+    const host = mount(() => (
+      <Agents settings={settings} onChange={(change) => changes.push(change)} />
+    ));
+    await expectAccessible(host);
+    buttonOf(host, t("agents.turnOff"))?.click();
+    expect(changes).toEqual([{ agentFill: false }]);
   });
 
   it("shows a stored value that is not one of the choices, in its place", () => {

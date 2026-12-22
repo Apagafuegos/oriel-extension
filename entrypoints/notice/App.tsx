@@ -18,6 +18,7 @@ const MESSAGES = {
   "not-located": ["Field not recognized", "Click into the field first, then try again."],
   "field-corrected": ["Got it", "This field is treated that way on this site from now on."],
   "field-reset": ["Got it", "This field is detected automatically again."],
+  "agent-stopped": ["Agents stopped", "You can turn agent fills on again in the settings."],
   "passkey-removed": ["Passkey removed", "You can also remove it in your account on this site."],
 } as const;
 
@@ -47,11 +48,13 @@ export function App(props: AppProps) {
     <main class="notice" aria-label="Password Keeper">
       <header class="header">
         <span class="brand">Password Keeper</span>
-        <button type="button" class="close" aria-label="Close" onClick={() => props.onDismiss()}>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" />
-          </svg>
-        </button>
+        <Show when={props.view.type !== "agent"}>
+          <button type="button" class="close" aria-label="Close" onClick={() => props.onDismiss()}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </Show>
       </header>
       <div class="body" role="status">
         <Switch>
@@ -80,6 +83,24 @@ export function App(props: AppProps) {
                 <div class="actions">
                   <button type="button" class="button" data-option="undo" disabled={props.isBusy}>
                     Undo
+                  </button>
+                </div>
+              </>
+            )}
+          </Match>
+          <Match when={of("agent")}>
+            {(view) => (
+              <>
+                <p class="title">Filled by agent via PK</p>
+                <p class="detail">{view().agent}</p>
+                <div class="actions">
+                  <button
+                    type="button"
+                    class="button"
+                    data-option="stop-agent"
+                    disabled={props.isBusy}
+                  >
+                    Stop agent
                   </button>
                 </div>
               </>

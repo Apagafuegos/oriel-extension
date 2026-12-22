@@ -178,6 +178,15 @@ export default {
       "To suggest logins next to fields, Password Keeper has to be able to read and change the pages you visit. Without that, you can still fill pages with its toolbar button.",
     "setup.later": "Not now",
     "setup.done": "All set. You can close this tab.",
+    "agents.title": "AI agents",
+    "agents.about":
+      "An agent can ask the desktop app to fill a login in this browser. It never gets to see the password in its answer.",
+    "agents.turnOn": "Let agents fill logins",
+    "agents.limit":
+      "Once a value is in a page, every script on that page can read it. Password Keeper cannot prevent this.",
+    "agents.understood": "I understand that an agent may be able to read what is filled",
+    "agents.on": "Agents may fill logins that you allow in the desktop app.",
+    "agents.turnOff": "Stop all agents",
     "desktop.title": "Desktop app",
     "desktop.about":
       "Unlock the browser together with the desktop app, and open logins from its launcher.",

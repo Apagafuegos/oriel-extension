@@ -11,6 +11,8 @@ import { newToken } from "./token.ts";
 const CLAIM_MS = 5_000;
 /** Notices that only tell something. */
 const BRIEF_MS = 6_000;
+/** How long the frame of a notice may take to prove that the user sees it. */
+const SEEN_MS = 5_000;
 /** Depends on the type of the notice and on nothing else. */
 const sizeOf = ({ type }: NoticeView) => ({ width: 360, height: type === "save" ? 340 : 148 });
 
@@ -22,6 +24,8 @@ export interface NoticeRequest {
   readonly onResponse?: (response: Response) => Promise<NoticeView | undefined>;
   /** Shows the notice again on the next page, because sites often move on after a sign-in. */
   readonly follows?: boolean;
+  /** The user sees it. `isUp` tells whether it is still there. */
+  readonly onSeen?: (isUp: () => boolean) => void;
 }
 interface Session {
   readonly request: NoticeRequest;
@@ -39,6 +43,8 @@ const ACTIONS: Readonly<Record<NoticeView["type"], readonly Response["action"][]
   result: ["copy", "dismiss"],
   ...{ saved: ["dismiss"], continued: ["dismiss"], message: ["dismiss"] },
   "code-copied": ["dismiss"],
+  // Stays for its time, so that the user can stop the agent.
+  agent: ["stop-agent"],
   "passkey-added": ["undo", "dismiss"],
 };
 
@@ -84,6 +90,24 @@ export function createNotices(documents: Documents) {
     documents.post(document, { type: "notice/open", payload: { token, size: sizeOf(view) } });
   }
 
+  /** Shows a notice and waits until the user sees it. `null` if that cannot be proved. */
+  const showProven = (request: Omit<NoticeRequest, "onSeen">): Promise<(() => boolean) | null> =>
+    new Promise((resolve) => {
+      const { tabId } = request;
+      const timer = setTimeout(() => {
+        if (latest.get(tabId) === proven) close(tabId);
+        resolve(null);
+      }, SEEN_MS);
+      const proven: NoticeRequest = {
+        ...request,
+        onSeen(isUp) {
+          clearTimeout(timer);
+          resolve(isUp);
+        },
+      };
+      void show(proven);
+    });
+
   documents.onGone((document) => {
     for (const session of sessions.values()) {
       if (session.document.port !== document.port) continue;
@@ -112,6 +136,14 @@ export function createNotices(documents: Documents) {
       session.frame = port;
       if (isBrief(session.view)) session.timer = closeLater(session);
       return session.view;
+    },
+    "notice/seen": (_, { port }) => {
+      const session = claimedBy(port);
+      // The time counts from when the user could see it.
+      clearTimeout(session.timer);
+      if (isBrief(session.view)) session.timer = closeLater(session);
+      session.request.onSeen?.(() => sessions.get(session.request.tabId) === session);
+      return null;
     },
     "notice/respond": async (response, { port }) => {
       const session = claimedBy(port);
@@ -147,6 +179,7 @@ export function createNotices(documents: Documents) {
   return {
     handlers,
     show,
+    showProven,
     close,
     /** The credentials that a tab was asked about are gone. */
     closeOffer(tabId: number): void {

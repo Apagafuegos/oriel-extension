@@ -43,6 +43,7 @@ function createExtension() {
     isAllowed: async () => state.isAllowed,
     locksTogether: async () => state.locksTogether,
     onOpen: async (it) => void opened.push(it),
+    onAgentFill: async () => ({ Err: { code: "PolicyDenied" } }),
     onView: (view) => views.push(view),
     onError: (error) => errors.push(error),
   });

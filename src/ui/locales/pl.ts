@@ -177,6 +177,16 @@ export default {
       "Aby proponować dane logowania obok pól, Password Keeper musi móc odczytywać i zmieniać odwiedzane strony. Bez tego nadal możesz wypełniać strony przyciskiem na pasku narzędzi.",
     "setup.later": "Nie teraz",
     "setup.done": "Gotowe. Możesz zamknąć tę kartę.",
+    "agents.title": "Agenci AI",
+    "agents.about":
+      "Agent może poprosić aplikację desktopową o wypełnienie danych logowania w tej przeglądarce. Odpowiedź nigdy nie zawiera hasła.",
+    "agents.turnOn": "Pozwól agentom wypełniać dane logowania",
+    "agents.limit":
+      "Gdy wartość znajdzie się na stronie, może ją odczytać każdy skrypt tej strony. Password Keeper nie może temu zapobiec.",
+    "agents.understood": "Rozumiem, że agent może odczytać to, co zostanie wypełnione",
+    "agents.on":
+      "Agenci mogą wypełniać dane logowania, na które zezwolisz w aplikacji desktopowej.",
+    "agents.turnOff": "Zatrzymaj wszystkich agentów",
     "desktop.title": "Aplikacja na komputer",
     "desktop.about":
       "Odblokowuj przeglądarkę razem z aplikacją na komputerze i otwieraj dane logowania z jej programu uruchamiającego.",

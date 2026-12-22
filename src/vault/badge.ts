@@ -11,6 +11,8 @@ const NAME = "Password Keeper";
 const MAX_COUNT = 99;
 /** Many changes at once, for example while syncing, are shown together. */
 const SOON_MS = 1_000;
+/** How long a tab says that an agent has filled something there. */
+const AGENT_MS = 10_000;
 // The badge looks the same in both themes, because the browser draws it on its own toolbar.
 const { action: ACTION, text: TEXT, status: STATUS } = tokens.light;
 const COLORS = {
@@ -63,6 +65,8 @@ export function createBadge({ action, tabs, state, count, texts, onError }: Badg
   /** The newest work per tab, so that a slow count cannot replace what came after it. */
   const versions = new Map<number, number>();
   let isWaiting = false;
+  /** Tabs in which an agent has just filled something. */
+  const agents = new Map<number, ReturnType<typeof setTimeout>>();
 
   async function show({ text, title, color }: Look, tabId?: number): Promise<void> {
     const where = tabId === undefined ? {} : { tabId };
@@ -83,7 +87,10 @@ export function createBadge({ action, tabs, state, count, texts, onError }: Badg
     const now = isKnown ? await state() : before;
     if (versions.get(tabId) !== version) return;
     // The tab may be gone by now.
-    await show(lookOf(now, found, texts), tabId).catch(() => {});
+    const look = agents.has(tabId)
+      ? { text: "AI", title: texts.agent, color: COLORS.offline }
+      : lookOf(now, found, texts);
+    await show(look, tabId).catch(() => {});
   }
 
   /** After a change that concerns every tab. */
@@ -104,6 +111,17 @@ export function createBadge({ action, tabs, state, count, texts, onError }: Badg
         isWaiting = false;
         void refresh().catch(onError);
       }, SOON_MS);
+    },
+    /** Says for a while that an agent has filled something in a tab. */
+    markAgent(tabId: number): void {
+      clearTimeout(agents.get(tabId));
+      const end = () => {
+        agents.delete(tabId);
+        // The tab may be closed, or the user may have gone to another one.
+        void refresh().catch(onError);
+      };
+      agents.set(tabId, setTimeout(end, AGENT_MS));
+      void update(tabId).catch(onError);
     },
     closed: (tabId: number): void => void versions.delete(tabId),
   };

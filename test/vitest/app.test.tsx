@@ -174,7 +174,7 @@ describe("app: vault", () => {
 });
 
 const SETTINGS: Settings = {
-  ...{ lockAfterMinutes: 15, clipboardClearSeconds: 30, lockWithDesktop: true },
+  ...{ lockAfterMinutes: 15, clipboardClearSeconds: 30, lockWithDesktop: true, agentFill: false },
   ...{ inlineMenu: true, accessibleMenu: false, continueSignIn: true, copyTotpAfterFill: true },
   passkeyUpgrades: false,
 };

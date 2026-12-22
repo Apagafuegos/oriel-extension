@@ -41,6 +41,7 @@ interface Row {
   readonly name: string;
   readonly subtitle?: string;
   readonly uris: readonly LoginUri[];
+  readonly tags?: readonly string[];
   readonly deleted_at?: number;
 }
 interface Details {
@@ -72,6 +73,7 @@ interface Entry {
   readonly version: string;
   readonly summary: ItemSummary;
   readonly uris: readonly LoginUri[];
+  readonly tags: readonly string[];
   /** Names, user names and hosts in the form in which they are searched. */
   readonly text: string;
   details?: Promise<Details>;
@@ -120,9 +122,9 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     const itemType = Object.hasOwn(TYPES, row.kind) ? TYPES[row.kind as keyof typeof TYPES] : null;
     // Of a newer version, or in the trash.
     if (itemType === null || row.deleted_at !== undefined) return null;
-    const { id: itemId, name, subtitle = "", uris } = row;
+    const { id: itemId, name, subtitle = "", uris, tags = [] } = row;
     const text = normalize([name, subtitle, ...uris.map(({ uri }) => hostOf(uri))].join("\n"));
-    return { version, uris, text, summary: { itemId, itemType, name, subtitle } };
+    return { version, uris, tags, text, summary: { itemId, itemType, name, subtitle } };
   };
 
   /** All items as they are now, with the changes that the server does not have yet. */
@@ -379,7 +381,7 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       const { kinds, guarded } = await detailsOf(entry);
       const purpose =
         itemType === "paymentCard" ? "card" : itemType === "identity" ? "identity" : "login";
-      return { purpose, kinds, guarded };
+      return { purpose, kinds, guarded, tags: entry.tags };
     },
     async match(itemId, origin) {
       const it = await load();

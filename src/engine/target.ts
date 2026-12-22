@@ -142,6 +142,9 @@ function chooseForm(itemKinds: readonly Part[], classifier: Classifier): Form | 
   return best;
 }
 
+/** The background answers a focus long before this. */
+const MISSED_MS = 1_000;
+
 /** What the page demands of a new password. */
 function limitsOf(field: FieldElement) {
   const { minLength = -1, maxLength = -1 } = field as Partial<HTMLInputElement>;
@@ -207,7 +210,8 @@ export function createTarget({
   let messages = 0;
   let turns = 0;
   let pending: PendingFill | null = null;
-  let lastFocused: FieldElement | null = null;
+  /** The field that the user is in, and until when a restarted background may have missed it. */
+  let focus: { readonly payload: Payload<"field/focused">; missedUntil: number } | null = null;
   let isClosed = false;
   /** The path that the background knows. */
   let path: string | null = null;
@@ -229,7 +233,14 @@ export function createTarget({
       path = null;
     };
     // The background was suspended or restarted, and knows nothing of a fill in progress.
-    opened.onDisconnect.addListener(forget);
+    opened.onDisconnect.addListener(() => {
+      forget();
+      // A message that was on its way was lost, and the user waits for the menu.
+      if (focus === null || performance.now() > focus.missedUntil) return;
+      // Only once, so that a background that keeps failing is left alone.
+      focus.missedUntil = 0;
+      send("field/focused", focus.payload);
+    });
     // The browser closes the ports of a page that it keeps for the back button, without telling the
     // page. When the page comes back, it needs a new one.
     addEventListener(
@@ -354,6 +365,8 @@ export function createTarget({
       if (it?.kind === kind) accepted.set(it, value);
     }
     const planned = [...accepted.keys()];
+    // For the script that submits after a fill for an agent, see `src/agent/page.ts`.
+    (globalThis as { pkFilled?: readonly Planned[] }).pkFilled = planned;
     const focused = deepestFocus(document.activeElement);
     const listen = lifecycle().ignoreFocus();
     const release = lifecycle().hold();
@@ -364,6 +377,7 @@ export function createTarget({
         if (reason !== "FieldGone") continue;
         const found = replacementOf(gone, planned);
         if (found === undefined) continue;
+        planned.push(found);
         const value = accepted.get(gone) ?? "";
         results.set(gone, (await fillAll([found], new Map([[found, value]]))).get(found) ?? null);
       }
@@ -403,7 +417,6 @@ export function createTarget({
       send("field/located", selector === undefined ? {} : { selector });
     }
     if (event.type === "fill/prepare") return prepare(event.payload);
-    // Submitting belongs to agent fills and is not part of this build.
     if (event.type === "fill/values") return fill(event.payload);
     return undefined;
   }
@@ -430,20 +443,21 @@ export function createTarget({
         .map((it) => ({ kind: it, score: Math.max(0, Math.min(1000, scoreOf(it))) }))
         .slice(0, 8);
       const autocomplete = element.getAttribute("autocomplete") ?? "";
-      send("field/focused", {
+      const payload = {
         ...{ fieldRef: refs.refOf(element), kinds, intent },
         webauthn: autocomplete.toLowerCase().split(/\s+/).includes("webauthn"),
         ...(kind === "newPassword" || kind === "confirmPassword"
           ? { limits: limitsOf(element) }
           : {}),
-      });
-      lastFocused = element;
+      };
+      send("field/focused", payload);
+      focus = { payload, missedUntil: performance.now() + MISSED_MS };
     },
     released(): void {
-      if (lastFocused !== null && port !== null) {
-        send("field/released", { fieldRef: refs.refOf(lastFocused) });
+      if (focus !== null && port !== null) {
+        send("field/released", { fieldRef: focus.payload.fieldRef });
       }
-      lastFocused = null;
+      focus = null;
     },
     /** For good. What is still under way ends without a message. */
     close(): void {

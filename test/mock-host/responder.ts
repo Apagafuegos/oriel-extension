@@ -50,10 +50,10 @@ function readBytes(message: Uint8Array, sizes: readonly number[]): Uint8Array[] 
 }
 
 /** What both halves of a signature sign. */
-const representative = (key: Uint8Array, message: Uint8Array) =>
+const representative = (key: Uint8Array, message: Uint8Array, context = CONTEXT) =>
   concatBytes(
     ...[utf8ToBytes("pk-hybrid-sig-ed25519-mldsa65-v1"), SUITE, hash(key)],
-    ...[Uint8Array.of(CONTEXT.length), utf8ToBytes(CONTEXT), hash(message)],
+    ...[Uint8Array.of(context.length), utf8ToBytes(context), hash(message)],
   );
 const mldsaOptions = { context: utf8ToBytes("pk-hybrid-sig-v1") };
 function isSigned(key: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean {
@@ -91,6 +91,8 @@ export interface Answer {
 }
 export interface Identity {
   readonly publicKeys: Uint8Array;
+  /** Signs what `grant.ts` has written. */
+  signGrant(grant: Uint8Array): Uint8Array;
   /** Takes the first message of a handshake. */
   answer(message: Uint8Array): Answer;
 }
@@ -99,8 +101,8 @@ export function createIdentity(): Identity {
   const kem = xwing.keygen();
   const [edSeed, mldsa] = [randomBytes(32), ml_dsa65.keygen(randomBytes(32))];
   const verifyingKey = concatBytes(SUITE, ed25519.getPublicKey(edSeed), mldsa.publicKey);
-  const sign = (message: Uint8Array) => {
-    const signed = representative(verifyingKey, message);
+  const sign = (message: Uint8Array, context?: string) => {
+    const signed = representative(verifyingKey, message, context);
     const [first, second] = [
       ed25519.sign(signed, edSeed),
       ml_dsa65.sign(signed, mldsa.secretKey, mldsaOptions),
@@ -152,7 +154,7 @@ export function createIdentity(): Identity {
     };
     return { message, finish };
   };
-  return { publicKeys, answer };
+  return { publicKeys, answer, signGrant: (grant) => sign(grant, "pk-agent-grant-v1") };
 }
 
 function createTransport(

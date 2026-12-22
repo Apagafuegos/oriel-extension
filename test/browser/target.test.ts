@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultClassifier } from "@/src/engine/classify.ts";
 import { type Lifecycle, startLifecycle } from "@/src/engine/lifecycle.ts";
 import { createTarget } from "@/src/engine/target.ts";
@@ -113,6 +113,32 @@ const LOGIN = `<form><label>Username <input id="a"></label>
   <label>Password <input id="p" type="password"></label><button>Log in</button></form>`;
 
 describe("the port", () => {
+  it("repeats a focus once that the background may have missed", () => {
+    render(LOGIN);
+    start();
+    $("#a").focus();
+    const isFocus = ({ type }: Message) => type === "field/focused";
+    expect(sent.filter(isFocus)).toHaveLength(1);
+    disconnect?.();
+    const [first, second] = sent.filter(isFocus);
+    expect(second?.payload).toEqual(first?.payload);
+    // The next background fails as well.
+    disconnect?.();
+    expect(sent.filter(isFocus)).toHaveLength(2);
+  });
+
+  it("repeats no focus that is over or long ago", () => {
+    render(LOGIN);
+    start();
+    $("#a").focus();
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now + 1_500);
+    const count = sent.length;
+    disconnect?.();
+    clock.mockRestore();
+    expect(sent).toHaveLength(count);
+  });
+
   it("is opened when the user first uses a field, and again after the background restarted", () => {
     render(`${LOGIN}<input id="s" type="search">`);
     start();
@@ -124,7 +150,8 @@ describe("the port", () => {
     disconnect?.();
     $("#a").focus();
     expect(connections).toBe(2);
-    expect(sent.map(({ type }) => type)).toEqual(Array(3).fill("field/focused"));
+    // One of them is repeated, because it was sent just before the restart.
+    expect(sent.map(({ type }) => type)).toEqual(Array(4).fill("field/focused"));
   });
 
   it("is given up with the page, which may come back from the cache of the back button", () => {
@@ -135,7 +162,10 @@ describe("the port", () => {
     expect(disconnections).toBe(1);
     $("#p").focus();
     expect(connections).toBe(2);
+    // Nothing is left to repeat.
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1_500);
     disconnect?.();
+    clock.mockRestore();
     dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     expect(disconnections).toBe(1);
   });

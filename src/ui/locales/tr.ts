@@ -176,6 +176,15 @@ export default {
       "Alanların yanında giriş bilgisi önerebilmesi için Password Keeper'ın ziyaret ettiğiniz sayfaları okuyup değiştirebilmesi gerekir. Bu izin olmadan da araç çubuğu düğmesiyle sayfaları doldurabilirsiniz.",
     "setup.later": "Şimdi değil",
     "setup.done": "Hazır. Bu sekmeyi kapatabilirsiniz.",
+    "agents.title": "Yapay zekâ aracıları",
+    "agents.about":
+      "Bir aracı, masaüstü uygulamasından bu tarayıcıda giriş bilgilerini doldurmasını isteyebilir. Yanıtta parolayı asla görmez.",
+    "agents.turnOn": "Aracıların giriş bilgilerini doldurmasına izin ver",
+    "agents.limit":
+      "Bir değer sayfaya girildiğinde o sayfadaki her betik onu okuyabilir. Password Keeper bunu engelleyemez.",
+    "agents.understood": "Bir aracının doldurulan bilgileri okuyabileceğini anlıyorum",
+    "agents.on": "Aracılar, masaüstü uygulamasında izin verdiğiniz giriş bilgilerini doldurabilir.",
+    "agents.turnOff": "Tüm aracıları durdur",
     "desktop.title": "Masaüstü uygulaması",
     "desktop.about":
       "Tarayıcının kilidini masaüstü uygulamasıyla birlikte açın ve giriş bilgilerini onun başlatıcısından açın.",

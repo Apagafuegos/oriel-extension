@@ -178,6 +178,16 @@ export default {
       "Pour proposer des identifiants à côté des champs, Password Keeper doit pouvoir lire et modifier les pages que vous visitez. Sans cela, vous pouvez toujours remplir les pages avec son bouton dans la barre d’outils.",
     "setup.later": "Plus tard",
     "setup.done": "Tout est prêt. Vous pouvez fermer cet onglet.",
+    "agents.title": "Agents IA",
+    "agents.about":
+      "Un agent peut demander à l’application de bureau de remplir un identifiant dans ce navigateur. La réponse ne contient jamais le mot de passe.",
+    "agents.turnOn": "Autoriser les agents à remplir les identifiants",
+    "agents.limit":
+      "Dès qu’une valeur est dans une page, tous les scripts de cette page peuvent la lire. Password Keeper ne peut pas l’empêcher.",
+    "agents.understood": "Je comprends qu’un agent peut être en mesure de lire ce qui est rempli",
+    "agents.on":
+      "Les agents peuvent remplir les identifiants que vous autorisez dans l’application de bureau.",
+    "agents.turnOff": "Arrêter tous les agents",
     "desktop.title": "Application de bureau",
     "desktop.about":
       "Déverrouillez le navigateur en même temps que l’application de bureau et ouvrez des identifiants depuis son lanceur.",

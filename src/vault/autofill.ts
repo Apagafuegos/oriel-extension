@@ -580,7 +580,7 @@ export function createAutofill(options: AutofillOptions) {
     },
     "save/candidate": async (captured: Payload<"save/candidate">, document) => {
       documents.seen(document);
-      await saves.submitted(document, captured);
+      if (!agentFills.has(document.port)) await saves.submitted(document, captured);
       return null;
     },
     "menu/closed": (payload, document) => {
@@ -596,8 +596,28 @@ export function createAutofill(options: AutofillOptions) {
     },
   } satisfies Handlers;
 
+  /** Documents that are being filled for an agent. What they submit is saved already. */
+  const agentFills = new WeakSet<ClientPort>();
+  /** What `src/agent` needs. An agent gets no menu, no next step and no notice of a result. */
+  const forAgents = {
+    ...{ documents, notices, vault: source, fill: fills.fill },
+    /** While `run` goes on, nothing that the document submits is offered for saving. */
+    async withoutSaving<T>({ port }: FillDocument, run: () => Promise<T>): Promise<T> {
+      agentFills.add(port);
+      return run().finally(() => agentFills.delete(port));
+    },
+    /** The button that the reviewed rules for this page name. */
+    submitOf(document: FillDocument): string | null {
+      const { origin } = document.sender;
+      if (origin === null) return null;
+      const { rules } = resolveQuirks(quirks, hostOf(origin), documents.pathOf(document));
+      return rules.submit ?? null;
+    },
+  };
+
   return {
     handlers,
+    forAgents,
     fill,
     fillBest,
     /** For the launcher of the desktop app. */
@@ -656,3 +676,4 @@ export function createAutofill(options: AutofillOptions) {
   };
 }
 export type Autofill = ReturnType<typeof createAutofill>;
+export type ForAgents = Autofill["forAgents"];

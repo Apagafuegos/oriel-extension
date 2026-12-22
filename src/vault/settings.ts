@@ -10,7 +10,7 @@ const NAME = "settings";
 export const DEFAULTS: Settings = {
   ...{ lockAfterMinutes: 15, clipboardClearSeconds: 30 },
   ...{ inlineMenu: true, accessibleMenu: false, continueSignIn: true, copyTotpAfterFill: true },
-  ...{ passkeyUpgrades: false, lockWithDesktop: true },
+  ...{ passkeyUpgrades: false, lockWithDesktop: true, agentFill: false },
 };
 
 /** `area` is `storage.local`. */
