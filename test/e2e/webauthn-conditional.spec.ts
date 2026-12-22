@@ -70,15 +70,18 @@ async function choose(page: Page, field: string, options: string[]): Promise<voi
   await page.mouse.click(x, y);
 }
 
-/** What the browser does by itself after half a minute. */
-async function suspend(context: BrowserContext, page: Page): Promise<void> {
+/** What the browser does by itself after half a minute. Returns how to wait for the end. */
+async function stopBackground(context: BrowserContext, page: Page): Promise<() => Promise<void>> {
   const devtools = await context.newCDPSession(page);
   const targets = async () => (await devtools.send("Target.getTargets")).targetInfos;
   const worker = (await targets()).find(({ type }) => type === "service_worker");
   if (worker === undefined) throw new Error("The background is not running");
   const { targetId } = worker;
-  await devtools.send("Target.closeTarget", { targetId });
-  await until(targets, (all) => !all.some((it) => it.targetId === targetId));
+  const { success } = await devtools.send("Target.closeTarget", { targetId });
+  expect(success).toBe(true);
+  return async () => {
+    await until(targets, (all) => !all.some((it) => it.targetId === targetId));
+  };
 }
 
 const HOST = "shop.pk.test";
@@ -110,7 +113,7 @@ test.describe("conditional", () => {
     await start(page, "get()");
     // The request has to reach the background first.
     await page.waitForTimeout(500);
-    await suspend(context, page);
+    await (await stopBackground(context, page))();
     expect(await page.evaluate("window.isEnded")).toBe(false);
     await choose(page, "[name=user]", [HOST, HOST]);
     expect(await ended(page)).toBe(id);
@@ -122,7 +125,8 @@ test.describe("conditional", () => {
   }) => {
     await addAuthenticator(page, false);
     await register(context, page);
-    await Promise.all([suspend(context, page), page.locator("[name=user]").click()]);
+    // The click may start the background again at once, which then keeps its ID in the list.
+    await Promise.all([stopBackground(context, page), page.locator("[name=user]").click()]);
     await expect.poll(() => optionsIn(page)).toEqual([HOST]);
   });
 
