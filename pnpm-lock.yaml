@@ -169,6 +169,9 @@ importers:
       '@pk/autofill-lexicon':
         specifier: file:vendor/pk-autofill-lexicon-0.1.0.tgz
         version: file:vendor/pk-autofill-lexicon-0.1.0.tgz
+      '@pk/core-wasm':
+        specifier: file:vendor/pk-core-wasm-0.1.1.tgz
+        version: file:vendor/pk-core-wasm-0.1.1.tgz
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -645,6 +648,11 @@ packages:
   '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz':
     resolution: {integrity: sha512-sKKVpuU/aA/1Z+Aip/gndC7tNhNWr6i31WqBpspmriuS+YKJnfQkboTg2VQVXeP0AJwmFur2RpfrjVVEuKZBvQ==, tarball: file:vendor/pk-autofill-lexicon-0.1.0.tgz}
     version: 0.1.0
+
+  '@pk/core-wasm@file:vendor/pk-core-wasm-0.1.1.tgz':
+    resolution: {integrity: sha512-Dj6cbLSV2y/H4pxfLvaNLLA3hJO+MjIWZQxCgIW7y6uSnfS9sZpQ7kM1HS0y2zdQrfMIhxYTkzZR8yquBhX9tA==, tarball: file:vendor/pk-core-wasm-0.1.1.tgz}
+    version: 0.1.1
+    engines: {node: '>=24'}
 
   '@playwright/test@1.64.0':
     resolution: {integrity: sha512-oTN9FNYuN6bqQMwiho6jJKLCG2/QOYCixGXuCjRmzOq23eODeukuY2XiAVoVpAECbuezMt1MHQjAiQxK8F+Y+g==}
@@ -3335,6 +3343,8 @@ snapshots:
   '@pinojs/redact@0.4.0': {}
 
   '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz': {}
+
+  '@pk/core-wasm@file:vendor/pk-core-wasm-0.1.1.tgz': {}
 
   '@playwright/test@1.64.0':
     dependencies:

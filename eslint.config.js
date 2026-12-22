@@ -17,6 +17,13 @@ const NETWORK_APIS = [
 const NETWORK = `/^(${NETWORK_APIS.join("|")})$/`;
 const GLOBAL_OBJECT = "/^(globalThis|window|self|top|parent|frames)$/";
 
+/** It holds the keys of the vault, so it exists once, in the background. */
+const CORE_IMPORT = {
+  group: ["@pk/core-wasm", "@pk/core-wasm/*"],
+  allowTypeImports: true,
+  message: "Only src/vault/core.ts loads the cryptographic module.",
+};
+
 const sinkMessage = "HTML-parsing sinks are banned. Build DOM nodes or use textContent.";
 const networkMessage = "Only src/vault/net.ts may use the network.";
 
@@ -91,7 +98,12 @@ export default [
         ...NETWORK_APIS.map((name) => ({ name, message: networkMessage })),
       ],
       "no-restricted-syntax": ["error", ...sinkSyntax, ...networkSyntax],
+      "@typescript-eslint/no-restricted-imports": ["error", { patterns: [CORE_IMPORT] }],
     },
+  },
+  {
+    files: ["src/vault/core.ts"],
+    rules: { "@typescript-eslint/no-restricted-imports": "off" },
   },
   {
     files: ["src/vault/net.ts"],

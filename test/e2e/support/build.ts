@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 import solid from "vite-plugin-solid";
+import { coreModule } from "../../../build/core-module.ts";
 import { manifest } from "../../../build/manifest.ts";
 import { REPO_ROOT } from "../../corpus/load.ts";
 
@@ -15,6 +16,7 @@ const MANIFEST = {
   permissions: ["storage", "alarms", "contextMenus"],
   commands: PRODUCT.commands,
   web_accessible_resources: PRODUCT.web_accessible_resources,
+  content_security_policy: PRODUCT.content_security_policy,
   // The same options as the registration in the product.
   content_scripts: [
     {
@@ -32,8 +34,11 @@ const page = (name: string) => `<!doctype html>
 <body><div id="app"></div><script type="module" src="${name}.js"></script></body></html>`;
 const PAGES = ["menu", "notice", "confirm"];
 
-/** The product's code around a fake vault, or a menu without any protection, to test the tests. */
-export type Variant = "protected" | "unprotected";
+/**
+ * The product's code around a fake vault, a menu without any protection, to test the tests, or
+ * only the session with the real cryptographic module.
+ */
+export type Variant = "protected" | "unprotected" | "session";
 const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
   protected: {
     background: "test/e2e/extension/background.ts",
@@ -46,6 +51,10 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
     background: "test/e2e/extension/unprotected/background.ts",
     content: "test/e2e/extension/unprotected/content.ts",
     menu: "test/e2e/extension/unprotected/menu.ts",
+  },
+  session: {
+    background: "test/e2e/extension/session/background.ts",
+    content: "test/e2e/extension/unprotected/content.ts",
   },
 };
 
@@ -60,7 +69,7 @@ export async function buildExtension(variant: Variant = "protected"): Promise<st
         logLevel: "warn",
         root: REPO_ROOT,
         publicDir: false,
-        plugins: [solid()],
+        plugins: [coreModule(), solid()],
         resolve: { alias: { "@": REPO_ROOT } },
         build: {
           ...{ outDir, emptyOutDir: false, target: "chrome120", minify: false },

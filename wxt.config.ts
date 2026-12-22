@@ -1,5 +1,6 @@
 import { defineConfig } from "wxt";
 import { contentBoundary } from "./build/content-boundary.ts";
+import { coreModule } from "./build/core-module.ts";
 import { manifest } from "./build/manifest.ts";
 
 export default defineConfig({
@@ -18,7 +19,7 @@ export default defineConfig({
     },
   },
   vite: () => ({
-    plugins: [contentBoundary()],
+    plugins: [coreModule(), contentBoundary()],
     build: {
       target: ["chrome120", "firefox140", "safari17"],
       modulePreload: { polyfill: false },
