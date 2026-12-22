@@ -109,9 +109,9 @@ The extension reports an expired grant (`agent grant expired`) in `agent/fill` r
 
 What a grant cannot say yet, and what the extension does until it can:
 
-| Missing                                   | Until then                                                     |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| Whether `fill-only` is allowed            | Always `PolicyDenied`                                          |
+| Missing                                   | Until then                                                      |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| Whether `fill-only` is allowed            | Always `PolicyDenied`                                           |
 | Whether a browser under automation is not | Never `AutomationControlled`. `forbid_automation: true` is read |
 
 ## CR-5 Launcher and agent fill messages
