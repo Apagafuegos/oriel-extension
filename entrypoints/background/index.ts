@@ -18,6 +18,7 @@ import {
   createUnlockWindow,
   listenToBrowser,
   openPopup,
+  openTab,
   wakeAt,
   windowConfirmations,
 } from "@/src/vault/browser.ts";
@@ -98,6 +99,7 @@ export default defineBackground(() => {
     version: runtime.getManifest().version,
     accountId: async () => (await account.read())?.userId ?? null,
     locksTogether: async () => (await settings.get()).lockWithDesktop,
+    onOpen: (it) => autofill.openAndFill(it),
     onView: (view) => broadcast({ type: "desktop/changed", payload: view }),
   });
   /** Without any open page of the extension, nobody listens, which is no error. */
@@ -183,6 +185,7 @@ export default defineBackground(() => {
     quirks: lexicon.quirks as readonly Quirk[],
     registrableDomain: (host) => core?.registrable_domain(host) ?? null,
     openChooser: (tabId) => void openPopup(tabId).catch(onError),
+    openTab,
     passkeys: {
       offersFor: (sender) => passkeys.offersFor(sender),
       choose: (sender, optionId, isProven) =>

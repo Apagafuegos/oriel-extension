@@ -55,6 +55,19 @@ export function listenToBrowser(autofill: Autofill): void {
   });
 }
 
+/** Opens an address in a new tab and brings its window to the front. */
+export async function openTab(url: string): Promise<number | undefined> {
+  try {
+    const { id, windowId } = await browser.tabs.create({ url, active: true });
+    if (windowId !== undefined) await browser.windows.update(windowId, { focused: true });
+    return id;
+  } catch {
+    // The browser can run without any window.
+    const opened = await browser.windows.create({ url, focused: true });
+    return opened?.tabs?.[0]?.id;
+  }
+}
+
 /** The popup, in the toolbar where the browser can do that and in a small window otherwise. */
 export async function openPopup(tabId?: number): Promise<void> {
   const tab =

@@ -30,6 +30,7 @@ function createExtension() {
   const state = { isAllowed: true, locksTogether: true, account: "jane" as string | null };
   const views: DesktopView[] = [];
   const errors: unknown[] = [];
+  const opened: object[] = [];
   const session: Session = createSession<Core>({
     ...{ loadCore, area: memoryArea(), keys: device.store, now: () => Date.now() },
     ...{ idleMs: async () => 60_000, wakeAt: () => {}, onUnlocked: async () => {} },
@@ -41,6 +42,7 @@ function createExtension() {
     accountId: async () => state.account,
     isAllowed: async () => state.isAllowed,
     locksTogether: async () => state.locksTogether,
+    onOpen: async (it) => void opened.push(it),
     onView: (view) => views.push(view),
     onError: (error) => errors.push(error),
   });
@@ -51,7 +53,7 @@ function createExtension() {
     session.open("jane", async (it) =>
       it.unlock_with_session_blob("jane", new Uint8Array(BLOB), 100n),
     );
-  return { state, views, errors, session, bridge, handlers, unlock, openHere };
+  return { state, views, errors, opened, session, bridge, handlers, unlock, openHere };
 }
 type Extension = ReturnType<typeof createExtension>;
 async function pair({ handlers }: Extension): Promise<Connection> {
@@ -206,5 +208,16 @@ describe("bridge-unlock lock", () => {
     expect(await session.isLocked()).toBe(false);
     await session.lock();
     expect(await session.isLocked()).toBe(true);
+  });
+});
+
+describe("bridge fill/open", () => {
+  it("passes on what the user chose in the launcher", async () => {
+    const [{ opened }, connection] = await paired();
+    const body = { request_id: "r", item_id: "a", uri: "https://shop.example", expires_at: 100 };
+    connection.send({ "fill/open": body });
+    await vi.waitFor(() =>
+      expect(opened).toEqual([{ itemId: "a", uri: body.uri, expiresAt: 100_000 }]),
+    );
   });
 });

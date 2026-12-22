@@ -241,6 +241,7 @@ const autofill = createAutofill({
     harness.copied.push(text);
   },
   openChooser: (tabId) => harness.choosers.push(tabId),
+  openTab: async () => undefined,
   // Treats `pk.test` like a public suffix, so that its hosts are different sites.
   registrableDomain: (host) => host.split(".").slice(-3).join("."),
   confirm: async (question) => {

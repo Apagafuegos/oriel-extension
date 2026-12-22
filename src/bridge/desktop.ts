@@ -4,8 +4,8 @@ import type { Session } from "@/src/vault/session.ts";
 import { type BridgeOptions, createBridge } from "./client.ts";
 import type { FromDesktop, ToDesktop } from "./messages.ts";
 
-// What the extension and the paired desktop app do for each other: unlock on request, and lock
-// together. Losing the connection changes nothing about the vault.
+// What the extension and the paired desktop app do for each other: unlock on request, lock together,
+// and open the login that the user chose in the launcher. Losing the connection changes nothing about the vault.
 
 /** How long the user has for the question of the desktop app. */
 const ANSWER_MS = 2 * 60_000;
@@ -18,12 +18,14 @@ export interface DesktopOptions extends Omit<BridgeOptions, "onState" | "onMessa
   readonly isAllowed: () => Promise<boolean>;
   readonly locksTogether: () => Promise<boolean>;
   readonly now: () => number;
+  /** The user has chosen a login in the launcher. The time is in milliseconds. */
+  readonly onOpen: (it: { itemId: string; uri: string; expiresAt: number }) => Promise<void>;
   readonly onView: (view: DesktopView) => void;
   readonly onError: (error: unknown) => void;
 }
 
 export function createDesktop(options: DesktopOptions) {
-  const { session, accountId, isAllowed, locksTogether, now, onView, onError } = options;
+  const { session, accountId, isAllowed, locksTogether, now, onView, onError, onOpen } = options;
   const { loadCore, pairings, connect, version } = options;
   const waiting = new Map<string, (reply: Bodies["unlock/response"] | null) => void>();
   /** The desktop app has asked for the lock that is going on, so it needs no message about it. */
@@ -52,6 +54,10 @@ export function createDesktop(options: DesktopOptions) {
       if (type === "lock/broadcast") report(lockForDesktop());
       // An answer that comes too late has nobody waiting for it.
       if (type === "unlock/response") waiting.get(body.request_id)?.(body);
+      if (type === "fill/open") {
+        const { item_id: itemId, uri, expires_at } = body;
+        report(onOpen({ itemId, uri, expiresAt: expires_at * 1000 }));
+      }
     },
   });
   /** Always the state of now, because the views are read one after the other. */
