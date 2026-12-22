@@ -64,6 +64,8 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox
       - run: pnpm test
       - run: pnpm test:e2e
+      - run: pnpm release:dry-run
+      - run: pnpm test:e2e:firefox
       # Takes about an hour and a half.
       - run: pnpm test:safety --repeat 20
       - run: pnpm corpus:score --gate
