@@ -17,6 +17,8 @@ export type ErrorCode =
   | "InsecureServer"
   /** The server could not be reached. */
   | "Offline"
+  /** The browser does not let the extension connect to the server. The user has to allow it. */
+  | "AccessNeeded"
   | "ServerError"
   /** The server has ended the session of this device. The vault itself still opens. */
   | "SignInNeeded"

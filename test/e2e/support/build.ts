@@ -36,9 +36,10 @@ const PAGES = ["menu", "notice", "confirm"];
 
 /**
  * The product's code around a fake vault, a menu without any protection, to test the tests, or
- * only the session with the real cryptographic module.
+ * only the session with the real cryptographic module. `permissions` starts without access to any
+ * site, and has a page that asks for it.
  */
-export type Variant = "protected" | "unprotected" | "session";
+export type Variant = "protected" | "unprotected" | "session" | "permissions";
 const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
   protected: {
     background: "test/e2e/extension/background.ts",
@@ -52,14 +53,37 @@ const ENTRIES: Readonly<Record<Variant, Readonly<Record<string, string>>>> = {
     content: "test/e2e/extension/unprotected/content.ts",
     menu: "test/e2e/extension/unprotected/menu.ts",
   },
+  permissions: {
+    background: "test/e2e/extension/background.ts",
+    content: "test/e2e/extension/content.ts",
+    "webauthn-main": "test/e2e/extension/permissions/webauthn-main.ts",
+    menu: "entrypoints/menu/main.tsx",
+    notice: "entrypoints/notice/main.tsx",
+    controls: "test/e2e/extension/permissions/controls.ts",
+  },
   session: {
     background: "test/e2e/extension/session/background.ts",
     content: "test/e2e/extension/unprotected/content.ts",
   },
 };
 
+function manifestOf(variant: Variant, target: "chrome" | "firefox"): object {
+  if (variant !== "permissions") return MANIFEST;
+  const { content_scripts: _, ...rest } = MANIFEST;
+  const { permissions, optional_host_permissions, browser_specific_settings } = manifest(target);
+  return {
+    ...{ ...rest, permissions, optional_host_permissions, browser_specific_settings },
+    background: target === "chrome" ? rest.background : { scripts: ["background.js"] },
+    web_accessible_resources: manifest(target).web_accessible_resources,
+    action: { default_popup: "controls.html" },
+  };
+}
+
 /** Builds the test extension into a new directory and returns its path. */
-export async function buildExtension(variant: Variant = "protected"): Promise<string> {
+export async function buildExtension(
+  variant: Variant = "protected",
+  target: "chrome" | "firefox" = "chrome",
+): Promise<string> {
   const outDir = await mkdtemp(join(tmpdir(), "pk-e2e-extension-"));
   await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.css`), "")));
   await Promise.all(
@@ -84,6 +108,10 @@ export async function buildExtension(variant: Variant = "protected"): Promise<st
     ),
   );
   await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.html`), page(name))));
-  await writeFile(join(outDir, "manifest.json"), JSON.stringify(MANIFEST));
+  if (variant === "permissions") {
+    await writeFile(join(outDir, "controls.css"), "");
+    await writeFile(join(outDir, "controls.html"), page("controls"));
+  }
+  await writeFile(join(outDir, "manifest.json"), JSON.stringify(manifestOf(variant, target)));
   return outDir;
 }

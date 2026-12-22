@@ -4,8 +4,9 @@ import type { FillOutcome } from "@/src/protocol/messages.ts";
 import { type ClientPort, createRouter, type Handlers } from "@/src/protocol/router.ts";
 import type { ContentSender } from "@/src/protocol/sender.ts";
 import { type AutofillVault, createAutofill, type NewLogin } from "@/src/vault/autofill.ts";
-import { listenToBrowser, wakeAt, wakeTab, windowConfirmations } from "@/src/vault/browser.ts";
+import { listenToBrowser, wakeAt, windowConfirmations } from "@/src/vault/browser.ts";
 import { createGeneratorHistory } from "@/src/vault/generator-history.ts";
+import { createPageScripts } from "@/src/vault/page-scripts.ts";
 import { createSiteSettings } from "@/src/vault/site-settings.ts";
 import { createItems } from "./items.ts";
 
@@ -194,8 +195,15 @@ const history = createGeneratorHistory({ ...sealer, area: local, now: () => Date
 const sites = createSiteSettings({ ...sealer, area: local });
 const confirmations = windowConfirmations();
 
+const scripts = createPageScripts({
+  ...{ browser, target: "chrome", onChanged: () => {} },
+  onError: (error) => console.error(error),
+});
+// The other tests have the content script in their manifest. Firefox says null when there is none.
+if (!browser.runtime.getManifest().content_scripts) scripts.listen();
+
 const autofill = createAutofill({
-  ...{ vault, sites, history, session, wakeAt, wake: wakeTab },
+  ...{ vault, sites, history, session, wakeAt, wake: scripts.wake },
   settings: async () => ({
     ...{ inlineMenu: harness.menu, accessibleMenu: harness.accessible },
     ...{ continueSignIn: harness.continueSignIn, copyTotpAfterFill: harness.copyTotpAfterFill },

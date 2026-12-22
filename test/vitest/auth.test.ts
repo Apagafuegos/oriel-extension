@@ -36,6 +36,7 @@ afterEach(async () => {
 function createProfile() {
   const local = memoryArea();
   const fake = withFakeSignIn(core, KEY);
+  const canReach = vi.fn(async (_: string) => true);
   const onReplaced = vi.fn(async () => {});
   function wake() {
     const session = createSession<Core>({
@@ -45,7 +46,7 @@ function createProfile() {
       keys: { get: async () => undefined, set: async () => {}, delete: async () => {} },
     });
     const account = createAccount({
-      ...{ loadCore: async () => fake.core, session, area: local, onReplaced },
+      ...{ loadCore: async () => fake.core, session, area: local, onReplaced, canReach },
       ...{ now: () => Date.now(), device: { name: "Test browser", platform: "chrome" } },
     });
     const signIn = (change: object = {}) =>
@@ -53,7 +54,7 @@ function createProfile() {
     const sync = () => account.request({ method: "GET", path: "/api/v1/sync", reply: anything });
     return { session, account, signIn, sync };
   }
-  return { local, fake, onReplaced, wake };
+  return { local, fake, onReplaced, canReach, wake };
 }
 
 const wrong = { code: "AuthenticationFailed" };
@@ -115,6 +116,14 @@ describe("signing in", () => {
     await expect(signIn()).rejects.toMatchObject(wrong);
     expect(await session.isLocked()).toBe(true);
     expect(profile.local.text()).toBe("[]");
+  });
+
+  it("says when the browser does not allow the connection", async () => {
+    const profile = createProfile();
+    profile.canReach.mockResolvedValue(false);
+    await expect(profile.wake().signIn()).rejects.toMatchObject({ code: "AccessNeeded" });
+    expect(profile.canReach).toHaveBeenCalledWith(server.url);
+    expect(server.requests).toEqual([]);
   });
 
   it("drops the handles when the server fails in the middle", async () => {

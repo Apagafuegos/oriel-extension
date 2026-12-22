@@ -50,7 +50,8 @@ it.skipIf(url === undefined)(
     });
     const account = createAccount({
       ...{ loadCore: async () => core, session, area: memoryArea(), now },
-      ...{ onReplaced: async () => {}, device: { name: "Test", platform: "chrome" } },
+      ...{ canReach: async () => true, onReplaced: async () => {} },
+      ...{ device: { name: "Test", platform: "chrome" } },
     });
     const signIn = (password: string) =>
       account.signIn({ serverUrl: url as string, email, password });

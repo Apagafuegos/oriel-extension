@@ -82,6 +82,8 @@ export interface AccountOptions {
   /** `storage.local` */
   readonly area: StorageArea;
   readonly now: () => number;
+  /** Whether the browser allows a connection to a server. */
+  readonly canReach: (server: string) => Promise<boolean>;
   /** How the server lists this device. */
   readonly device: { readonly name: string; readonly platform: string };
   /**
@@ -99,7 +101,7 @@ const delayAfter = (failures: number) =>
   failures < FREE_ATTEMPTS ? 0 : Math.min(2 ** (failures - FREE_ATTEMPTS) * 1000, MAX_DELAY_MS);
 
 export function createAccount(options: AccountOptions) {
-  const { loadCore, session, area, now, device, onReplaced } = options;
+  const { loadCore, session, area, now, device, canReach, onReplaced } = options;
   /** One password at a time, so that parallel attempts are delayed too. */
   const enqueue = createQueue();
   let pending: SecondFactor | null = null;
@@ -115,6 +117,8 @@ export function createAccount(options: AccountOptions) {
     return parsed.success ? parsed.output : null;
   }
   async function send<S extends v.GenericSchema>(net: Net, request: NetRequest<S>) {
+    // A refused connection looks like a server that is down, which the user cannot do much about.
+    if (!(await canReach(net.server))) throw new ProtocolError("AccessNeeded");
     try {
       const reply = await net.request(request);
       isOffline = false;

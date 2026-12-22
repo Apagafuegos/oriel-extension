@@ -48,6 +48,8 @@ export function createNet(server: string) {
   }
 
   return {
+    server,
+
     async request<Schema extends v.GenericSchema>(
       request: NetRequest<Schema>,
     ): Promise<v.InferOutput<Schema>> {
