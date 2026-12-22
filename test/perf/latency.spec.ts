@@ -214,12 +214,14 @@ test("focus to menu, warm", async ({ product, page, pages, url }) => {
     await page.goto("about:blank");
     await page.goto(url(HOST, "/"));
     // Open once, so that the second focus has to use a freshly prepared frame.
-    await waitForMenuFrame(page);
+    const old = await waitForMenuFrame(page);
     await page.locator("[name=user]").click();
     await waitForOptions(page);
     // A plain button is no field, so the menu closes and a new spare frame is prepared.
     await page.locator("#elsewhere").focus();
     await menuClosed(page);
+    // The driver hears a little later that the old frame is gone.
+    await until(async () => old.isDetached(), Boolean);
     const frame = await waitForMenuFrame(page);
     const marks = await measureFocus(page, frame, () => page.locator("[name=user]").click());
     samples.push(Math.max(marks.visible, marks.painted) - marks.focusin);
