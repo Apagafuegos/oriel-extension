@@ -89,6 +89,14 @@ const ERRORS: Partial<Record<ErrorCode, () => string>> = {
   AuthenticationFailed: () => t("unlock.wrongPassword"),
   Offline: () => t("error.offline"),
   SignInNeeded: () => t("error.sessionExpired"),
+  TooManyAttempts: () => t("account.tooMany"),
+  AccessNeeded: () => t("setup.accessNeeded"),
+  WeakPassword: () => t("account.weak"),
+  AccountExists: () => t("account.exists"),
+  RegistrationClosed: () => t("account.closed"),
+  PasswordUncertain: () => t("account.uncertain"),
+  WrongCode: () => t("setup.wrongCode"),
+  ConfirmationExpired: () => t("twoStep.expired"),
 };
 /** What to tell the user about a request that failed. */
 export const errorText = (code: ErrorCode): string => ERRORS[code]?.() ?? t("popup.failed");

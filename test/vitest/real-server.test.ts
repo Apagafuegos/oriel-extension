@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import * as v from "valibot";
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createAccount } from "../../src/vault/account.ts";
 import type { CacheChange } from "../../src/vault/cache.ts";
 import type { Core } from "../../src/vault/core.ts";
-import { createNet } from "../../src/vault/net.ts";
 import { itemSchema } from "../../src/vault/records.ts";
 import { createSession } from "../../src/vault/session.ts";
 import { createSync } from "../../src/vault/sync.ts";
@@ -17,49 +16,58 @@ import { loadCore, loadPasswordCore } from "./support/core.ts";
 
 const url = process.env["PK_SERVER_URL"];
 const PASSWORD = "correct horse battery staple";
+const NEXT = "velvet anchor mosaic thunder";
 const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
-const message = v.object({ message: v.string() });
 
-async function register(core: Core, email: string): Promise<void> {
-  const net = createNet(url as string);
-  const post = <S extends v.GenericSchema>(step: string, body: object, reply: S) =>
-    net.request({ method: "POST", path: `/api/v1/auth/register/${step}`, body, reply });
-  const start = await core.opaque_register_start(email, PASSWORD, core.default_kdf_params());
-  const answer = await post("start", { email, message: toBase64(start.message) }, message);
-  const done = await core.opaque_register_finish(
-    start.handle,
-    new Uint8Array(Buffer.from(answer.message, "base64")),
-  );
-  const { account_wrap, public_xwing, public_ed25519, public_mldsa65 } = done;
-  const keys = { account_wrap, public_xwing, public_ed25519, public_mldsa65 };
-  const encoded = Object.entries(keys).map(([name, bytes]) => [name, toBase64(bytes)]);
-  const body = { email, message: toBase64(done.message), ...Object.fromEntries(encoded) };
-  await post("finish", body, v.object({ user_id: v.string() }));
-  core.lock(done.session);
+// Every request comes from another address, because the server only answers a few in a minute.
+// It believes this with PK_TRUSTED_PROXIES=127.0.0.1/32.
+const SECRETS = new RegExp([PASSWORD, NEXT].flatMap((it) => [it, btoa(it)]).join("|"));
+const actualFetch = globalThis.fetch;
+let address = 0;
+beforeAll(() => {
+  vi.stubGlobal("fetch", (target: URL, init: RequestInit) => {
+    // The one thing that must never leave this device.
+    expect(String(init.body)).not.toMatch(SECRETS);
+    const headers = new Headers(init.headers);
+    address += 1;
+    headers.set("x-forwarded-for", `10.1.${address >> 8}.${address & 255}`);
+    return actualFetch(target, { ...init, headers });
+  });
+});
+afterAll(() => vi.unstubAllGlobals());
+
+/** A browser profile with its own device. */
+async function createProfile(email: string, now = () => Date.now()) {
+  const core = await loadCore();
+  const session = createSession<Core>({
+    ...{ area: memoryArea(), now, idleMs: async () => 3_600_000 },
+    ...{ loadCore: async () => core, wakeAt: () => {} },
+    ...{ onLocked: async () => {}, onUnlocked: async () => {} },
+    keys: { get: async () => undefined, set: async () => {}, delete: async () => {} },
+  });
+  const account = createAccount({
+    ...{ loadPasswordCore, session, area: memoryArea(), now },
+    ...{ canReach: async () => true, onReplaced: async () => {}, onSignedOut: async () => {} },
+    device: async () => ({ name: "Test", platform: "chrome" }),
+  });
+  const credentials = (password: string) => ({ serverUrl: url as string, email, password });
+  return {
+    ...{ core, session, account },
+    signIn: (password: string) => account.signIn(credentials(password)),
+    register: (password: string) => account.register(credentials(password)),
+    sync: () => account.request({ method: "GET", path: "/api/v1/sync", reply: v.unknown() }),
+  };
 }
 
 it.skipIf(url === undefined)(
   "signs in, renews its tokens and unlocks",
   async () => {
-    const core = await loadCore();
     const email = `${randomUUID()}@pk.test`;
-    await register(core, email);
     let shift = 0;
-    const now = () => Date.now() + shift;
-    const session = createSession<Core>({
-      ...{ area: memoryArea(), now, idleMs: async () => 3_600_000 },
-      ...{ loadCore: async () => core, wakeAt: () => {} },
-      ...{ onLocked: async () => {}, onUnlocked: async () => {} },
-      keys: { get: async () => undefined, set: async () => {}, delete: async () => {} },
-    });
-    const account = createAccount({
-      ...{ loadPasswordCore, session, area: memoryArea(), now },
-      ...{ canReach: async () => true, onReplaced: async () => {} },
-      ...{ device: { name: "Test", platform: "chrome" } },
-    });
-    const signIn = (password: string) =>
-      account.signIn({ serverUrl: url as string, email, password });
-    const sync = () => account.request({ method: "GET", path: "/api/v1/sync", reply: v.unknown() });
+    const profile = await createProfile(email, () => Date.now() + shift);
+    const { session, account, signIn, sync } = profile;
+    await profile.register(PASSWORD);
+    await expect(profile.register(PASSWORD)).rejects.toMatchObject({ code: "AccountExists" });
 
     await expect(signIn("wrong")).rejects.toMatchObject({ code: "AuthenticationFailed" });
     expect(await signIn(PASSWORD)).toBe("done");
@@ -114,6 +122,93 @@ it.skipIf(url === undefined)(
     } finally {
       live.stop();
     }
+  },
+  60_000,
+);
+
+it.skipIf(url === undefined)(
+  "changes the password, and signs the other devices out",
+  async () => {
+    const email = `${randomUUID()}@pk.test`;
+    const [first, second] = [await createProfile(email), await createProfile(email)];
+    await first.register(PASSWORD);
+    expect(await second.signIn(PASSWORD)).toBe("done");
+    const ciphertext = await first.session.run((core, handle, id) =>
+      core.encrypt_item(handle, "text", id, "a", "item"),
+    );
+    const change = (password: string, next: string) =>
+      first.account.changePassword({ password, next });
+    await expect(change(PASSWORD, "password")).rejects.toMatchObject({ code: "WeakPassword" });
+    await expect(change("wrong", NEXT)).rejects.toMatchObject({ code: "AuthenticationFailed" });
+    await change(PASSWORD, NEXT);
+    await first.sync();
+
+    // The new one opens the same vault on this device.
+    await first.session.lock();
+    await expect(first.account.unlock(PASSWORD)).rejects.toThrow();
+    await first.account.unlock(NEXT);
+    const read = first.session.run((core, handle, id) =>
+      core.decrypt_text(handle, ciphertext, id, "a", "item"),
+    );
+    expect(await read).toBe("text");
+    await first.sync();
+
+    await expect(second.sync()).rejects.toMatchObject({ code: "SignInNeeded" });
+    await expect.poll(async () => (await second.account.state()).isSignedOut).toBe(true);
+    await expect(second.signIn(PASSWORD)).rejects.toMatchObject({ code: "AuthenticationFailed" });
+    expect(await second.signIn(NEXT)).toBe("done");
+    const readElsewhere = second.session.run((core, handle, id) =>
+      core.decrypt_text(handle, ciphertext, id, "a", "item"),
+    );
+    expect(await readElsewhere).toBe("text");
+  },
+  60_000,
+);
+
+it.skipIf(url === undefined)(
+  "turns the second step on and off, and signs devices out",
+  async () => {
+    const email = `${randomUUID()}@pk.test`;
+    const [first, second] = [await createProfile(email), await createProfile(email)];
+    const { account, core } = first;
+    await first.register(PASSWORD);
+    expect(await account.twoStep()).toEqual({ isOn: false, codesLeft: 0 });
+    const { key, uri, proof } = await account.startTwoStep(PASSWORD);
+    const code = (): string =>
+      JSON.parse(core.totp_now(uri, BigInt(Math.floor(Date.now() / 1000)))).code;
+    const enable = (typed: string) => account.enableTwoStep({ key, proof, code: typed });
+    await expect(enable("12345")).rejects.toMatchObject({ code: "WrongCode" });
+    const { codes } = await enable(code());
+    expect(codes).toHaveLength(10);
+    expect(await account.twoStep()).toEqual({ isOn: true, codesLeft: 10 });
+
+    expect(await second.signIn(PASSWORD)).toBe("second-factor");
+    // As somebody may type it.
+    const typed = codes[0]?.toLowerCase() ?? "";
+    await second.account.secondFactor({ method: "recovery-code", code: typed });
+    await second.sync();
+    expect(await account.twoStep()).toEqual({ isOn: true, codesLeft: 9 });
+    const renewed = await account.newRecoveryCodes(PASSWORD);
+    expect(renewed.codes).not.toContain(codes[1]);
+
+    const devices = await account.devices();
+    expect(devices.map(({ name, isCurrent }) => [name, isCurrent]).sort()).toEqual([
+      ["Test", false],
+      ["Test", true],
+    ]);
+    const other = devices.find((it) => !it.isCurrent)?.id ?? "";
+    await account.signOutDevice(other);
+    expect(await account.devices()).toHaveLength(1);
+    await expect(second.sync()).rejects.toMatchObject({ code: "SignInNeeded" });
+    await expect.poll(async () => (await second.account.state()).isSignedOut).toBe(true);
+    expect(await second.session.isLocked()).toBe(true);
+
+    await account.disableTwoStep(PASSWORD);
+    expect(await second.signIn(PASSWORD)).toBe("done");
+    const own = (await account.devices()).find((it) => it.isCurrent)?.id ?? "";
+    await account.signOutDevice(own);
+    expect(await first.session.isLocked()).toBe(true);
+    await expect(account.unlock(PASSWORD)).rejects.toMatchObject({ code: "SignInNeeded" });
   },
   60_000,
 );

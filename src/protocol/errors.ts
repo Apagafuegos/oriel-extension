@@ -24,6 +24,17 @@ export type ErrorCode =
   | "SignInNeeded"
   /** The previous account has changes that its server never got. */
   | "UnsavedChanges"
+  /** There is an account with this email already. */
+  | "AccountExists"
+  /** The server takes no new accounts. */
+  | "RegistrationClosed"
+  /** Too easy to guess for a master password. */
+  | "WeakPassword"
+  /** The answer to a password change got lost, so either password may be the right one. */
+  | "PasswordUncertain"
+  | "WrongCode"
+  /** The user confirmed the password too long ago. */
+  | "ConfirmationExpired"
   /** The item wants the user to confirm who they are first. */
   | "ConfirmationNeeded"
   | "NotFound"

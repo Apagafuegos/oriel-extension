@@ -2,7 +2,7 @@
 
 Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-9 of `p4-browser-extension` design.md section 12. The Backend Master agreed to all nine. None was refused, so no fallback is in use.
 
-"Agreed" means the name, direction and semantics are fixed. "Provider state" is that of `pk-core` v0.3.0 on 2026-12-23 and `pk-server` `f5754d8` on 2026-12-21. Neither repository has tracker issues, so rows reference OpenSpec tasks. "CWB" is the change `complete-wasm-bindings`.
+"Agreed" means the name, direction and semantics are fixed. "Provider state" is that of `pk-core` v0.4.0 and `pk-server` with the account interface, both of 2026-12-23. Neither repository has tracker issues, so rows reference OpenSpec tasks. "CWB" is the change `complete-wasm-bindings`.
 
 | #    | Provider                        | Agreed | Provider task      | Provider state                          | Unblocks   |
 | ---- | ------------------------------- | ------ | ------------------ | --------------------------------------- | ---------- |
@@ -18,7 +18,7 @@ Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-9 of `p
 
 ## Versions
 
-- `@pk/core-wasm`: v0.3.0, the file `pk-core-wasm-0.3.0.tgz` of the `pk-core` release, SHA-256 `5ea3620f0ed4d62823d98fdcf5a50be23af4c4951f91f26c1a0fcdfd7e13c708`. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
+- `@pk/core-wasm`: v0.4.0, the file `pk-core-wasm-0.4.0.tgz` of the `pk-core` release, SHA-256 `9ed177eb30296c26b47da222f8aee491fe50040fe70942f9f1d519760212cfe8`. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
 - `pk-ipc-proto`: every message carries `v: u16`. This document describes `v = 1`. Fields are only added within a version.
 - `pk-server`: the path prefix `/api/v1` is the version.
 - Binary values cross the WASM boundary as `Uint8Array`. Unix times in seconds and milliseconds cross as `bigint`. Sessions, logins, identities and connections are numeric handles that are never reused.
@@ -60,6 +60,8 @@ opaque_login_confirm(step, message4): Promise<number>              // login hand
 unlock_with_account_wrap(login, account_wrap): Promise<number>     // session handle
 create_unlock_record(session, account_id, device_id, password, kdf_params): Promise<Uint8Array>
 unlock_with_password(account_id, device_id, password, record): Promise<number>
+opaque_password_change_finish(step, message2, session): Promise<PasswordChange>
+strength(password, user_inputs_json): string                       // { score: 0 to 4, … }
 ```
 
 - Get `kdf_params` from `POST /api/v1/auth/kdf-params` before every online login, and never assume `default_kdf_params`, which is for registration. The server also answers for unknown accounts, with made-up parameters, and refuses a login that uses others.
@@ -69,7 +71,26 @@ unlock_with_password(account_id, device_id, password, record): Promise<number>
 - A wrong password and an unknown account both fail with `authentication failed`.
 - The account ID of the module is the email address, trimmed and with ASCII letters in lower case, as the server does it. Records of the vault are bound to the `user_id` of the server instead, see below.
 - The server accepts each refresh token once and ends the session of the device when it sees one again. If the answer to a refresh is lost, the user has to sign in again. A short period in which `pk-server` repeats its last answer would avoid that.
-- `Registration.wrapped_keypair` has no place in the `pk-server` API yet. `p2` has to add one before registration can ship.
+- `POST /api/v1/auth/register/finish` takes everything of `Registration` except `session`, also `wrapped_keypair`. Lock `session` and sign in normally afterwards.
+- A password change starts with `opaque_register_start` for the new password. `opaque_password_change_finish` wraps the vault key of `session` for it, and the key itself stays the same.
+
+**Account interface of `pk-server`**, below `/api/v1/account`, with an access token:
+
+| Request                               | Body                               | Answer                                          |
+| ------------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| `GET /`                               |                                    | `kdf_params`, `two_step` (`null` or codes left) |
+| `POST /reauth/start`                  | `message`                          | `login_id`, `message`                           |
+| `POST /reauth/finish`                 | `login_id`, `message`              | `confirmed_message`, `proof`                    |
+| `POST /password/start`                | `message`                          | `message`                                       |
+| `POST /password/finish`               | `proof`, `message`, `account_wrap` | New tokens. All other devices are signed out    |
+| `POST /mfa/totp/setup`                | `proof`                            | `secret`, `uri`. Nothing is stored yet          |
+| `POST /mfa/totp/enable`               | `proof`, `secret`, `code`          | `recovery_codes`                                |
+| `POST /mfa/recovery-codes`            | `proof`                            | `recovery_codes`                                |
+| `POST /mfa/disable`                   | `proof`                            | `{}`                                            |
+| `GET /devices`, `DELETE /devices/:id` |                                    | `devices`, `{}`                                 |
+
+- `proof` is valid for 5 minutes. After that, the server refuses it with the reason `proof_expired`.
+- `error.details.reason` tells why something was refused: `wrong_password`, `wrong_code`, `proof_expired`, `account_already_exists`, `registration_closed`, `two_step_already_on`, `two_step_already_off`. A refresh with the reason `device_revoked` means that this device was signed out.
 
 ## CR-3, CR-8 and CR-9 Desktop bridge endpoint
 

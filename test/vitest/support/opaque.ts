@@ -37,6 +37,11 @@ export function withFakeSignIn(core: Core, key: Uint8Array) {
       if (text(confirmation) !== "confirmed") throw new Error("authentication failed");
       return keep("login");
     },
+    opaque_register_start: async (email, password) => step(keep(password), email),
+    async opaque_password_change_finish(state) {
+      const change = { message: bytes(take(state)), account_wrap: bytes("wrap"), free: () => {} };
+      return change as Awaited<ReturnType<Core["opaque_password_change_finish"]>>;
+    },
     opaque_cancel: (handle) => handles.delete(handle),
     async unlock_with_account_wrap(login, wrap) {
       take(login);

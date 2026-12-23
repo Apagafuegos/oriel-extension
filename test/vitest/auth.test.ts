@@ -44,6 +44,7 @@ function createProfile() {
   const fake = withFakeSignIn(other, KEY);
   const canReach = vi.fn(async (_: string) => true);
   const onReplaced = vi.fn(async () => {});
+  const onSignedOut = vi.fn(async () => {});
   function wake() {
     const session = createSession<Core>({
       ...{ area: memoryArea(), now: () => Date.now(), idleMs: async () => 60 * MINUTE },
@@ -53,14 +54,15 @@ function createProfile() {
     });
     const account = createAccount({
       ...{ loadPasswordCore: async () => fake.core, session, area: local, onReplaced, canReach },
-      ...{ now: () => Date.now(), device: { name: "Test browser", platform: "chrome" } },
+      ...{ now: () => Date.now(), onSignedOut },
+      device: async () => ({ name: "Test browser", platform: "chrome" }),
     });
     const signIn = (change: object = {}) =>
       account.signIn({ serverUrl: server.url, email: user.email, password: PASSWORD, ...change });
     const sync = () => account.request({ method: "GET", path: "/api/v1/sync", reply: anything });
     return { session, account, signIn, sync };
   }
-  return { local, fake, onReplaced, canReach, wake };
+  return { local, fake, onReplaced, onSignedOut, canReach, wake };
 }
 
 const wrong = { code: "AuthenticationFailed" };
@@ -358,6 +360,115 @@ describe("the password of the open vault", () => {
       await expect(account.check(password)).rejects.toMatchObject({ code: "VaultLocked" });
     }
     expect((await account.state()).retryAt).toBeNull();
+  });
+});
+
+describe("the account", () => {
+  const NEXT = "velvet anchor mosaic thunder";
+  const finish = "/api/v1/account/password/finish";
+  const change = (password = PASSWORD, next = NEXT) => ({ password, next });
+
+  it("changes the password on the server and on this device", async () => {
+    const profile = createProfile();
+    const { account, session, signIn, sync } = profile.wake();
+    await signIn();
+    await account.changePassword(change());
+    expect(user.password).toBe(NEXT);
+    expect(profile.fake.open()).toBe(0);
+    await sync();
+    expect(server.count(refresh)).toBe(0);
+    await session.lock();
+    await expect(account.unlock(PASSWORD)).rejects.toMatchObject(wrong);
+    await account.unlock(NEXT);
+  });
+
+  it("refuses a weak password before it asks the server", async () => {
+    const { account, signIn } = createProfile().wake();
+    await signIn();
+    const before = server.requests.length;
+    for (const next of ["password", "jane@pk.test", "Jane2026!"]) {
+      await expect(account.changePassword(change(PASSWORD, next))).rejects.toMatchObject({
+        code: "WeakPassword",
+      });
+    }
+    const created = { serverUrl: server.url, email: "new@pk.test", password: "password" };
+    await expect(account.register(created)).rejects.toMatchObject({ code: "WeakPassword" });
+    expect(server.requests).toHaveLength(before);
+  });
+
+  it("says when the answer to a change got lost, and lets either password in", async () => {
+    const { account, signIn, sync } = createProfile().wake();
+    await signIn();
+    server.state.overrides.set(finish, (usual) => {
+      usual();
+      return "disconnect";
+    });
+    const uncertain = { code: "PasswordUncertain" };
+    await expect(account.changePassword(change())).rejects.toMatchObject(uncertain);
+    // This device still opens with the old one, until the user signs in with the new one.
+    await account.unlock(PASSWORD);
+    server.state.isRevoked = true;
+    await expect(sync()).rejects.toMatchObject({ code: "SignInNeeded" });
+    server.state.isRevoked = false;
+    await signIn({ password: NEXT });
+    await account.unlock(NEXT);
+  });
+
+  it("changes nothing here when the server clearly refuses", async () => {
+    const { account, signIn, sync } = createProfile().wake();
+    await signIn();
+    server.state.overrides.set(finish, () => ({
+      ...{ status: 403, body: { error: { details: { reason: "proof_expired" } } } },
+    }));
+    const expired = { code: "ConfirmationExpired" };
+    await expect(account.changePassword(change())).rejects.toMatchObject(expired);
+    await account.unlock(PASSWORD);
+    await sync();
+  });
+
+  it("delays wrong passwords like the vault does, but not failures of the network", async () => {
+    const { account, signIn } = createProfile().wake();
+    await signIn();
+    server.state.overrides.set("/api/v1/account/reauth/start", () => "disconnect");
+    for (let count = 0; count < 4; count++) {
+      await expect(account.startTwoStep(PASSWORD)).rejects.toMatchObject({ code: "Offline" });
+    }
+    server.state.overrides.clear();
+    for (let count = 0; count < 3; count++) {
+      await expect(account.startTwoStep("wrong")).rejects.toMatchObject(wrong);
+    }
+    const tooMany = { code: "TooManyAttempts" };
+    await expect(account.startTwoStep(PASSWORD)).rejects.toMatchObject(tooMany);
+    await expect(account.unlock(PASSWORD)).rejects.toMatchObject(tooMany);
+  });
+
+  it("can no longer be opened here after another device has signed this one out", async () => {
+    const profile = createProfile();
+    const { account, session, signIn, sync } = profile.wake();
+    await signIn();
+    server.state.isSignedOut = true;
+    await expect(sync()).rejects.toMatchObject({ code: "SignInNeeded" });
+    await expect.poll(() => profile.onSignedOut.mock.calls.length).toBe(1);
+    expect(await session.isLocked()).toBe(true);
+    expect(await account.state()).toMatchObject({ isSignedOut: true, signInNeeded: false });
+    await expect(profile.wake().account.unlock(PASSWORD)).rejects.toMatchObject({
+      code: "SignInNeeded",
+    });
+    expect(await account.remembered()).toMatchObject({ email: user.email, unlockRecord: null });
+
+    // The same account finds what is still here.
+    server.state.isSignedOut = false;
+    await signIn();
+    expect(profile.onReplaced).not.toHaveBeenCalled();
+    expect(await account.state()).toMatchObject({ isSignedOut: false });
+  });
+
+  it("says when there is one with this email already", async () => {
+    const profile = createProfile();
+    const { account } = profile.wake();
+    const created = { serverUrl: server.url, email: user.email, password: NEXT };
+    await expect(account.register(created)).rejects.toMatchObject({ code: "AccountExists" });
+    expect(profile.fake.open()).toBe(0);
   });
 });
 

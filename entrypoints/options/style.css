@@ -24,3 +24,60 @@
   font-weight: var(--pk-typography-title-font-weight);
   list-style: none;
 }
+/* A form within a section, which already has the space around it. */
+.fields {
+  display: grid;
+  gap: var(--pk-space-x4);
+}
+.page section .form {
+  padding: 0;
+}
+.fields > .error:empty,
+.status:empty,
+.field > .error:empty {
+  display: none;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-x2);
+}
+/* Black on white in every theme, because not every app reads it the other way round. */
+.qr {
+  width: 200px;
+  height: 200px;
+  border-radius: var(--pk-radius-md);
+  background: #fff;
+  fill: #000;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(15ch, 34%), 1fr));
+  gap: var(--pk-space-x2) var(--pk-space-x4);
+  padding: var(--pk-space-x3);
+  border-radius: var(--pk-radius-md);
+  background: var(--pk-color-surface-subtle);
+  font-family: var(--pk-typography-secret-font-family, monospace);
+  list-style: none;
+}
+.devices {
+  display: grid;
+  gap: var(--pk-space-x4);
+  padding: 0;
+  list-style: none;
+}
+.devices > li {
+  display: grid;
+  gap: var(--pk-space-x3);
+}
+.device {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-x3);
+}
+.device-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -84,7 +84,7 @@ input[type="range"] {
 
 .button {
   min-height: 36px;
-  padding: 0 var(--pk-space-x4);
+  padding: var(--pk-space-x1) var(--pk-space-x4);
   border: var(--pk-stroke-thin) solid var(--pk-color-border-control);
   border-radius: var(--pk-radius-md);
   background: transparent;
@@ -183,6 +183,7 @@ textarea.input {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--pk-space-x2);
 }

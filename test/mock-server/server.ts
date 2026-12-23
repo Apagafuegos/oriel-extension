@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 
 export interface MockUser {
   readonly email: string;
-  readonly password: string;
+  password: string;
   readonly accountWrap: string;
   readonly kdfParams: string;
   /** Codes that are still valid. Without this, no second factor is needed. */
@@ -47,6 +47,8 @@ export async function startMockServer(user: MockUser) {
     access: "",
     lifetime: 900,
     isRevoked: false,
+    /** Another device has signed this one out. */
+    isSignedOut: false,
     /** Answers requests to a path in its own way. Without `usual()`, the request has no effect. */
     overrides: new Map<string, (usual: () => Answer) => Answer | "disconnect">(),
   };
@@ -65,6 +67,7 @@ export async function startMockServer(user: MockUser) {
     ...{ user_id: userId, device_id: deviceId, account_wrap: user.accountWrap },
     ...issue(),
   });
+  const refused = (status: number, reason: string) => failure(status, "refused", { reason });
   const unauthorized = () => failure(401, "unauthorized");
 
   const routes: Record<string, Route> = {
@@ -102,15 +105,46 @@ export async function startMockServer(user: MockUser) {
     "POST /api/v1/auth/token/refresh": ({ refresh_token }) => {
       const wasUsed = refreshTokens.get(refresh_token);
       if (wasUsed === true) state.isRevoked = true;
+      if (state.isSignedOut) return refused(401, "device_revoked");
       if (wasUsed !== false || state.isRevoked) return unauthorized();
       refreshTokens.set(refresh_token, true);
       return { body: { ...issue(), generation: 2 } };
     },
+    "POST /api/v1/auth/register/start": ({ email }) =>
+      email === user.email
+        ? refused(409, "account_already_exists")
+        : { body: { message: encode("registering") } },
   };
+  let reauth = "";
+  const PROOF = "proof";
+  /** For requests that change the account. */
+  const withProof =
+    (use: Route): Route =>
+    (body, request) =>
+      body.proof === PROOF ? use(body, request) : refused(403, "proof_expired");
   /** Routes that need an access token. */
   const vault: Record<string, Route> = {
     "GET /api/v1/sync": () => ({
       body: { items: [], folders: [], latest_revision: 0, has_more: false },
+    }),
+    "GET /api/v1/account": () => ({
+      body: {
+        ...{ email: user.email, kdf_params: user.kdfParams },
+        two_step: user.codes === undefined ? null : { recovery_codes_remaining: 8 },
+      },
+    }),
+    "POST /api/v1/account/reauth/start": () => {
+      reauth = randomUUID();
+      return { body: { login_id: randomUUID(), message: encode(reauth) } };
+    },
+    "POST /api/v1/account/reauth/finish": ({ message }) =>
+      decode(message) === `${reauth}:${user.password}`
+        ? { body: { confirmed_message: encode("confirmed"), proof: PROOF, expires_in_secs: 300 } }
+        : refused(403, "wrong_password"),
+    "POST /api/v1/account/password/start": () => ({ body: { message: encode("changing") } }),
+    "POST /api/v1/account/password/finish": withProof(({ message }) => {
+      user.password = decode(message);
+      return { body: issue() };
     }),
   };
 
@@ -122,7 +156,9 @@ export async function startMockServer(user: MockUser) {
     const route = vault[name];
     if (!route) return failure(404, "not_found");
     const isAllowed = request.headers.authorization === `Bearer ${state.access}`;
-    return isAllowed && !state.isRevoked ? route(body, request) : unauthorized();
+    return isAllowed && !state.isRevoked && !state.isSignedOut
+      ? route(body, request)
+      : unauthorized();
   }
 
   const http = createServer(async (incoming, response) => {

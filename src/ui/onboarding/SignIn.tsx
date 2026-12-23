@@ -8,6 +8,7 @@ export interface SignInProps {
   readonly server: string;
   readonly initialEmail: string;
   readonly onBack: () => void;
+  readonly onCreate: (email: string) => void;
   readonly onNext: (next: "second-factor" | "done") => void;
 }
 
@@ -110,7 +111,19 @@ export function SignIn(props: SignInProps): JSX.Element {
       <button type="submit" class="button primary" disabled={isBusy()}>
         {isBusy() ? t("setup.signingIn") : t("setup.signIn")}
       </button>
-      <Show when={canDiscard()}>
+      <Show
+        when={canDiscard()}
+        fallback={
+          <button
+            type="button"
+            class="button"
+            disabled={isBusy()}
+            onClick={() => props.onCreate(email())}
+          >
+            {t("account.create")}
+          </button>
+        }
+      >
         <button type="button" class="button danger" onClick={() => void attempt(true)}>
           {t("setup.discard")}
         </button>

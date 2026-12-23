@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import { loadTexts, t } from "@/src/ui/i18n.ts";
+import { CreateAccount } from "@/src/ui/onboarding/CreateAccount.tsx";
 import { Permissions } from "@/src/ui/onboarding/Permissions.tsx";
 import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
 import { Server } from "@/src/ui/onboarding/Server.tsx";
@@ -107,11 +108,92 @@ function signIn(answers: Answers, initialEmail = "jane@example.com") {
       server="https://vault.example.com"
       initialEmail={initialEmail}
       onBack={() => {}}
+      onCreate={(email) => next.push(`create ${email}`)}
       onNext={(value) => next.push(value)}
     />
   ));
   return { host, fake, next };
 }
+
+describe("onboarding: create an account", () => {
+  const PASSWORD = "velvet anchor mosaic thunder";
+  function create(answers: Answers) {
+    const fake = fakeClient(answers);
+    const done: number[] = [];
+    const host = mount(() => (
+      <CreateAccount
+        client={fake.client}
+        server="https://vault.example.com"
+        initialEmail="jane@example.com"
+        onBack={() => {}}
+        onDone={() => done.push(1)}
+      />
+    ));
+    const type = async (first: string, second: string) => {
+      await userEvent.fill(field<HTMLInputElement>(host, t("unlock.masterPassword")), first);
+      await userEvent.fill(field<HTMLInputElement>(host, t("account.repeat")), second);
+    };
+    return { host, fake, done, type };
+  }
+
+  it("is offered next to signing in, and keeps the email", () => {
+    const { host, next } = signIn({});
+    clickText(host, t("account.create"));
+    expect(next).toEqual(["create jane@example.com"]);
+  });
+
+  it("wants the same password twice", async () => {
+    const { host, fake, done, type } = create({ "auth/register": () => null });
+    await type(PASSWORD, "velvet");
+    clickText(host, t("account.create"));
+    expect(host.textContent).toContain(t("account.mismatch"));
+    expect(fake.sent).toEqual([]);
+    await expectAccessible(host);
+    await type(PASSWORD, PASSWORD);
+    expect(host.textContent).not.toContain(t("account.mismatch"));
+    clickText(host, t("account.create"));
+    await expect.poll(() => done).toEqual([1]);
+    expect(fake.payloads("auth/register")).toEqual([
+      { serverUrl: "https://vault.example.com", email: "jane@example.com", password: PASSWORD },
+    ]);
+  });
+
+  it("wants an email address", async () => {
+    const { host, fake, type } = create({});
+    await userEvent.fill(field<HTMLInputElement>(host, t("setup.email")), "jane");
+    await type(PASSWORD, PASSWORD);
+    clickText(host, t("account.create"));
+    expect(host.textContent).toContain(t("account.emailNeeded"));
+    expect(fake.sent).toEqual([]);
+  });
+
+  it("signs in to the new account when the changes of the previous one may go", async () => {
+    const { host, fake, done, type } = create({
+      "auth/register": fails("UnsavedChanges"),
+      "auth/sign-in": () => ({ next: "done" }),
+    });
+    await type(PASSWORD, PASSWORD);
+    clickText(host, t("account.create"));
+    await expect.poll(() => host.textContent).toContain(t("setup.unsaved"));
+    clickText(host, t("setup.discard"));
+    await expect.poll(() => done).toEqual([1]);
+    expect(fake.payloads("auth/sign-in")).toMatchObject([{ discardUnsaved: true }]);
+  });
+
+  it("says why it did not work", async () => {
+    for (const [code, text] of [
+      ["WeakPassword", t("account.weak")],
+      ["AccountExists", t("account.exists")],
+      ["RegistrationClosed", t("account.closed")],
+    ] as const) {
+      const { host, type } = create({ "auth/register": fails(code) });
+      await type(PASSWORD, PASSWORD);
+      clickText(host, t("account.create"));
+      await expect.poll(() => host.textContent).toContain(text);
+      unmount();
+    }
+  });
+});
 
 describe("onboarding: sign in", () => {
   it("sends the email and the password, and empties the password on success", async () => {

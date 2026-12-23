@@ -30,6 +30,7 @@ import { createCache } from "@/src/vault/cache.ts";
 import { createClipboard } from "@/src/vault/clipboard.ts";
 import { offscreenClipboard, pageClipboard } from "@/src/vault/clipboard-device.ts";
 import { type Core, loadCore, loadPasswordCore } from "@/src/vault/core.ts";
+import { deviceName } from "@/src/vault/device-name.ts";
 import { generate } from "@/src/vault/generator.ts";
 import { createGeneratorHistory, GENERATOR_HISTORY } from "@/src/vault/generator-history.ts";
 import { createItems } from "@/src/vault/items.ts";
@@ -115,7 +116,13 @@ export default defineBackground(() => {
     ...{ loadPasswordCore, session, area: storage.local, now: () => Date.now() },
     canReach,
     onConnection: () => void announce().catch(onError),
-    device: { name: "Browser extension", platform: import.meta.env.BROWSER },
+    device: deviceName,
+    stayAwake: () => void runtime.getPlatformInfo(),
+    async onSignedOut() {
+      // Unsent changes stay, encrypted, for the next time that this account signs in here.
+      if ((await cache.queue()).length === 0) await cache.clear();
+      await announce();
+    },
     async onReplaced(discardUnsaved) {
       if (!discardUnsaved && (await cache.queue()).length > 0) {
         throw new ProtocolError("UnsavedChanges");
@@ -295,6 +302,31 @@ export default defineBackground(() => {
         await account.secondFactor(payload);
         return null;
       },
+      "auth/register": async (payload) => {
+        await account.register(payload);
+        return null;
+      },
+      "account/change-password": async (payload) => {
+        await account.changePassword(payload);
+        return null;
+      },
+      "two-step/get": account.twoStep,
+      "two-step/start": ({ password }) => account.startTwoStep(password),
+      "two-step/enable": account.enableTwoStep,
+      "two-step/new-codes": ({ password }) => account.newRecoveryCodes(password),
+      "two-step/disable": async ({ password }) => {
+        await account.disableTwoStep(password);
+        return null;
+      },
+      "devices/list": account.devices,
+      "devices/sign-out": async ({ deviceId }) => {
+        await account.signOutDevice(deviceId);
+        return null;
+      },
+      "clipboard/copy": async ({ text }) => {
+        await clipboard.copy(text);
+        return null;
+      },
       "settings/get": settings.get,
       "settings/update": async (change) => {
         await settings.update(change);
@@ -303,7 +335,7 @@ export default defineBackground(() => {
         return null;
       },
       "account/get": async () => {
-        const it = await account.read();
+        const it = await account.remembered();
         return it && { server: it.server, email: it.email };
       },
       "sites/list": async () => {
