@@ -131,7 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Klembord wissen na",
-    "settings.keepClipboard": "Behouden wat ik elders heb gekopieerd",
+    "settings.onlyOwnClipboard": "Alleen wissen wat ik hier heb gekopieerd",
     "settings.seconds": "{count} s",
     "settings.never": "Nooit",
     "settings.lockWithDesktop": "Samen met de desktop-app vergrendelen",

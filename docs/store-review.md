@@ -43,7 +43,7 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 | Access to the user's server | All               | Sign-in        | Signs in and syncs. The address is the user's own, so the manifest cannot name it                    |
 | Access to all sites         | All               | Only if wanted | Offers logins next to fields, offers to save, and handles passkeys. Everything else works without it |
 | `nativeMessaging`           | All               | Pairing        | Talks to the Password Keeper desktop app                                                             |
-| `clipboardRead`             | Chromium, Firefox | Never so far   | Clears the clipboard only if it still holds what was copied                                          |
+| `clipboardRead`             | Chromium, Firefox | Only if wanted | Keeps what the user copied elsewhere when the clipboard is cleared                                   |
 
 `wasm-unsafe-eval` in the content security policy is needed for the cryptographic module, which is part of the package. No code is loaded from elsewhere.
 
@@ -51,19 +51,24 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 
 - No data goes to the developers. There are no statistics, crash reports or third parties.
 - The only destination is the server that the user names. The vault is encrypted before it is sent. The master password never leaves the device.
-- If the user turns on fills for AI agents, which is off by default, that server also gets an audit entry for each request: the name of the agent, the host, the time and the result. It holds no password. **This entry is not encrypted for the user**, so the form of each store has to be answered with it in mind.
+- That server also gets the email address, a random ID of the device, its name and platform when the user signs in.
+- `privacy-policy.md` has the full list for users.
+- For each request of an AI agent, that server also gets an audit entry: the reference to the login, the time and the result, and as far as they were checked, the name of the agent and the host. Requests come only through the paired desktop app. Fills for agents are off by default, and a request that is refused for that reason leaves an entry too, without a name or a host. It holds no password. **This entry is not encrypted for the user**, so the form of each store has to be answered with it in mind.
 - The desktop app gets messages only after the user has paired it.
 
 ## Question for AMO
 
-`browser_specific_settings.gecko.data_collection_permissions` says `required: ["none"]`. To send before the first listed submission:
+`browser_specific_settings.gecko.data_collection_permissions` says `required: ["none"]`. Mozilla names no address for questions before a submission. The place for them is the [add-ons forum](https://discourse.mozilla.org/c/add-ons), which Mozilla reads. To post there before the first listed submission:
 
+> **Data consent for a password manager that syncs with the user's own server**
+>
 > Our password manager syncs a vault that is encrypted on the device with keys that we and the server never have. The user enters the address of a server that they run themselves. We operate no server and receive nothing.
 >
 > 1. Is `data_collection_permissions: { required: ["none"] }` right for this, or does sending encrypted login data to the user's own server count as transmitting `authenticationInfo`?
-> 2. A feature that is off by default sends that same server an audit entry with a host name for each login that an AI agent filled. Does it need `optional: ["browsingActivity"]`?
+> 2. Signing in sends that server the user's email address and the name of the device. Does that need `personallyIdentifyingInfo`?
+> 3. A feature that is off by default lets AI agents ask for a login to be filled. The same server then gets an audit entry with the host name. Does it need `optional: ["browsingActivity"]`?
 
-If AMO wants `authenticationInfo`, only the manifest and the installation prompt change.
+**Expect "yes".** The [policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) count everything as transmitted that is handled outside of the add-on, and they name no exception for a server of the user or for encrypted data (read on 2026-12-23). In that case only the manifest and the installation prompt change.
 
 **Answer:** none yet.
 
@@ -75,10 +80,12 @@ If AMO wants `authenticationInfo`, only the manifest and the installation prompt
 
 ## Open before a submission
 
-- [ ] Send the question to AMO, and record the answer above.
+- [ ] Post the question for AMO, and record the answer above.
 - [ ] Try the Safari bundle in the `pk-apple` container on a Mac.
 - [ ] Set up a server and an account for reviewers.
-- [ ] Publish a privacy policy, which all three stores want.
-- [ ] Make screenshots.
-- [ ] `clipboardRead`: no view asks for it yet, so it has no effect. Add the question to the settings, or remove the permission.
+- [ ] Publish `privacy-policy.md`, which all three stores want. It still needs the name of the publisher and a contact address.
+- [x] Make screenshots for Chrome: `docs/store/`, made by `pnpm store:screenshots`.
+- [ ] Make screenshots for Firefox and Safari, where the menu works differently.
+- [x] `clipboardRead`: the settings ask for it.
+- [ ] Add an icon. The manifest names none, and the Chrome Web Store requires one of 128 pixels in the package.
 - [x] Fix S-1 in `security-review.md`.

@@ -41,7 +41,7 @@ const clipboardText = (seconds: number): string =>
  * Reading shows whether the clipboard still holds the secret. Without it, clearing removes whatever
  * is there.
  */
-function KeepClipboard(props: {
+function OnlyOwnClipboard(props: {
   readonly access: ClipboardAccess;
   readonly disabled: boolean;
 }): JSX.Element {
@@ -51,7 +51,7 @@ function KeepClipboard(props: {
   onMount(() => void show());
   return (
     <Checkbox
-      label={t("settings.keepClipboard")}
+      label={t("settings.onlyOwnClipboard")}
       checked={isAllowed()}
       disabled={props.disabled}
       onChange={(checked) =>
@@ -94,7 +94,10 @@ export function Security(props: SecurityProps): JSX.Element {
       />
       <Show when={props.clipboardAccess}>
         {(access) => (
-          <KeepClipboard access={access()} disabled={props.settings.clipboardClearSeconds === 0} />
+          <OnlyOwnClipboard
+            access={access()}
+            disabled={props.settings.clipboardClearSeconds === 0}
+          />
         )}
       </Show>
       <Checkbox

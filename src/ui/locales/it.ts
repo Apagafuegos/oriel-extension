@@ -131,7 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Cancella gli appunti dopo",
-    "settings.keepClipboard": "Conserva ciò che ho copiato altrove",
+    "settings.onlyOwnClipboard": "Cancella solo ciò che ho copiato qui",
     "settings.seconds": "{count} s",
     "settings.never": "Mai",
     "settings.lockWithDesktop": "Blocca insieme all’app desktop",

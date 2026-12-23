@@ -131,7 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Effacer le presse-papiers après",
-    "settings.keepClipboard": "Garder ce que j’ai copié ailleurs",
+    "settings.onlyOwnClipboard": "Effacer seulement ce que j’ai copié ici",
     "settings.seconds": "{count} s",
     "settings.never": "Jamais",
     "settings.lockWithDesktop": "Verrouiller avec l’application de bureau",
