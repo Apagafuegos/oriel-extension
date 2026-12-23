@@ -53,3 +53,7 @@ pnpm web-ext lint -s .output/firefox-mv3
 - A new message to the background needs an entry in `MESSAGES` (`src/protocol/messages.ts`), a sample in `test/vitest/support/samples.ts`, and no field that says who sent it. The browser reports the sender.
 - Every choice in the inline menu passes `entrypoints/menu/gate.ts`. A change to it, to `src/overlay` or to `src/vault/menu.ts` needs `pnpm test:e2e --grep clickjacking` with no activation, and a new way to trick the user needs a new fixture in `test/fixtures/security`.
 - Only `src/vault/` decides where a value may go. The page side names fields and never receives a value before that decision.
+
+## License
+
+[MIT](LICENSE). Parts by others keep their own licenses.

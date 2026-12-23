@@ -2,6 +2,7 @@
   "name": "pk-extension",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
