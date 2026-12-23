@@ -122,7 +122,32 @@ describe("options: the settings sections", () => {
     expect(buttonOf(host, t("agents.turnOn"))?.disabled).toBe(true);
     fieldOf<HTMLInputElement>(host, t("agents.understood")).click();
     buttonOf(host, t("agents.turnOn"))?.click();
-    expect(changes).toEqual([{ agentFill: true }]);
+    await expect.poll(() => changes).toEqual([{ agentFill: true }]);
+  });
+
+  it("keeps agents off when the browser may not let the records name websites", async () => {
+    const changes: unknown[] = [];
+    let answer = false;
+    let asked = 0;
+    const requestRecords = async () => {
+      asked++;
+      return answer;
+    };
+    const host = mount(() => (
+      <Agents
+        settings={SETTINGS}
+        requestRecords={requestRecords}
+        onChange={(change) => changes.push(change)}
+      />
+    ));
+    buttonOf(host, t("agents.turnOn"))?.click();
+    fieldOf<HTMLInputElement>(host, t("agents.understood")).click();
+    buttonOf(host, t("agents.turnOn"))?.click();
+    await Promise.resolve();
+    expect([asked, changes]).toEqual([1, []]);
+    answer = true;
+    buttonOf(host, t("agents.turnOn"))?.click();
+    await expect.poll(() => changes).toEqual([{ agentFill: true }]);
   });
 
   it("turns agents off with one click", async () => {

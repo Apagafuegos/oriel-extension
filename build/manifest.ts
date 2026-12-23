@@ -70,7 +70,19 @@ export function manifest(browser: string): UserManifest {
           gecko: {
             id: "pk-extension@password-keeper",
             strict_min_version: "140.0",
-            data_collection_permissions: { required: ["none"] },
+            // Mozilla counts everything that leaves the browser, also encrypted and to the user's
+            // own server. The site that an agent filled is sent only after a separate yes.
+            data_collection_permissions: {
+              required: [
+                "authenticationInfo",
+                "personallyIdentifyingInfo",
+                "financialAndPaymentInfo",
+              ],
+              optional: ["browsingActivity"],
+            },
+            // Firefox looks here for new versions, because the file does not come from its store.
+            update_url:
+              "https://raw.githubusercontent.com/Apagafuegos/pk-extension/main/updates.json",
           },
         },
       };

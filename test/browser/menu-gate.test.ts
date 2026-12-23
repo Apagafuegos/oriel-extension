@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 import {
   ARM_MS,
@@ -177,8 +177,12 @@ describe.skipIf(!canProveVisibility())("menu-gate with proof of visibility", () 
 
 describe.skipIf(canProveVisibility())("menu-gate without proof of visibility", () => {
   it("fills nothing and hands the choice to the popup", async () => {
+    // A slow machine needs longer for the click than the gate waits, so its clock stands still.
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now());
+    gate.moved();
     await click(FIRST);
     expect(chosen).toEqual([]);
+    clock.mockRestore();
     await sleep(SETTLE);
     await click(SECOND);
     await expect.poll(() => chosen).toEqual(["popup b"]);

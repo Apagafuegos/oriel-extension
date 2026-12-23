@@ -43,7 +43,7 @@ pnpm corpus:check --allow-incomplete
 pnpm corpus:score        # accuracy; --gate enforces the limits, --holdout prints totals only
 pnpm build:all           # .output/{chrome,firefox,safari}-mv3
 pnpm size                # gzipped budgets from size-limit.json, needs the builds
-pnpm web-ext lint -s .output/firefox-mv3
+pnpm web-ext lint --self-hosted -s .output/firefox-mv3
 ```
 
 ## Boundaries

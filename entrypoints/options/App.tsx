@@ -35,6 +35,8 @@ export interface Access {
   dropFull(server: string | undefined): Promise<void>;
   /** Missing where the desktop app cannot be reached, which is Safari. */
   requestNative?(): Promise<boolean>;
+  /** Whether the records of agent fills may name websites. */
+  requestAgentRecords?(): Promise<boolean>;
   /** Missing in Safari too. */
   readonly clipboard?: ClipboardAccess;
 }
@@ -218,7 +220,13 @@ export function App(props: AppProps): JSX.Element {
             </Show>
             {/* Agents reach the browser only through the desktop app. */}
             <Show when={account() && access.requestNative && settings()}>
-              {(it) => <Agents settings={it()} onChange={(change) => void update(change)} />}
+              {(it) => (
+                <Agents
+                  settings={it()}
+                  requestRecords={access.requestAgentRecords}
+                  onChange={(change) => void update(change)}
+                />
+              )}
             </Show>
             {/* The names of the websites are encrypted. */}
             <Show when={state().status === "unlocked"}>

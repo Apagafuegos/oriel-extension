@@ -33,6 +33,15 @@ export const clipboardAccess = {
   request: () => browser.permissions.request(CLIPBOARD),
   drop: () => browser.permissions.remove(CLIPBOARD),
 };
+/**
+ * Records of agent fills name the website. Firefox wants a yes to that of its own, and the user can
+ * take it back in the browser. The others have no such question.
+ */
+const AGENT_RECORDS = { data_collection: ["browsingActivity"] } as object;
+export const agentRecords = {
+  isAllowed: async () => !import.meta.env.FIREFOX || browser.permissions.contains(AGENT_RECORDS),
+  request: async () => !import.meta.env.FIREFOX || browser.permissions.request(AGENT_RECORDS),
+};
 export const requestServer = (origin: string) =>
   browser.permissions.request({ origins: [serverPattern(origin)] });
 /**

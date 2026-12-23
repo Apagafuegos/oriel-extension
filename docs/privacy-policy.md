@@ -1,8 +1,8 @@
 # Privacy policy of the Password Keeper extension
 
-**Draft. Not published yet.** Before publishing, fill in the two places in brackets.
+Version of 23 December 2026.
 
-This policy covers the Password Keeper extension for Chrome, Edge, Firefox and Safari. It is published by [name of the publisher].
+This policy covers the Password Keeper extension for Chrome, Edge, Firefox and Safari. It is published by Apagafuegos.
 
 ## In short
 
@@ -22,8 +22,10 @@ While the vault is unlocked, the browser also holds what the extension needs in 
 
 | What                                                                                                                                                                               | When                                                                                         | Why                                      |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Your email address, a proof that you know the master password, and the code of your second factor if you have one                                                                  | When you sign in                                                                             | To open your account                     |
-| A random ID for this device, the name "Browser extension", and which browser it is                                                                                                 | When you sign in                                                                             | So that your server can list this device |
+| Your email address, a proof that you know the master password, and the code of your two-step sign-in if you use it                                                                 | When you sign in                                                                             | To open your account                     |
+| Your email address, your public keys, your other keys in encrypted form, and what the server needs to check your master password later without knowing it                          | When you create an account or change the master password                                     | To set up your account                   |
+| The key for the codes of your two-step sign-in, not encrypted                                                                                                                      | When you turn on two-step sign-in                                                            | So that your server can check the codes  |
+| A random ID for this device, its browser and its operating system, for example "Firefox, Linux"                                                                                    | When you sign in                                                                             | So that your server can list this device |
 | The encrypted vault. Not encrypted: the IDs of an entry, its folder and its shared collection, version numbers, the time and size of each change, and whether an entry was deleted | When something changes                                                                       | To keep your devices the same            |
 | Not encrypted: the time of the request, a reference to the entry, and whether it was allowed. Also the name of the agent and the website, as far as they were checked              | When an AI agent asks for a login through the connected desktop app, also if that is refused | So that you can check what agents did    |
 
@@ -48,4 +50,4 @@ If you connect the extension with the Password Keeper desktop app, the two excha
 
 ## Changes and contact
 
-If this policy changes, the new version appears here with its date. Questions: [contact address].
+If this policy changes, the new version appears here with its date. Questions: <https://github.com/Apagafuegos/pk-extension/issues>. Everyone can read what is written there, so leave out passwords and personal details.
