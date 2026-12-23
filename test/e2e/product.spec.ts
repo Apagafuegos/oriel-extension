@@ -10,6 +10,19 @@ const FORM = `<!doctype html><title>Sign in</title><form onsubmit="event.prevent
 const valuesOf = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll("input")].map((it) => it.value));
 
+// Chromium gives a command no key if it uses the suggested one itself, as it does with Ctrl+Shift+L.
+test("the browser accepts the key for filling", async ({ product }) => {
+  const commands = await product.page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { commands: { getAll(): Promise<{ name: string; shortcut: string }[]> } };
+    };
+    return chrome.commands.getAll();
+  });
+  expect(commands).toContainEqual(
+    expect.objectContaining({ name: "fill", shortcut: "Ctrl+Shift+F" }),
+  );
+});
+
 test("product unlocks, saves a login, and fills it from the menu and the popup", async ({
   product,
   page,
