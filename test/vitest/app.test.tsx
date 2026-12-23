@@ -187,6 +187,8 @@ function options(state: SessionState, answers: Answers = {}, access: Partial<Acc
     "settings/get": () => SETTINGS,
     "settings/update": () => null,
     "sites/list": () => [],
+    "two-step/get": () => ({ isOn: false, codesLeft: 0 }),
+    "devices/list": () => [],
     "auth/sign-in": () => ({ next: "second-factor" }),
     "auth/second-factor": () => null,
     ...answers,
@@ -246,7 +248,7 @@ describe("app: settings", () => {
     answer = fails("Internal");
     control(host, t("settings.copyTotp")).click();
     await expect
-      .poll(() => host.querySelector("[role=alert]")?.textContent)
+      .poll(() => host.querySelector(".message[role=alert]")?.textContent)
       .toBe(t("popup.failed"));
     expect(control(host, t("settings.copyTotp")).checked).toBe(true);
     expect(host.textContent).not.toContain(t("settings.saved"));
@@ -259,6 +261,17 @@ describe("app: settings", () => {
     announce(UNLOCKED);
     await expect.poll(() => host.textContent).toContain(t("settings.noSites"));
     await expectAccessible(host);
+  });
+
+  it("goes back to the start when this device is signed out", async () => {
+    const { host, announce, payloads } = options(UNLOCKED);
+    await expect.poll(() => host.textContent).toContain(t("devices.title"));
+    await expect.poll(() => payloads("account/get")).toHaveLength(1);
+    announce({ ...UNLOCKED, status: "signed-out" });
+    await expect.poll(() => control(host, t("setup.server"))?.value).toBe(ACCOUNT.server);
+    expect(host.textContent).not.toContain(t("devices.title"));
+    // There are no settings to go back to.
+    expect(button(host, t("item.back"))).toBeUndefined();
   });
 
   it("signs in again without asking for the server, and can go back", async () => {

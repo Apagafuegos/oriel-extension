@@ -1,4 +1,5 @@
 import {
+  createEffect,
   createResource,
   createSignal,
   type JSX,
@@ -7,10 +8,12 @@ import {
   onMount,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import type { Payload, SessionState } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "@/src/ui/client.ts";
 import { errorText, t } from "@/src/ui/i18n.ts";
+import { CreateAccount } from "@/src/ui/onboarding/CreateAccount.tsx";
 import { Permissions } from "@/src/ui/onboarding/Permissions.tsx";
 import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
 import { Server } from "@/src/ui/onboarding/Server.tsx";
@@ -18,8 +21,11 @@ import { SignIn } from "@/src/ui/onboarding/SignIn.tsx";
 import { Agents } from "@/src/ui/settings/Agents.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
 import { Desktop } from "@/src/ui/settings/Desktop.tsx";
+import { Devices } from "@/src/ui/settings/Devices.tsx";
+import { MasterPassword } from "@/src/ui/settings/MasterPassword.tsx";
 import { type ClipboardAccess, Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
+import { TwoStep } from "@/src/ui/settings/TwoStep.tsx";
 import { Unlock } from "@/src/ui/Unlock.tsx";
 
 /** What only the browser can allow. Each call has to be the direct answer to a click. */
@@ -40,7 +46,7 @@ export interface AppProps {
 
 type Step =
   | { readonly name: "server" | "second-factor" | "permissions" | "settings" }
-  | { readonly name: "sign-in"; readonly server: string };
+  | { readonly name: "sign-in" | "create"; readonly server: string; readonly email?: string };
 
 /** The settings, and before them the way to the first sign-in. */
 export function App(props: AppProps): JSX.Element {
@@ -50,6 +56,12 @@ export function App(props: AppProps): JSX.Element {
     name: props.state.status === "signed-out" ? "server" : "settings",
   });
   const [isNew, setNew] = createSignal(false);
+  // Signed out here or on another device, so there is nothing left to set.
+  createEffect(() => {
+    if (state().status !== "signed-out" || untrack(step).name !== "settings") return;
+    setNew(false);
+    setStep({ name: "server" });
+  });
   onMount(() => onCleanup(client.onSessionChanged(setState)));
 
   const load = <T,>(request: () => Promise<T>) =>
@@ -99,7 +111,9 @@ export function App(props: AppProps): JSX.Element {
             initial={account()?.server ?? ""}
             requestAccess={access.requestServer}
             onNext={(server) => setStep({ name: "sign-in", server })}
-            onBack={account() ? () => setStep({ name: "settings" }) : undefined}
+            onBack={
+              state().status === "signed-out" ? undefined : () => setStep({ name: "settings" })
+            }
           />
         );
       case "sign-in":
@@ -107,9 +121,20 @@ export function App(props: AppProps): JSX.Element {
           <SignIn
             client={client}
             server={it.server}
-            initialEmail={account()?.email ?? ""}
+            initialEmail={it.email ?? account()?.email ?? ""}
             onBack={() => setStep({ name: "server" })}
+            onCreate={(email) => setStep({ name: "create", server: it.server, email })}
             onNext={(next) => (next === "done" ? signedIn() : setStep({ name: "second-factor" }))}
+          />
+        );
+      case "create":
+        return (
+          <CreateAccount
+            client={client}
+            server={it.server}
+            initialEmail={it.email ?? ""}
+            onBack={() => setStep({ ...it, name: "sign-in" })}
+            onDone={signedIn}
           />
         );
       case "second-factor":
@@ -138,10 +163,12 @@ export function App(props: AppProps): JSX.Element {
               {(it) => (
                 <section class="form" aria-labelledby="account-title">
                   <h2 class="title" id="account-title">
-                    {t("setup.server")}
+                    {t("account.title")}
                   </h2>
-                  <p class="value">{it().server}</p>
-                  <p class="value">{it().email}</p>
+                  <div>
+                    <p class="value">{it().email}</p>
+                    <p class="value note-text">{it().server}</p>
+                  </div>
                   <Show when={state().signInNeeded}>
                     <p class="error">{t("error.sessionExpired")}</p>
                   </Show>
@@ -151,12 +178,23 @@ export function App(props: AppProps): JSX.Element {
                       class={state().signInNeeded ? "button primary" : "button"}
                       onClick={() => setStep({ name: "sign-in", server: it().server })}
                     >
-                      {t("setup.signIn")}
+                      {t(state().signInNeeded ? "setup.signIn" : "account.other")}
                     </button>
                   </div>
                 </section>
               )}
             </Show>
+            <Switch>
+              {/* The server only answers a device that is signed in, and the vault has its tokens. */}
+              <Match when={state().status === "unlocked" && !state().signInNeeded}>
+                <MasterPassword client={client} onStart={() => setNew(false)} />
+                <TwoStep client={client} onStart={() => setNew(false)} />
+                <Devices client={client} onStart={() => setNew(false)} />
+              </Match>
+              <Match when={state().status === "locked"}>
+                <Unlock client={client} retryAt={state().retryAt} onState={setState} />
+              </Match>
+            </Switch>
             <Show when={settings()}>
               {(it) => (
                 <>
@@ -182,15 +220,10 @@ export function App(props: AppProps): JSX.Element {
             <Show when={account() && access.requestNative && settings()}>
               {(it) => <Agents settings={it()} onChange={(change) => void update(change)} />}
             </Show>
-            <Switch>
-              <Match when={state().status === "unlocked"}>
-                <Sites client={client} />
-              </Match>
-              {/* The names of the websites are encrypted. */}
-              <Match when={state().status === "locked"}>
-                <Unlock client={client} retryAt={state().retryAt} onState={setState} />
-              </Match>
-            </Switch>
+            {/* The names of the websites are encrypted. */}
+            <Show when={state().status === "unlocked"}>
+              <Sites client={client} />
+            </Show>
           </>
         );
     }

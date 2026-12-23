@@ -43,8 +43,10 @@ export function createTokens(options: {
   readonly now: () => number;
   /** Trades a refresh token for new tokens. The server accepts each one once. */
   readonly refresh: (token: string) => Promise<Tokens>;
+  /** The server has refused to renew the tokens, which are deleted by then. */
+  readonly onEnded: (error: NetError) => void;
 }) {
-  const { session, area, now, refresh } = options;
+  const { session, area, now, refresh, onEnded } = options;
   /** One request at a time. Using a refresh token twice ends the session of this device. */
   const enqueue = createQueue();
 
@@ -69,6 +71,21 @@ export function createTokens(options: {
     return { stored, key, tokens: JSON.parse(new TextDecoder().decode(text)) as Tokens };
   }
 
+  /** A valid access token, a new one if needed. */
+  async function current(stored: Stored, key: CryptoKey, tokens: Tokens, refused?: string) {
+    if (tokens.access !== refused && tokens.expiresAt - MARGIN_MS > now()) return tokens.access;
+    try {
+      const next = await refresh(tokens.refresh);
+      await store(stored.key, key, next);
+      return next.access;
+    } catch (error) {
+      if (!(error instanceof NetError) || error.status !== 401) throw error;
+      await area.remove(NAME);
+      onEnded(error);
+      throw new ProtocolError("SignInNeeded");
+    }
+  }
+
   return {
     /** After signing in. The session is still being opened then, so it is given here. */
     replace: (core: SealingCore, handle: number, userId: string, tokens: Tokens): Promise<void> =>
@@ -83,16 +100,17 @@ export function createTokens(options: {
     access: (refused?: string): Promise<string> =>
       enqueue(async () => {
         const { stored, key, tokens } = await load();
-        if (tokens.access !== refused && tokens.expiresAt - MARGIN_MS > now()) return tokens.access;
-        try {
-          const next = await refresh(tokens.refresh);
-          await store(stored.key, key, next);
-          return next.access;
-        } catch (error) {
-          if (!(error instanceof NetError) || error.status !== 401) throw error;
-          await area.remove(NAME);
-          throw new ProtocolError("SignInNeeded");
-        }
+        return current(stored, key, tokens, refused);
+      }),
+
+    /**
+     * Trades the current tokens for new ones in another way. Nobody else gets or renews a token
+     * meanwhile. `use` gets an access token.
+     */
+    exchange: (use: (access: string) => Promise<Tokens>): Promise<void> =>
+      enqueue(async () => {
+        const { stored, key, tokens } = await load();
+        await store(stored.key, key, await use(await current(stored, key, tokens)));
       }),
 
     exist: async (): Promise<boolean> => (await area.get(NAME))[NAME] !== undefined,

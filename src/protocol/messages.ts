@@ -270,6 +270,29 @@ export const MESSAGES = {
     PAGES,
     object({ method: v.picklist(["totp", "recovery-code"]), code: text(64) }),
   ),
+  /** Creates an account and signs in to it. */
+  "auth/register": message(
+    ["options"],
+    object({ serverUrl: text(2048), email: text(320), password: text(1024) }),
+  ),
+  "account/change-password": message(
+    ["options"],
+    object({ password: text(1024), next: text(1024) }),
+  ),
+  "two-step/get": message(["options"], nothing),
+  /** Nothing is turned on before `two-step/enable`, which proves that the user has the key. */
+  "two-step/start": message(["options"], object({ password: text(1024) })),
+  "two-step/enable": message(
+    ["options"],
+    object({ proof: text(4096), key: text(256), code: text(64) }),
+  ),
+  /** The previous recovery codes stop working. */
+  "two-step/new-codes": message(["options"], object({ password: text(1024) })),
+  "two-step/disable": message(["options"], object({ password: text(1024) })),
+  "devices/list": message(["options"], nothing),
+  "devices/sign-out": message(["options"], object({ deviceId: itemId })),
+  /** Clears it again later, like everything that is copied from the vault. */
+  "clipboard/copy": message(["options"], object({ text: text(4096) })),
   "settings/get": message(PAGES, nothing),
   "settings/update": message(["options"], object(settings)),
   "account/get": message(PAGES, nothing),
@@ -542,6 +565,29 @@ export type WebAuthnOutcome =
   | { readonly outcome: "credential"; readonly credential: Readonly<Record<string, unknown>> };
 
 /** What the user has decided for one site. */
+export interface TwoStep {
+  readonly isOn: boolean;
+  readonly codesLeft: number;
+}
+/** The page keeps this until the user has typed a code, because the background may be suspended. */
+export interface TwoStepSetup {
+  readonly key: string;
+  /** The key as an authenticator app reads it from a QR code. */
+  readonly uri: string;
+  /** Says that the password was right. The server accepts it for a few minutes. */
+  readonly proof: string;
+}
+export interface RecoveryCodes {
+  readonly codes: readonly string[];
+}
+export interface Device {
+  readonly id: string;
+  readonly name: string;
+  /** Milliseconds since 1970. */
+  readonly lastSeenAt: number;
+  readonly isCurrent: boolean;
+}
+
 export interface SiteEntry {
   readonly host: string;
   readonly suggestionsOff: boolean;
@@ -561,6 +607,11 @@ interface ReplyPayloads {
   "session/state": SessionState;
   "session/unlock": SessionState;
   "auth/sign-in": { readonly next: "second-factor" | "done" };
+  "two-step/get": TwoStep;
+  "two-step/start": TwoStepSetup;
+  "two-step/enable": RecoveryCodes;
+  "two-step/new-codes": RecoveryCodes;
+  "devices/list": readonly Device[];
   "settings/get": Settings;
   "items/suggest": readonly ItemSummary[];
   "items/search": { readonly total: number; readonly items: readonly ItemSummary[] };
@@ -589,7 +640,7 @@ interface ReplyPayloads {
     readonly site: string;
     readonly createdAt: number;
   }[];
-  /** `null` before the first sign-in. */
+  /** Also after signing out. `null` before the first sign-in. */
   "account/get": { readonly server: string; readonly email: string } | null;
   "desktop/state": DesktopView;
   "desktop/unlock": DesktopUnlock;
