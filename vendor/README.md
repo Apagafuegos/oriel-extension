@@ -4,7 +4,7 @@
 
 | File                            | Source                                     | SHA-256                                                            |
 | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------ |
-| `pk-autofill-lexicon-0.1.0.tgz` | Release `v0.1.0` of `pk-design`, unchanged | `06d8d3bc3c1e3d31622b97b2ce4088d8c08d24677e435c9f93ee1f26134db01f` |
+| `pk-autofill-lexicon-0.2.0.tgz` | Release `v0.2.0` of `pk-design`, unchanged | `914b901f3306ef8eee4bc4cd1ad2673691783fdb456b37a3763e35b3a97e6ff6` |
 | `pk-core-wasm-0.3.0.tgz`        | Release `v0.3.0` of `pk-core`, unchanged   | `5ea3620f0ed4d62823d98fdcf5a50be23af4c4951f91f26c1a0fcdfd7e13c708` |
 | `pk-design-tokens-0.1.0.tgz`    | Release `v0.1.0` of `pk-design`, unchanged | `1820e235d8519f5b4565de58b6bb9c8c26148f77d1c26f3dfcb32fea6f61ca08` |
 | `pk-i18n-0.1.0.tgz`             | Release `v0.1.0` of `pk-design`, unchanged | `a04a46f94f9f2dd288a925a85af3ef34896fc7b1b78593db4835a2f58d570cd6` |

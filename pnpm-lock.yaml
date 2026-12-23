@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@pk/autofill-lexicon':
-        specifier: file:vendor/pk-autofill-lexicon-0.1.0.tgz
-        version: file:vendor/pk-autofill-lexicon-0.1.0.tgz
+        specifier: file:vendor/pk-autofill-lexicon-0.2.0.tgz
+        version: file:vendor/pk-autofill-lexicon-0.2.0.tgz
       '@pk/core-wasm':
         specifier: file:vendor/pk-core-wasm-0.3.0.tgz
         version: file:vendor/pk-core-wasm-0.3.0.tgz
@@ -691,9 +691,9 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz':
-    resolution: {integrity: sha512-sKKVpuU/aA/1Z+Aip/gndC7tNhNWr6i31WqBpspmriuS+YKJnfQkboTg2VQVXeP0AJwmFur2RpfrjVVEuKZBvQ==, tarball: file:vendor/pk-autofill-lexicon-0.1.0.tgz}
-    version: 0.1.0
+  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.2.0.tgz':
+    resolution: {integrity: sha512-OBIci14FfPmurJR79veOCdYb35szULgHWhphIaiGYWvieZyywYwfxfsqf1gPPda8QIxIjA/EQ/CVaK171UjDAw==, tarball: file:vendor/pk-autofill-lexicon-0.2.0.tgz}
+    version: 0.2.0
 
   '@pk/core-wasm@file:vendor/pk-core-wasm-0.3.0.tgz':
     resolution: {integrity: sha512-Z6xMTLe1pM5NfOjJBEPlNGj3KDwraLF9uK1MxRl6ATODvLXI22fNcOjBZ+YrN8SekhxHaxLRxQburWPkkwQ3JQ==, tarball: file:vendor/pk-core-wasm-0.3.0.tgz}
@@ -3484,7 +3484,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz': {}
+  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.2.0.tgz': {}
 
   '@pk/core-wasm@file:vendor/pk-core-wasm-0.3.0.tgz': {}
 

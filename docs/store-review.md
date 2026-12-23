@@ -76,13 +76,14 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 
 - `pk-extension-<version>-sources.zip` holds the sources. `pnpm install --frozen-lockfile && pnpm release:dry-run` with Node 24 builds the same files, and `SHA256SUMS` proves it.
 - The archive leaves out `test/holdout/`, which the build does not need.
-- Reviewers need a test server and an account. **Neither exists yet.**
+- Test server: `https://pk-review.carlos-santos.es`, with one account that holds made-up logins. Its email address and password belong in the notes for reviewers of each store and not in this repository. The publisher has them.
+- To try it: install the extension, enter the server and sign in. Then open <https://www.saucedemo.com>, choose the user name field and pick "Sauce Demo".
 
 ## Open before a submission
 
 - [ ] Post the question for AMO, and record the answer above.
 - [ ] Try the Safari bundle in the `pk-apple` container on a Mac.
-- [ ] Set up a server and an account for reviewers.
+- [x] Set up a server and an account for reviewers.
 - [ ] Publish `privacy-policy.md`, which all three stores want. It still needs the name of the publisher and a contact address.
 - [x] Make screenshots for Chrome: `docs/store/`, made by `pnpm store:screenshots`.
 - [ ] Make screenshots for Firefox and Safari, where the menu works differently.
