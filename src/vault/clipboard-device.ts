@@ -1,4 +1,5 @@
 import { browser } from "wxt/browser";
+import { clipboardAccess } from "@/src/permissions.ts";
 import type { ClipboardDevice } from "./clipboard.ts";
 import { createQueue } from "./storage.ts";
 
@@ -84,7 +85,7 @@ export function offscreenClipboard(): ClipboardDevice {
       if (!answer.ok) throw new Error("The offscreen document could not write");
     },
     async read() {
-      if (!(await browser.permissions.contains({ permissions: ["clipboardRead"] }))) return null;
+      if (!(await clipboardAccess.isAllowed())) return null;
       const answer = await ask({ action: "read" });
       if (!answer.ok) throw new Error("The offscreen document could not read");
       return answer.text;
@@ -97,7 +98,7 @@ export function pageClipboard(): ClipboardDevice {
   return {
     write: (text) => navigator.clipboard.writeText(text),
     async read() {
-      if (!(await browser.permissions.contains({ permissions: ["clipboardRead"] }))) return null;
+      if (!(await clipboardAccess.isAllowed())) return null;
       return navigator.clipboard.readText();
     },
   };

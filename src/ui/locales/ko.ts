@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count}분",
     "settings.hours": "{count}시간",
     "settings.clipboard": "클립보드 지우기",
+    "settings.onlyOwnClipboard": "여기에서 복사한 내용만 지우기",
     "settings.seconds": "{count}초",
     "settings.never": "안 함",
     "settings.lockWithDesktop": "데스크톱 앱과 함께 잠그기",

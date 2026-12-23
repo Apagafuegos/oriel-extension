@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} godz",
     "settings.clipboard": "Wyczyść schowek po",
+    "settings.onlyOwnClipboard": "Czyść tylko to, co skopiowano tutaj",
     "settings.seconds": "{count} s",
     "settings.never": "Nigdy",
     "settings.lockWithDesktop": "Blokuj razem z aplikacją desktopową",

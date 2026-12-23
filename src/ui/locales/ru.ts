@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} мин",
     "settings.hours": "{count} ч",
     "settings.clipboard": "Очищать буфер обмена через",
+    "settings.onlyOwnClipboard": "Очищать только скопированное здесь",
     "settings.seconds": "{count} с",
     "settings.never": "Никогда",
     "settings.lockWithDesktop": "Блокировать вместе с приложением для компьютера",

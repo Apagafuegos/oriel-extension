@@ -205,4 +205,4 @@ GET  /api/v1/sync/ws?ticket=<opaque>   upgrades without custom headers
   - `{ "type": "agent_revoked", "seq": number }`
 - Client frames carry no meaning. The server closes the socket when the device is revoked.
 
-**Provider state.** Both endpoints are implemented and tested together (`src/ws/`, `src/vault/mod.rs`, `tests/vault_sync.rs`). `vault_router`, which holds the ticket route, is so far mounted only in tests, not in the application router in `src/app.rs`. Task 2.7 can build on the interface, but a running server does not issue tickets yet.
+**Provider state.** Both endpoints are implemented and tested together (`src/ws/`, `src/vault/mod.rs`, `tests/vault_sync.rs`). A running server issues tickets since pk-server #3, which mounts `vault_router` in `src/app.rs`.

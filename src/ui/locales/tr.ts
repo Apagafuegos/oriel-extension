@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} dk",
     "settings.hours": "{count} sa",
     "settings.clipboard": "Panoyu şu süre sonra temizle",
+    "settings.onlyOwnClipboard": "Yalnızca burada kopyaladıklarımı temizle",
     "settings.seconds": "{count} sn",
     "settings.never": "Asla",
     "settings.lockWithDesktop": "Masaüstü uygulamasıyla birlikte kilitle",

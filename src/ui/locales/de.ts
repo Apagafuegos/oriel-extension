@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Zwischenablage leeren nach",
+    "settings.onlyOwnClipboard": "Nur leeren, was ich hier kopiert habe",
     "settings.seconds": "{count} s",
     "settings.never": "Nie",
     "settings.lockWithDesktop": "Zusammen mit der Desktop-App sperren",

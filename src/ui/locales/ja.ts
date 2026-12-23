@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} 分",
     "settings.hours": "{count} 時間",
     "settings.clipboard": "クリップボードを消去するまでの時間",
+    "settings.onlyOwnClipboard": "ここでコピーした内容だけを消去する",
     "settings.seconds": "{count} 秒",
     "settings.never": "しない",
     "settings.lockWithDesktop": "デスクトップアプリと一緒にロックする",
