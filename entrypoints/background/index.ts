@@ -9,7 +9,7 @@ import { createDesktop } from "@/src/bridge/desktop.ts";
 import { createPairingStore } from "@/src/bridge/identity.ts";
 import { connectNative } from "@/src/bridge/port.ts";
 import type { Quirk } from "@/src/engine/quirks.ts";
-import { canReach, canUseNative } from "@/src/permissions.ts";
+import { agentRecords, canReach, canUseNative } from "@/src/permissions.ts";
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { BroadcastEvent, SessionState } from "@/src/protocol/messages.ts";
 import { createRouter } from "@/src/protocol/router.ts";
@@ -208,7 +208,7 @@ export default defineBackground(() => {
   const audit = createAudit({ area: storage.local, request: account.request });
   const agents = createAgentFill({
     ...{ loadCore, audit, onError, now: () => Date.now(), tabs: browser.tabs },
-    isEnabled: async () => (await settings.get()).agentFill,
+    isEnabled: async () => (await settings.get()).agentFill && (await agentRecords.isAllowed()),
     disable: () => settings.update({ agentFill: false }),
     vault: { isLocked: session.isLocked, unlock: unlockWindow.ask },
     autofill: autofill.forAgents,

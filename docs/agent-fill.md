@@ -20,7 +20,7 @@ The settings say this before agents can be turned on, and it has to be acknowled
 In this order. Everything before "Decrypt" ends the request without the password having been read.
 
 1. The message comes from the paired desktop app, over the encrypted channel (`UntrustedPeer`).
-2. The user has turned on fills for agents (`PolicyDenied`).
+2. The user has turned on fills for agents, and in Firefox lets the records name websites (`PolicyDenied`).
 3. The grant is signed by that desktop app, valid now, and allows filling (`PolicyDenied`, `GrantExpired`).
 4. The login is to be submitted. Filling alone is refused (`PolicyDenied`).
 5. The vault is open (`VaultLocked`). The user is asked to unlock at most once a minute.

@@ -32,7 +32,7 @@ jobs:
       - run: pnpm release:dry-run
       - run: pnpm test:e2e:firefox
       - run: pnpm size
-      - run: pnpm web-ext lint -s .output/firefox-mv3
+      - run: pnpm web-ext lint --self-hosted -s .output/firefox-mv3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension

@@ -1,6 +1,32 @@
 # Store listings and review
 
-Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and answers for their reviewers. **Nothing here has been submitted yet.** The items at the end are open.
+Texts for the Chrome Web Store, Edge Add-ons, Firefox Add-ons (AMO) and the App Store, and answers for their reviewers. **Nothing here has been submitted yet.** The items at the end are open.
+
+## Where it is published
+
+| Store            | How                                                                              | File                                                 |
+| ---------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Chrome Web Store | Unlisted: everyone with the link can install it, and the search does not show it | `pk-extension-<version>-chrome.zip`                  |
+| Firefox          | Signed by AMO "On your own", and offered with the release on GitHub              | `pk-extension-<version>-firefox.xpi` and the sources |
+| Edge Add-ons     | Hidden, after Chrome                                                             | `pk-extension-<version>-chrome.zip`                  |
+| App Store        | Later, inside the app of `pk-apple`                                              |                                                      |
+
+### Chrome form
+
+- Category: Tools. Language: English.
+- Privacy policy: `https://github.com/Apagafuegos/pk-extension/blob/main/docs/privacy-policy.md`
+- Remote code: no.
+- Data use: tick "Personally identifiable information", "Financial and payment information", "Authentication information", "Web history" (the host in the records of agents) and "Website content" (forms, read on the device). Then tick all three statements: no sale, no unrelated use, nothing about creditworthiness.
+- Permission reasons: the table below. For host permissions, use the row "Access to all sites".
+- Pictures: `docs/store/1-menu.png` to `5-settings.png`.
+
+### Firefox
+
+1. Upload the `.xpi` at <https://addons.mozilla.org/developers/addon/submit/distribution> with "On your own", and the sources when it asks for them. Paste "For reviewers" from below into the notes.
+2. Download the signed file and add it to the release on GitHub.
+3. Add the version to `updates.json` on `main`: `{ "version": "…", "update_link": "<address of the signed file>", "update_hash": "sha256:<its SHA-256>" }`. Firefox looks there for updates.
+
+AMO refuses `update_url` in an add-on that it lists itself. Take it out of `build/manifest.ts` before a public listing there.
 
 ## Listing
 
@@ -56,37 +82,33 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 - For each request of an AI agent, that server also gets an audit entry: the reference to the login, the time and the result, and as far as they were checked, the name of the agent and the host. Requests come only through the paired desktop app. Fills for agents are off by default, and a request that is refused for that reason leaves an entry too, without a name or a host. It holds no password. **This entry is not encrypted for the user**, so the form of each store has to be answered with it in mind.
 - The desktop app gets messages only after the user has paired it.
 
-## Question for AMO
+## Data consent in Firefox
 
-`browser_specific_settings.gecko.data_collection_permissions` says `required: ["none"]`. Mozilla names no address for questions before a submission. The place for them is the [add-ons forum](https://discourse.mozilla.org/c/add-ons), which Mozilla reads. To post there before the first listed submission:
+Mozilla's [policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) count everything as transmitted that is handled outside of the add-on, and name no exception for the user's own server or for encrypted data (read on 2026-12-23). So the manifest declares what goes to that server:
 
-> **Data consent for a password manager that syncs with the user's own server**
->
-> Our password manager syncs a vault that is encrypted on the device with keys that we and the server never have. The user enters the address of a server that they run themselves. We operate no server and receive nothing.
->
-> 1. Is `data_collection_permissions: { required: ["none"] }` right for this, or does sending encrypted login data to the user's own server count as transmitting `authenticationInfo`?
-> 2. Signing in sends that server the user's email address and the name of the device. Does that need `personallyIdentifyingInfo`?
-> 3. A feature that is off by default lets AI agents ask for a login to be filled. The same server then gets an audit entry with the host name. Does it need `optional: ["browsingActivity"]`?
+- Required: `authenticationInfo` (logins), `personallyIdentifyingInfo` (email address, addresses in the vault) and `financialAndPaymentInfo` (cards in the vault).
+- Optional: `browsingActivity`, for the host in the records of agent fills. Firefox asks for it when the user turns on fills for agents. Without it, they stay off.
 
-**Expect "yes".** The [policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) count everything as transmitted that is handled outside of the add-on, and they name no exception for a server of the user or for encrypted data (read on 2026-12-23). In that case only the manifest and the installation prompt change.
-
-**Answer:** none yet.
+The browser and the operating system, which name the device in the list of the user's devices, are part of signing in. Firefox allows `technicalAndInteraction` only as optional, so the notes for reviewers mention them.
 
 ## For reviewers
 
 - `pk-extension-<version>-sources.zip` holds the sources. `pnpm install --frozen-lockfile && pnpm release:dry-run` with Node 24 builds the same files, and `SHA256SUMS` proves it.
 - The archive leaves out `test/holdout/`, which the build does not need.
 - Test server: `https://pk-review.carlos-santos.es`, with one account that holds made-up logins. Its email address and password belong in the notes for reviewers of each store and not in this repository. The publisher has them.
+- Everything goes only to the server that the user enters. Signing in also sends it the browser and the operating system, for the list of the user's devices.
 - To try it: install the extension, enter the server and sign in. Then open <https://www.saucedemo.com>, choose the user name field and pick "Sauce Demo".
 
 ## Open before a submission
 
-- [ ] Post the question for AMO, and record the answer above.
+- [ ] Register with the Chrome Web Store ($5) and turn on 2-step verification.
+- [ ] Open accounts for AMO and for Partner Center (Edge).
 - [ ] Try the Safari bundle in the `pk-apple` container on a Mac.
+- [ ] Make screenshots for Safari.
+- [x] Declare the data for Firefox.
 - [x] Set up a server and an account for reviewers.
-- [ ] Publish `privacy-policy.md`, which all three stores want. It still needs the name of the publisher and a contact address.
-- [x] Make screenshots for Chrome: `docs/store/`, made by `pnpm store:screenshots`.
-- [ ] Make screenshots for Firefox and Safari, where the menu works differently.
+- [x] Complete `privacy-policy.md`.
+- [x] Make screenshots for Chrome and Firefox: `docs/store/`, made by `pnpm store:screenshots` after `pnpm release:dry-run`.
 - [x] `clipboardRead`: the settings ask for it.
 - [x] Add an icon: `docs/store/icon.svg`, a first version. `pnpm store:icons` draws the sizes from it.
 - [x] Fix S-1 in `security-review.md`.

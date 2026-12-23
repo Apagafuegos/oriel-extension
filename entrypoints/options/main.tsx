@@ -1,6 +1,7 @@
 import { render } from "solid-js/web";
 import { browser } from "wxt/browser";
 import {
+  agentRecords,
   clipboardAccess,
   dropFullAccess,
   requestFullAccess,
@@ -17,7 +18,9 @@ import "./style.css";
 
 const ACCESS = {
   ...{ requestServer, requestFull: requestFullAccess, dropFull: dropFullAccess },
-  ...(import.meta.env.BROWSER === "safari" ? {} : { requestNative, clipboard: clipboardAccess }),
+  ...(import.meta.env.BROWSER === "safari"
+    ? {}
+    : { requestNative, clipboard: clipboardAccess, requestAgentRecords: agentRecords.request }),
 };
 
 const root = document.getElementById("app");

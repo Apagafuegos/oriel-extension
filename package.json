@@ -1,9 +1,9 @@
 {
   "name": "pk-extension",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {
@@ -25,7 +25,7 @@
     "test:e2e": "playwright test -c test/e2e/playwright.config.ts",
     "test:safety": "node test/e2e/safety.ts",
     "store:icons": "node scripts/icons.ts",
-    "store:screenshots": "playwright test -c test/store/playwright.config.ts",
+    "store:screenshots": "playwright test -c test/store/playwright.config.ts && node test/store/firefox.ts",
     "test:e2e:firefox": "node test/e2e/firefox/runner.ts",
     "perf": "node test/perf/report.ts",
     "vectors": "vitest run --project unit classify-vectors"

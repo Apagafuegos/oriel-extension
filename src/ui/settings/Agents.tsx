@@ -6,7 +6,12 @@ import type { SettingsSectionProps } from "./Security.tsx";
 // Lets the user turn on fills for agents. What such a fill cannot prevent comes first, and has to be
 // acknowledged. Turning it off takes one click.
 
-export function Agents(props: SettingsSectionProps): JSX.Element {
+export interface AgentsProps extends SettingsSectionProps {
+  /** Asks the browser, so it has to be called during the click. */
+  readonly requestRecords?: (() => Promise<boolean>) | undefined;
+}
+
+export function Agents(props: AgentsProps): JSX.Element {
   const headingId = createUniqueId();
   const [isReading, setReading] = createSignal(false);
   const [isUnderstood, setUnderstood] = createSignal(false);
@@ -14,6 +19,12 @@ export function Agents(props: SettingsSectionProps): JSX.Element {
     setReading(false);
     setUnderstood(false);
   };
+  async function turnOn(): Promise<void> {
+    const isAllowed = (await props.requestRecords?.().catch(() => false)) ?? true;
+    if (!isAllowed) return;
+    close();
+    props.onChange({ agentFill: true });
+  }
   const limits = () => (
     <>
       <p>{t("agents.limit")}</p>
@@ -70,10 +81,7 @@ export function Agents(props: SettingsSectionProps): JSX.Element {
               type="button"
               class="button primary"
               disabled={!isUnderstood()}
-              onClick={() => {
-                close();
-                props.onChange({ agentFill: true });
-              }}
+              onClick={() => void turnOn()}
             >
               {t("agents.turnOn")}
             </button>

@@ -21,7 +21,7 @@ exports[`chrome manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",
@@ -89,12 +89,18 @@ exports[`firefox manifest > matches the snapshot 1`] = `
   "browser_specific_settings": {
     "gecko": {
       "data_collection_permissions": {
+        "optional": [
+          "browsingActivity",
+        ],
         "required": [
-          "none",
+          "authenticationInfo",
+          "personallyIdentifyingInfo",
+          "financialAndPaymentInfo",
         ],
       },
       "id": "pk-extension@password-keeper",
       "strict_min_version": "140.0",
+      "update_url": "https://raw.githubusercontent.com/Apagafuegos/pk-extension/main/updates.json",
     },
   },
   "commands": {
@@ -109,7 +115,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",
@@ -186,7 +192,7 @@ exports[`safari manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",

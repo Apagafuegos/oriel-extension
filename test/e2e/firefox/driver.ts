@@ -10,7 +10,7 @@ const ID = "pk-extension@password-keeper";
 const UUID = "3f0c2b1e-8a57-4c1d-9a43-0d6c5b7e2f10";
 const KEYS: Readonly<Record<string, string>> = {
   ...{ ArrowDown: "\uE015", Enter: "\uE007" },
-  ...{ Tab: "\uE004" },
+  ...{ Tab: "\uE004", Escape: "\uE00C" },
 };
 type Scope = typeof globalThis & { readonly browser: Api };
 interface Value {
@@ -49,14 +49,20 @@ export interface Tab {
   click(selector: string): Promise<void>; // a real pointer press in the middle of the element
   press(...keys: string[]): Promise<void>; // `ArrowDown`, `Enter`, `Tab`, or one character
   menuText(): Promise<string | null>; // the menu frame, or `null` while the page has none
+  resize(width: number, height: number, scale: number): Promise<void>;
+  picture(): Promise<string>; // a PNG file in base64
 }
 
 export interface FirefoxDriver {
+  readonly baseUrl: string; // `moz-extension://…/`
   send<T extends MessageType>(type: T, payload: Payload<T>): Promise<ReplyPayload<T>>;
   saveItem(item: object): Promise<string>; // adds the fields that every stored item carries
   allowSites(): Promise<void>; // as the user does in the settings
   open(url: string): Promise<Tab>; // a new active tab, once its document is complete
   closeTab(tab: Tab): Promise<void>;
+  showTab(tab: Tab): Promise<void>;
+  /** The corner at the top left of the active tab, also of a page of the extension. PNG, base64. */
+  corner(width: number, height: number, scale: number): Promise<string>;
   toolbarPopup(): Promise<string | null>; // the address of the open toolbar popup
   closeToolbarPopup(): Promise<void>;
   close(): Promise<void>;
@@ -106,9 +112,16 @@ class SiteTab implements Tab {
   menuText(): Promise<string | null> {
     return this.#driver.menu(this.#url);
   }
+  resize(width: number, height: number, scale: number): Promise<void> {
+    return this.#driver.resize(this.#url, width, height, scale);
+  }
+  picture(): Promise<string> {
+    return this.#driver.picture(this.#url);
+  }
 }
 
 class Driver implements FirefoxDriver {
+  readonly baseUrl = `moz-extension://${UUID}/`;
   readonly #browser: Browser;
   readonly #bidi: Bidi;
   readonly #page: Page;
@@ -195,6 +208,39 @@ class Driver implements FirefoxDriver {
     await this.#page.evaluate((id) => (globalThis as Scope).browser.tabs.remove(id), tab.id);
   }
 
+  async showTab(tab: Tab): Promise<void> {
+    await this.#page.evaluate(async (id) => {
+      await (globalThis as Scope).browser.tabs.update(id, { active: true });
+    }, tab.id);
+  }
+
+  /** BiDi takes no pictures of pages that belong to an extension, but the browser itself can. */
+  async corner(width: number, height: number, scale: number): Promise<string> {
+    const context = await this.#chrome();
+    await this.#bidi.send("script.evaluate", {
+      target: { context },
+      awaitPromise: false,
+      expression: `{
+        window.pkPicture = null;
+        const { currentWindowGlobal } = gBrowser.selectedBrowser.browsingContext;
+        const area = new DOMRect(0, 0, ${width}, ${height});
+        void currentWindowGlobal.drawSnapshot(area, ${scale}, "white").then((image) => {
+          const canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          canvas.getContext("2d").drawImage(image, 0, 0);
+          window.pkPicture = canvas.toDataURL().split(",")[1];
+        });
+      }`,
+    });
+    const picture = await until(
+      () => evaluate(this.#bidi, context, "window.pkPicture"),
+      (it) => typeof it === "string",
+      "the picture",
+    );
+    return String(picture);
+  }
+
   async toolbarPopup(): Promise<string | null> {
     const open = await evaluate(
       this.#bidi,
@@ -275,6 +321,22 @@ class Driver implements FirefoxDriver {
     if (frame === undefined) return null;
     const text = await evaluate(this.#bidi, frame.context, "document.body.innerText");
     return typeof text === "string" ? text : null;
+  }
+
+  async resize(url: string, width: number, height: number, scale: number): Promise<void> {
+    const viewport = { width, height };
+    const context = await this.#context(url);
+    await this.#bidi.send("browsingContext.setViewport", {
+      ...{ context, viewport, devicePixelRatio: scale },
+    });
+  }
+
+  async picture(url: string): Promise<string> {
+    const context = await this.#context(url);
+    const reply = (await this.#bidi.send("browsingContext.captureScreenshot", { context })) as {
+      readonly result: { readonly data: string };
+    };
+    return reply.result.data;
   }
 
   async #context(url: string): Promise<string> {
