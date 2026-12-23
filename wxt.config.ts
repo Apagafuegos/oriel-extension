@@ -24,6 +24,9 @@ export default defineConfig({
     build: {
       target: ["chrome120", "firefox140", "safari17"],
       modulePreload: { polyfill: false },
+      // About 300 bytes smaller than the default for the content script, which is close to its limit.
+      minify: "terser",
+      terserOptions: { compress: { passes: 3 } },
     },
   }),
 });

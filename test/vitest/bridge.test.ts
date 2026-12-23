@@ -137,7 +137,10 @@ describe("bridge trust", () => {
       { "fill/open": { request_id: "a", item_id: "b", uri: "https://a.test", expires_at: 1 } },
     ],
     ["lock", LOCK],
-    ["unlock", { "unlock/response": { request_id: "a", sealed_session_blob: [1] } }],
+    [
+      "unlock",
+      { "unlock/response": { request_id: "a", account_id: "a", sealed_session_blob: [1] } },
+    ],
   ])("closes when a %s message arrives before the pairing is confirmed", async (_, message) => {
     for (const isConfirmed of [false, true]) {
       const extension = createExtension();
@@ -219,6 +222,8 @@ describe("bridge trust", () => {
       // Nobody listens to a channel that has ended.
       listeners?.onMessage({ v: 1, error: "desktop-not-running" });
       expect(bridge.state()).toEqual({ status: "off", problem: "failed" });
+      // Only the user may start another handshake.
+      expect(sent).toHaveLength(1);
     }
   });
 });

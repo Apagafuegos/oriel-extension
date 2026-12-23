@@ -1,6 +1,7 @@
+import { sealSession } from "../mock-host/unlock.ts";
 import { pair, test } from "./support/desktop.ts";
 import { noticeSaying } from "./support/notice.ts";
-import { expect, PASSWORD, SESSION } from "./support/product.ts";
+import { expect, PASSWORD, SESSION, USER } from "./support/product.ts";
 
 // The user chooses a login in the launcher of the desktop app, which asks the shipped extension to
 // open and fill it.
@@ -85,8 +86,9 @@ test.describe("open-and-fill", () => {
       context.pages().find((it) => it !== product.page && it.url().includes("popup.html"));
     await expect.poll(() => popupIn() !== undefined).toBe(true);
     await popupIn()?.getByRole("button", { name: "Unlock with the desktop app" }).click();
-    const { request_id } = await connection.next("unlock/request");
-    connection.send({ "unlock/response": { request_id, sealed_session_blob: [...SESSION] } });
+    const { request_id, response_key } = await connection.next("unlock/request");
+    const sealed_session_blob = sealSession(response_key, USER, SESSION);
+    connection.send({ "unlock/response": { request_id, account_id: USER, sealed_session_blob } });
     const page = context.pages().find((it) => it.url().includes("shop.pk.test"));
     if (page === undefined) throw new Error("The site was not opened");
     await expect(page.getByLabel("Password")).toHaveValue("canary-password");

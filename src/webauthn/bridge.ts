@@ -130,7 +130,9 @@ export function startBridge({ connect }: { readonly connect: () => BackgroundPor
     }
     try {
       const { mediation, options } = request;
-      const payload = { requestId, mediation, options };
+      // The page cannot change what this script sees of it.
+      const hasGesture = navigator.userActivation.isActive;
+      const payload = { requestId, hasGesture, mediation, options };
       const message = { v: 1, id: requestId, type: `webauthn/${type}`, payload };
       if (type === "get" && mediation === "conditional") conditional.set(requestId, message);
       open().postMessage(message);

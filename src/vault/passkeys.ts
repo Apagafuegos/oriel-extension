@@ -131,6 +131,11 @@ export function createPasskeys(options: PasskeysOptions) {
   const waiting = new Map<ClientPort, Waiting>();
   /** The request that has the attention of the user. A page cannot replace it by another one. */
   let current: Request | null = null;
+  /**
+   * Tabs whose last question the user has refused. Pages there have to wait for a click or a key
+   * before they may ask again, or they could open one window after the other.
+   */
+  const refused = new Set<number>();
   let messages = 0;
   let offers = 0;
 
@@ -192,20 +197,27 @@ export function createPasskeys(options: PasskeysOptions) {
 
   /**
    * Gets the attention of the user and an open vault. Resolves to whether they have just unlocked
-   * it, which also verifies them, or to `null` if the browser has to take over.
+   * it, which also verifies them, or to what the page hears instead.
    */
   async function begin(
     document: WebDocument,
-    requestId: string,
+    { requestId, hasGesture }: Pick<Payload<"webauthn/get">, "requestId" | "hasGesture">,
     request: Request,
-  ): Promise<{ readonly hasUnlocked: boolean } | null> {
-    if (await isSignedOut()) return null;
+  ): Promise<{ readonly hasUnlocked: boolean } | WebAuthnOutcome> {
+    if (await isSignedOut()) return NATIVE;
+    const { tabId } = document.sender;
+    if (hasGesture) refused.delete(tabId);
+    else if (refused.has(tabId)) return denied("NotAllowedError");
     const wasLocked = await isLocked();
-    if (request.isCancelled || current !== null || confirmations.isBusy()) return null;
+    if (request.isCancelled || current !== null || confirmations.isBusy()) return NATIVE;
     current = request;
     if (!wasLocked) return { hasUnlocked: false };
     announce(document, requestId);
-    return (await options.unlock()) && !request.isCancelled ? { hasUnlocked: true } : null;
+    const isUnlocked = await options.unlock();
+    if (request.isCancelled) return NATIVE;
+    if (isUnlocked) return { hasUnlocked: true };
+    refused.add(tabId);
+    return NATIVE;
   }
 
   async function ask(
@@ -238,7 +250,11 @@ export function createPasskeys(options: PasskeysOptions) {
     prompts.delete(name);
     // The window may be closed while the passkey is stored. Then the site still has to get it.
     await prompt.running?.catch(() => {});
-    return prompt.outcome;
+    const { outcome } = prompt;
+    // Neither a request that the page withdraws nor a passkey that exists already is a refusal.
+    const isRefusal = outcome.outcome === "denied" && outcome.error === "NotAllowedError";
+    if (isRefusal && !request.isCancelled) refused.add(document.sender.tabId);
+    return outcome;
   }
 
   const find = (id: string): Prompt => {
@@ -336,7 +352,7 @@ export function createPasskeys(options: PasskeysOptions) {
   }
 
   async function create(
-    { requestId, mediation, options: wanted }: Payload<"webauthn/create">,
+    { requestId, hasGesture, mediation, options: wanted }: Payload<"webauthn/create">,
     document: WebDocument,
     request: Request,
   ): Promise<WebAuthnOutcome> {
@@ -345,8 +361,8 @@ export function createPasskeys(options: PasskeysOptions) {
     const party = await identify(document.sender, rp.id);
     if (party === null) return NATIVE;
     if (mediation === "conditional") return upgrade(document, party, wanted, request);
-    const begun = await begin(document, requestId, request);
-    if (begun === null) return NATIVE;
+    const begun = await begin(document, { requestId, hasGesture }, request);
+    if ("outcome" in begun) return begun;
 
     const { site, origin } = party;
     const excluded = new Set(wanted.excludeCredentials?.map(({ id }) => id));
@@ -401,7 +417,7 @@ export function createPasskeys(options: PasskeysOptions) {
   }
 
   async function get(
-    { requestId, mediation, options: wanted }: Payload<"webauthn/get">,
+    { requestId, hasGesture, mediation, options: wanted }: Payload<"webauthn/get">,
     document: WebDocument,
     request: Request,
   ): Promise<WebAuthnOutcome> {
@@ -409,8 +425,8 @@ export function createPasskeys(options: PasskeysOptions) {
     const party = await identify(document.sender, wanted.rpId);
     if (party === null || request.isCancelled) return NATIVE;
     if (mediation === "conditional") return wait({ document, party, wanted, request });
-    const begun = await begin(document, requestId, request);
-    if (begun === null) return NATIVE;
+    const begun = await begin(document, { requestId, hasGesture }, request);
+    if ("outcome" in begun) return begun;
 
     const found = await fitting(party, wanted);
     if (found.length === 0) return NATIVE;

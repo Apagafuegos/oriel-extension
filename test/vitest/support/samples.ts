@@ -28,6 +28,7 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "menu/closed": { token: "t1", reason: "blurred" },
   "webauthn/create": {
     requestId: "w1",
+    hasGesture: true,
     mediation: "optional",
     options: {
       challenge: "Y2hhbGxlbmdl",
@@ -38,6 +39,7 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   },
   "webauthn/get": {
     requestId: "w1",
+    hasGesture: true,
     mediation: "conditional",
     options: { challenge: "Y2hhbGxlbmdl" },
   },
@@ -123,6 +125,7 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
   },
   "webauthn/create": {
     requestId: "w1",
+    hasGesture: true,
     mediation: "optional",
     options: {
       challenge: "Y2hhbGxlbmdl",
@@ -144,6 +147,7 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
   },
   "webauthn/get": {
     requestId: "w1",
+    hasGesture: true,
     mediation: "optional",
     options: {
       challenge: "Y2hhbGxlbmdl",

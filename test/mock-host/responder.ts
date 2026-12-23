@@ -10,10 +10,10 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 // other libraries than `pk-core` uses, so that a mistake there cannot hide itself. For tests only:
 // it takes no care of its keys.
 
-const CONTEXT = "pk-noise-xx-hybrid-v1";
+const CONTEXT = "pk-noise-xx-hybrid-v2";
 const SUITE = Uint8Array.of(1);
 const SIZES = {
-  ...{ xwingKey: 1216, xwingText: 1120, nonce: 32 },
+  ...{ xwingKey: 1216, xwingText: 1120, commitment: 32, nonce: 32 },
   ...{ verifyingKey: 1 + 32 + 1952, signature: 1 + 64 + 3309 },
 } as const;
 const WORDS = (
@@ -66,10 +66,16 @@ function isSigned(key: Uint8Array, message: Uint8Array, signature: Uint8Array): 
 }
 
 /** A key from a shared secret, bound to the public key and the ciphertext that it came from. */
-function subkey(secret: Uint8Array, purpose: string, key: Uint8Array, text: Uint8Array) {
+export function subkey(
+  secret: Uint8Array,
+  purpose: string,
+  key: Uint8Array,
+  text: Uint8Array,
+  domain = "pk-xwing-key-v1",
+) {
   const salt = hash("pk-xwing-hkdf-salt-v1", SUITE, key, text);
   const info = concatBytes(
-    ...[utf8ToBytes("pk-xwing-key-v1"), SUITE, Uint8Array.of(purpose.length)],
+    ...[utf8ToBytes(domain), SUITE, Uint8Array.of(purpose.length)],
     ...[utf8ToBytes(purpose), Uint8Array.of(0, 32)],
   );
   return hkdf(sha512, secret, salt, info, 32);
@@ -112,12 +118,15 @@ export function createIdentity(): Identity {
   const publicKeys = concatBytes(writeBytes(kem.publicKey), writeBytes(verifyingKey));
 
   const answer = (first: Uint8Array): Answer => {
-    // The nonce has a fixed length and therefore no length in front of it.
-    const [theirKey] = readBytes(first.slice(0, -SIZES.nonce), [SIZES.xwingKey]) as [Uint8Array];
+    // The commitment has a fixed length and therefore no length in front of it.
+    const [theirKey] = readBytes(first.slice(0, -SIZES.commitment), [SIZES.xwingKey]) as [
+      Uint8Array,
+    ];
+    const commitment = first.slice(-SIZES.commitment);
     const toThem = xwing.encapsulate(theirKey);
     const ephemeral = xwing.keygen();
     const second = hash(
-      ...["pk-noise-xx-hybrid-transcript-v1", ":m2:"],
+      ...["pk-noise-xx-hybrid-transcript-v2", ":m2:"],
       new Uint8Array(new BigUint64Array([BigInt(first.length)]).buffer).reverse(),
       ...[first, toThem.cipherText, ephemeral.publicKey, kem.publicKey, verifyingKey],
     );
@@ -127,14 +136,20 @@ export function createIdentity(): Identity {
     );
 
     const finish = (third: Uint8Array, pinned?: Uint8Array): Transport => {
-      const [text, staticText, peerKem, peerKey, signature] = readBytes(third, [
-        ...[SIZES.xwingText, SIZES.xwingText, SIZES.xwingKey, SIZES.verifyingKey, SIZES.signature],
-      ]) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array];
+      // The nonce has no length in front of it either, and comes before the signature.
+      const end = third.length - writeBytes(new Uint8Array(SIZES.signature)).length;
+      const nonce = third.slice(end - SIZES.nonce, end);
+      const [signature] = readBytes(third.slice(end), [SIZES.signature]) as [Uint8Array];
+      const [text, staticText, peerKem, peerKey] = readBytes(third.slice(0, end - SIZES.nonce), [
+        ...[SIZES.xwingText, SIZES.xwingText, SIZES.xwingKey, SIZES.verifyingKey],
+      ]) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
       const peer = concatBytes(writeBytes(peerKem), writeBytes(peerKey));
       if (pinned !== undefined && !isSame(pinned, peer)) throw new Error("Unknown extension");
+      const opened = hash("pk-bridge-commitment-v2:", nonce, peerKem, peerKey);
+      if (!isSame(opened.slice(0, SIZES.commitment), commitment)) throw new Error("Other keys");
       const transcript = hash(
-        ...["pk-noise-xx-hybrid-transcript-v1", ":m3:"],
-        ...[second, text, staticText, peerKem, peerKey],
+        ...["pk-noise-xx-hybrid-transcript-v2", ":m3:"],
+        ...[second, text, staticText, peerKem, peerKey, nonce],
       );
       if (!isSigned(peerKey, transcript, signature)) throw new Error("Bad signature");
       const secrets = concatBytes(
@@ -150,7 +165,10 @@ export function createIdentity(): Identity {
       );
       const derive = (label: string) =>
         hkdf(sha512, secrets, transcript, utf8ToBytes(`pk-noise-${label}-v1`), 32);
-      return createTransport(derive("r2i"), derive("i2r"), derive("hhash"), peer);
+      // Nothing that the extension can still choose in its third message goes into the words.
+      const digest = hash("pk-bridge-fingerprint-v2:", second, nonce);
+      const words = [...digest.slice(0, 5)].map((it) => WORDS[it % WORDS.length]).join("-");
+      return createTransport(derive("r2i"), derive("i2r"), derive("hhash"), peer, words);
     };
     return { message, finish };
   };
@@ -162,6 +180,7 @@ function createTransport(
   receiveKey: Uint8Array,
   channel: Uint8Array,
   peer: Uint8Array,
+  fingerprint: string,
 ): Transport {
   let [sent, received] = [0, 0];
   const cipher = (key: Uint8Array, count: number) => {
@@ -169,9 +188,8 @@ function createTransport(
     new DataView(nonce.buffer).setBigUint64(16, BigInt(count));
     return xchacha20poly1305(key, nonce, channel);
   };
-  const digest = hash("pk-bridge-fingerprint-v1:", channel);
   return {
-    fingerprint: [...digest.slice(0, 5)].map((it) => WORDS[it % WORDS.length]).join("-"),
+    fingerprint,
     peer,
     seal: (plain) => cipher(sendKey, sent++).encrypt(plain),
     open: (sealed) => {

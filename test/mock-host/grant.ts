@@ -16,9 +16,9 @@ export interface GrantFields {
   readonly maxUses: number | null;
 }
 
-type Cbor = number | string | boolean | null | readonly Cbor[];
+export type Cbor = number | string | boolean | null | Uint8Array | readonly Cbor[];
 
-function encode(value: Cbor): number[] {
+export function encode(value: Cbor): number[] {
   const head = (type: number, size: number): number[] => {
     const major = type << 5;
     if (size < 24) return [major | size];
@@ -36,6 +36,7 @@ function encode(value: Cbor): number[] {
     const text = new TextEncoder().encode(value);
     return [...head(3, text.length), ...text];
   }
+  if (value instanceof Uint8Array) return [...head(2, value.length), ...value];
   return [...head(4, value.length), ...value.flatMap(encode)];
 }
 

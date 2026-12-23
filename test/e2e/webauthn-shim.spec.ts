@@ -84,7 +84,7 @@ test.describe("webauthn-shim", () => {
     expect(request).toEqual({
       ...{ type: "webauthn/create", origin: new URL(page.url()).origin },
       payload: {
-        ...{ requestId: "w1", mediation: "optional" },
+        ...{ requestId: "w1", hasGesture: true, mediation: "optional" },
         options: {
           challenge: Buffer.from("challenge").toString("base64url"),
           rp: { name: "Shop" },
