@@ -141,7 +141,7 @@ function open() {
   }
   /** The window that opens next. */
   async function prompt(at = 1) {
-    await vi.waitFor(() => expect(windows.length).toBeGreaterThanOrEqual(at));
+    await vi.waitFor(() => expect(windows.length).toBeGreaterThanOrEqual(at), PATIENCE);
     const id = windows[at - 1] as string;
     const claim = () => confirmations.handlers["confirm/claim"]({ id }) as PasskeyQuestion;
     return {
@@ -185,6 +185,8 @@ function credentialOf(outcome: WebAuthnOutcome): CredentialJson {
   if (outcome.outcome !== "credential") throw new Error(`Got ${JSON.stringify(outcome)}`);
   return outcome.credential as unknown as CredentialJson;
 }
+/** Other tests run at the same time, and creating keys can take over a second then. */
+const PATIENCE = { timeout: 5_000 };
 const NATIVE = { outcome: "native" };
 const DENIED = { outcome: "denied", error: "NotAllowedError" };
 
@@ -527,7 +529,7 @@ describe("webauthn: the way back to the browser", () => {
 
 describe("webauthn: next to a field", () => {
   const waitForOffers = async (page: { offers(): Promise<readonly { optionId: string }[]> }) => {
-    await vi.waitFor(async () => expect(await page.offers()).not.toEqual([]));
+    await vi.waitFor(async () => expect(await page.offers()).not.toEqual([]), PATIENCE);
     return (await page.offers())[0]?.optionId ?? "";
   };
 
