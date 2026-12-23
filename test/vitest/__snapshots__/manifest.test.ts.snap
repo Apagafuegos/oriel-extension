@@ -13,7 +13,8 @@ exports[`chrome manifest > matches the snapshot 1`] = `
     "fill": {
       "description": "Fill the login for this page",
       "suggested_key": {
-        "default": "Alt+Shift+L",
+        "default": "Ctrl+Shift+F",
+        "mac": "MacCtrl+Shift+F",
       },
     },
   },
@@ -100,7 +101,8 @@ exports[`firefox manifest > matches the snapshot 1`] = `
     "fill": {
       "description": "Fill the login for this page",
       "suggested_key": {
-        "default": "Alt+Shift+L",
+        "default": "Ctrl+Shift+F",
+        "mac": "MacCtrl+Shift+F",
       },
     },
   },
@@ -176,7 +178,8 @@ exports[`safari manifest > matches the snapshot 1`] = `
     "fill": {
       "description": "Fill the login for this page",
       "suggested_key": {
-        "default": "Alt+Shift+L",
+        "default": "Ctrl+Shift+F",
+        "mac": "MacCtrl+Shift+F",
       },
     },
   },

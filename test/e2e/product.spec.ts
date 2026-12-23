@@ -19,7 +19,7 @@ test("the browser accepts the key for filling", async ({ product }) => {
     return chrome.commands.getAll();
   });
   expect(commands).toContainEqual(
-    expect.objectContaining({ name: "fill", shortcut: "Alt+Shift+L" }),
+    expect.objectContaining({ name: "fill", shortcut: "Ctrl+Shift+F" }),
   );
 });
 

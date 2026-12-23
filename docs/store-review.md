@@ -12,7 +12,7 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 
 > Password Keeper fills your logins, cards, addresses and one-time codes, and keeps your passkeys. Your vault is encrypted on your device before it is sent anywhere, and it is stored on a server that you run yourself.
 >
-> - Choose a login right next to the field, from the toolbar, or with Alt+Shift+L.
+> - Choose a login right next to the field, from the toolbar, or with Ctrl+Shift+F.
 > - Save new logins and changed passwords after you sign in.
 > - Create and use passkeys.
 > - Generate strong passwords that fit the rules of a site.
