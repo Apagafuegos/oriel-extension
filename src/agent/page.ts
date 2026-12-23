@@ -20,9 +20,9 @@ export async function submitAndClear(selector: string | null, clearMs: number): 
     readonly kind: string;
     readonly boxes?: readonly HTMLInputElement[];
   }
-  const scope = globalThis as { pkFilled?: readonly Filled[] };
-  const filled = scope.pkFilled;
-  delete scope.pkFilled;
+  const scope = globalThis as { orielFilled?: readonly Filled[] };
+  const filled = scope.orielFilled;
+  delete scope.orielFilled;
   // Another document has taken the place of the one that was filled.
   if (filled === undefined) return true;
   const secrets = filled.filter(({ kind }) => kind !== "username");

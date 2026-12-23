@@ -1,4 +1,4 @@
-import { de as shared } from "@pk/i18n/de";
+import { de as shared } from "@oriel/i18n/de";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,9 @@ export default {
     "settings.passkeyUpgrades":
       "Websites dürfen nach einer Anmeldung mit Passwort einen Passkey anlegen",
     "settings.access": "Zugriff auf Websites",
-    "settings.accessFull": "Password Keeper kann auf allen Websites Zugangsdaten vorschlagen.",
+    "settings.accessFull": "Oriel kann auf allen Websites Zugangsdaten vorschlagen.",
     "settings.accessMinimal":
-      "Password Keeper füllt nur die Seite aus, auf der du die Schaltfläche anklickst.",
+      "Oriel füllt nur die Seite aus, auf der du die Schaltfläche anklickst.",
     "settings.allowAccess": "Auf allen Websites erlauben",
     "settings.dropAccess": "Nur auf Klick",
     "settings.noSites": "Für einzelne Websites hast du nichts geändert.",
@@ -176,7 +176,7 @@ export default {
     "setup.wrongCode": "Falscher Code. Versuche es noch einmal.",
     "setup.expired": "Das hat zu lange gedauert. Melde dich erneut an.",
     "setup.permission":
-      "Um Zugangsdaten neben Feldern vorzuschlagen, muss Password Keeper die Seiten, die du besuchst, lesen und ändern können. Ohne das kannst du Seiten weiterhin über die Schaltfläche in der Symbolleiste ausfüllen.",
+      "Um Zugangsdaten neben Feldern vorzuschlagen, muss Oriel die Seiten, die du besuchst, lesen und ändern können. Ohne das kannst du Seiten weiterhin über die Schaltfläche in der Symbolleiste ausfüllen.",
     "setup.later": "Später",
     "setup.done": "Fertig. Du kannst diesen Tab schließen.",
     "account.title": "Konto",
@@ -226,7 +226,7 @@ export default {
       "Ein Agent kann die Desktop-App bitten, Zugangsdaten in diesem Browser auszufüllen. In der Antwort bekommt er das Passwort nie zu sehen.",
     "agents.turnOn": "Agenten Zugangsdaten ausfüllen lassen",
     "agents.limit":
-      "Sobald ein Wert in einer Seite steht, kann ihn jedes Skript dieser Seite lesen. Password Keeper kann das nicht verhindern.",
+      "Sobald ein Wert in einer Seite steht, kann ihn jedes Skript dieser Seite lesen. Oriel kann das nicht verhindern.",
     "agents.understood": "Ich verstehe, dass ein Agent das Ausgefüllte möglicherweise lesen kann",
     "agents.on": "Agenten dürfen Zugangsdaten ausfüllen, die Sie in der Desktop-App erlauben.",
     "agents.turnOff": "Alle Agenten stoppen",

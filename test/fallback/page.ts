@@ -31,7 +31,7 @@ const isOnTop = ({ element }: Host, { x, y, width, height }: Box) =>
 
 function open(field: HTMLElement): void {
   const viewport = () => ({ width: innerWidth, height: innerHeight });
-  const first = place(field.getBoundingClientRect(), { width: 320, height: 208 }, viewport());
+  const first = place(field.getBoundingClientRect(), { width: 320, height: 240 }, viewport());
   if (first === null || document.querySelector("[data-open]") !== null) return;
   field.dataset["open"] = "";
   const host = createHost(FRAME, parentFor(field), () => close());
@@ -56,7 +56,7 @@ function open(field: HTMLElement): void {
 
   const follow = () => {
     if (!isOpen) return;
-    const next = place(field.getBoundingClientRect(), { width: 320, height: 208 }, viewport());
+    const next = place(field.getBoundingClientRect(), { width: 320, height: 240 }, viewport());
     if (next === null) return close();
     guard.check(box, host.element.getBoundingClientRect());
     if (!isOpen) return;

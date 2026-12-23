@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { submitAndClear } from "@/src/agent/page.ts";
 
-const scope = globalThis as { pkFilled?: object[] };
+const scope = globalThis as { orielFilled?: object[] };
 const CLEAR_MS = 50;
 
 afterEach(() => {
   document.body.replaceChildren();
-  delete scope.pkFilled;
+  delete scope.orielFilled;
 });
 
 /** A page whose fields were just filled. `data-kind` says with what. */
@@ -14,7 +14,7 @@ function page(html: string): HTMLInputElement[] {
   document.body.innerHTML = html;
   const fields = [...document.querySelectorAll<HTMLInputElement>("[data-kind]")];
   for (const field of fields) field.value = "canary";
-  scope.pkFilled = fields.map((field) => ({ field, kind: field.getAttribute("data-kind") }));
+  scope.orielFilled = fields.map((field) => ({ field, kind: field.getAttribute("data-kind") }));
   return fields;
 }
 const FIELDS = `<input data-kind="username"><input type="password" data-kind="currentPassword">`;

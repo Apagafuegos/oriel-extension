@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { createKeyStore } from "../../src/vault/key-store.ts";
 
-const DATABASE = "pk-keys-test";
+const DATABASE = "oriel-keys-test";
 afterEach(() => void indexedDB.deleteDatabase(DATABASE));
 
 const newKey = () =>

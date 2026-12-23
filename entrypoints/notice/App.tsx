@@ -1,6 +1,7 @@
 import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import type { NoticeEdit, NoticeView } from "@/src/protocol/messages.ts";
 import { FillResult } from "@/src/ui/FillResult.tsx";
+import { Mark } from "@/src/ui/Mark.tsx";
 
 export interface AppProps {
   readonly view: NoticeView;
@@ -45,9 +46,12 @@ export function App(props: AppProps) {
     }
   };
   return (
-    <main class="notice" aria-label="Password Keeper">
+    <main class="notice" aria-label="Oriel">
       <header class="header">
-        <span class="brand">Password Keeper</span>
+        <span class="brand">
+          <Mark />
+          Oriel
+        </span>
         <Show when={props.view.type !== "agent"}>
           <button type="button" class="close" aria-label="Close" onClick={() => props.onDismiss()}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
@@ -91,7 +95,7 @@ export function App(props: AppProps) {
           <Match when={of("agent")}>
             {(view) => (
               <>
-                <p class="title">Filled by agent via PK</p>
+                <p class="title">Filled by agent via Oriel</p>
                 <p class="detail">{view().agent}</p>
                 <div class="actions">
                   <button
@@ -184,7 +188,7 @@ function Save(props: Omit<AppProps, "view"> & { readonly view: SaveView }) {
         </div>
       </Show>
       <Show when={props.view.locked}>
-        <p class="detail">Password Keeper is locked and asks you to unlock it first.</p>
+        <p class="detail">Oriel is locked and asks you to unlock it first.</p>
       </Show>
       <div class="actions">
         <button

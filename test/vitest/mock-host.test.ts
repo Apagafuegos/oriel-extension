@@ -145,7 +145,7 @@ it("mock-host relays a handshake and a message each way", async () => {
     core.bridge_decode(core.bridge_open(transport.handle, await nextFrame())),
   );
   expect(hello).toEqual({
-    "bridge/hello": { client_name: "pk-mock-desktop", client_version: "0.0.0" },
+    "bridge/hello": { client_name: "oriel-mock-desktop", client_version: "0.0.0" },
   });
 
   const sealed = core.bridge_seal(
@@ -174,7 +174,7 @@ it("mock-host accepts the extension that it paired with", async () => {
 });
 
 it("mock-host reports that no desktop is running", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "pk-mock-absent-"));
+  const dir = await mkdtemp(join(tmpdir(), "oriel-mock-absent-"));
   const child = spawn(process.execPath, [MAIN, join(dir, "absent.sock")], {
     stdio: ["pipe", "pipe", "ignore"],
   });
@@ -209,7 +209,7 @@ it("mock-host disconnects an extension that is not paired", async () => {
 });
 
 it("mock-host installs a manifest and a script that runs", async () => {
-  const profile = await mkdtemp(join(tmpdir(), "pk-mock-profile-"));
+  const profile = await mkdtemp(join(tmpdir(), "oriel-mock-profile-"));
   const socketPath = join(profile, "desktop.sock");
   const dir = join(profile, "NativeMessagingHosts");
   await installHost({
@@ -218,15 +218,15 @@ it("mock-host installs a manifest and a script that runs", async () => {
     socketPath,
   });
 
-  const manifest = JSON.parse(await readFile(join(dir, "com.pk.bridge.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(join(dir, "com.oriel.bridge.json"), "utf8"));
   expect(manifest).toEqual({
-    name: "com.pk.bridge",
-    description: "Password Keeper native messaging host (test mock)",
-    path: join(dir, "com.pk.bridge.sh"),
+    name: "com.oriel.bridge",
+    description: "Oriel native messaging host (test mock)",
+    path: join(dir, "com.oriel.bridge.sh"),
     type: "stdio",
     allowed_origins: ["chrome-extension://abcdefghijklmnop/"],
   });
-  const script = join(dir, "com.pk.bridge.sh");
+  const script = join(dir, "com.oriel.bridge.sh");
   expect((await stat(script)).mode & 0o777).toBe(0o755);
 
   // Running the script is the real proof: it starts the relay with the socket path.

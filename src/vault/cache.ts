@@ -107,7 +107,7 @@ function open(database: string): Promise<IDBDatabase> {
 }
 
 /** The encrypted records of the vault, as the background keeps them between syncs. */
-export function createCache(database = "pk-vault", onChanged: () => void = () => {}) {
+export function createCache(database = "oriel-vault", onChanged: () => void = () => {}) {
   /** One connection and one transaction, and only CacheError escapes. */
   async function use<T>(
     mode: IDBTransactionMode,

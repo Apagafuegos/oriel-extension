@@ -33,7 +33,10 @@ export function ItemRow(props: ItemRowProps) {
       onMouseMove={() => props.onHover(props.item.itemId)}
       onClick={() => props.onChoose(props.item.itemId)}
     >
-      <Icon name={`item.${props.item.itemType}`} />
+      {/* What can be filled here is nearly always a login, so the kind says nothing. */}
+      <Show when={props.action === undefined}>
+        <Icon name={`item.${props.item.itemType}`} />
+      </Show>
       <span class="row-text">
         <span class="row-title">{props.item.name}</span>
         <Show when={props.item.subtitle}>

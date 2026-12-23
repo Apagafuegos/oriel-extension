@@ -9,7 +9,7 @@ import { NetError } from "../../src/vault/net.ts";
 import { itemRecord } from "../../src/vault/records.ts";
 import { sessionBlob } from "../vitest/support/session-blob.ts";
 
-const DATABASE = "pk-mutations-test";
+const DATABASE = "oriel-mutations-test";
 const USER = "jane";
 const ORIGINAL = { name: "Shop", password: "hunter2" };
 
@@ -26,7 +26,7 @@ afterEach(() => {
   indexedDB.deleteDatabase(DATABASE);
 });
 
-/** Keeps items with the rules of `pk-server`. */
+/** Keeps items with the rules of `oriel-server`. */
 function createServer() {
   const items = new Map<string, { revision: number; envelope: string; isDeleted: boolean }>();
   const state = {

@@ -22,6 +22,7 @@ import { GeneratorHistory } from "./GeneratorHistory.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 import { ItemDetail } from "./ItemDetail.tsx";
 import { errorText, t } from "./i18n.ts";
+import { Mark } from "./Mark.tsx";
 import { Search } from "./Search.tsx";
 import { Unlock } from "./Unlock.tsx";
 
@@ -148,6 +149,11 @@ export function App(props: AppProps): JSX.Element {
       setBusy(false);
     }
   }
+  /** Where the user is in the navigation. An opened item was found by searching. */
+  const place = () => {
+    const { name } = view();
+    return name === "item" ? "search" : name === "history" ? "generator" : name;
+  };
   const lock = () =>
     client.send("session/lock", {}).catch((failure) => setError(errorText(codeOf(failure))));
 
@@ -213,71 +219,74 @@ export function App(props: AppProps): JSX.Element {
   }
 
   return (
-    <>
-      <header class="bar">
-        {/* The form has its own way out, which asks before it throws changes away. */}
-        <Show
-          when={isUnlocked() && view().name !== "form"}
-          fallback={<span class="brand">Password Keeper</span>}
-        >
-          <nav class="nav" aria-label="Password Keeper">
-            <For each={NAVIGATION}>
-              {([name, icon, label]) => (
-                <button
-                  type="button"
-                  class="icon-button nav-button"
-                  aria-label={label()}
-                  title={label()}
-                  aria-current={view().name === name ? "page" : undefined}
-                  onClick={() => show({ name })}
-                >
-                  <Icon name={icon} />
-                </button>
-              )}
-            </For>
-          </nav>
-        </Show>
-        <Show when={isUnlocked()}>
-          <IconButton icon="action.lock" label={t("action.lock")} onClick={() => void lock()} />
-        </Show>
-        <IconButton
-          icon="action.settings"
-          label={t("popup.settings")}
-          onClick={() => props.onOpenSettings()}
-        />
-      </header>
-      <main class="view" tabindex={-1} ref={main}>
-        <Switch>
-          <Match when={state().status === "signed-out"}>
-            <div class="welcome">
-              <h1 class="title">Password Keeper</h1>
-              <p class="hint">{t("popup.setUpHint")}</p>
-              <button type="button" class="button primary" onClick={() => props.onOpenSettings()}>
-                {t("popup.setUp")}
-              </button>
-            </div>
-          </Match>
-          <Match when={state().status === "locked"}>
-            <Unlock client={client} retryAt={state().retryAt} onState={setState} />
-          </Match>
-          <Match when={isUnlocked()}>{currentView()}</Match>
-        </Switch>
-        <div role="status">
-          <Show when={isUnlocked() && outcome()}>
-            {(result) => <FillResult outcome={result()} />}
+    <div class="shell">
+      <header class="rail">
+        <div class="rail-inner">
+          <Mark />
+          {/* The form has its own way out, which asks before it throws changes away. */}
+          <Show when={isUnlocked() && view().name !== "form"}>
+            <nav class="nav" aria-label="Oriel">
+              <For each={NAVIGATION}>
+                {([name, icon, label]) => (
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label={label()}
+                    title={label()}
+                    aria-current={place() === name ? "page" : undefined}
+                    onClick={() => show({ name })}
+                  >
+                    <Icon name={icon} />
+                  </button>
+                )}
+              </For>
+            </nav>
           </Show>
-          <Show when={error()}>
-            <p class="error message">{error()}</p>
+          <span class="rail-space" />
+          <Show when={isUnlocked()}>
+            <IconButton icon="action.lock" label={t("action.lock")} onClick={() => void lock()} />
           </Show>
+          <IconButton
+            icon="action.settings"
+            label={t("popup.settings")}
+            onClick={() => props.onOpenSettings()}
+          />
         </div>
-      </main>
-      <Show when={isUnlocked() && (state().signInNeeded || state().offline)}>
-        <footer class="note">
-          <Icon name={state().signInNeeded ? "state.warning" : "state.offline"} />
-          <span>{state().signInNeeded ? t("error.sessionExpired") : t("vault.offline")}</span>
-        </footer>
-      </Show>
-    </>
+      </header>
+      <div class="stage">
+        <main class="view" tabindex={-1} ref={main}>
+          <Switch>
+            <Match when={state().status === "signed-out"}>
+              <div class="welcome">
+                <h1 class="title">Oriel</h1>
+                <p class="hint">{t("popup.setUpHint")}</p>
+                <button type="button" class="button primary" onClick={() => props.onOpenSettings()}>
+                  {t("popup.setUp")}
+                </button>
+              </div>
+            </Match>
+            <Match when={state().status === "locked"}>
+              <Unlock client={client} retryAt={state().retryAt} onState={setState} />
+            </Match>
+            <Match when={isUnlocked()}>{currentView()}</Match>
+          </Switch>
+          <div role="status">
+            <Show when={isUnlocked() && outcome()}>
+              {(result) => <FillResult outcome={result()} />}
+            </Show>
+            <Show when={error()}>
+              <p class="error message">{error()}</p>
+            </Show>
+          </div>
+        </main>
+        <Show when={isUnlocked() && (state().signInNeeded || state().offline)}>
+          <footer class="note">
+            <Icon name={state().signInNeeded ? "state.warning" : "state.offline"} />
+            <span>{state().signInNeeded ? t("error.sessionExpired") : t("vault.offline")}</span>
+          </footer>
+        </Show>
+      </div>
+    </div>
   );
 }
 

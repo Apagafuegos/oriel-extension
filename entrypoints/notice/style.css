@@ -1,25 +1,16 @@
+@import "@oriel/design-tokens/tokens.css";
+@import "@oriel/design-tokens/fonts.css";
+
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #1b1b1f;
-  --muted: #4a4a52;
-  --hover: #f1f1f5;
-  --on: #e6efff;
-  --ring: #0b57d0;
-  --on-ring: #ffffff;
-  --error: #a50e0e;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1b1f;
-    --fg: #f2f2f7;
-    --muted: #b9b9c6;
-    --hover: #26262e;
-    --on: #10315c;
-    --ring: #8ab4f8;
-    --on-ring: #10131a;
-    --error: #ffb4ab;
-  }
+  --bg: var(--oriel-color-surface-raised);
+  --fg: var(--oriel-color-text-default);
+  --muted: var(--oriel-color-text-muted);
+  --line: var(--oriel-color-border-divider);
+  --hover: var(--oriel-color-surface-subtle);
+  --on: var(--oriel-color-surface-selected);
+  --ring: var(--oriel-color-focus-indicator);
+  --error: var(--oriel-color-status-danger-fg);
 }
 html,
 body,
@@ -28,11 +19,8 @@ body,
   margin: 0;
 }
 body {
-  background: var(--bg);
   color: var(--fg);
-  font:
-    0.8125rem / 1.35 system-ui,
-    sans-serif;
+  font: 0.875rem / 1.35 var(--oriel-typography-body-font-family);
 }
 button,
 input,
@@ -50,7 +38,20 @@ select {
   box-sizing: border-box;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-lg);
+  background: var(--bg);
+}
+.mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.mark-middle {
+  fill: var(--oriel-color-text-brand);
+}
+.mark-side {
+  fill: var(--oriel-color-brand-pane);
 }
 .header {
   display: flex;
@@ -60,15 +61,17 @@ select {
   padding: 0.25rem 0.25rem 0.25rem 0.75rem;
 }
 .brand {
-  color: var(--muted);
-  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 600;
 }
 .close {
   width: 28px;
   height: 28px;
   padding: 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--oriel-radius-md);
   background: none;
   color: var(--muted);
 }
@@ -89,7 +92,7 @@ ul {
 }
 .title,
 .result-title {
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -123,10 +126,10 @@ ul {
 .form input,
 .form select {
   width: 100%;
-  min-height: 30px;
+  min-height: 34px;
   padding: 0 0.5rem;
-  border: 1px solid var(--muted);
-  border-radius: 6px;
+  border: 1px solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-md);
   background: var(--bg);
   color: var(--fg);
 }
@@ -156,13 +159,13 @@ ul {
 }
 .missing-reason {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .button {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 0.75rem;
-  border: 1px solid var(--muted);
-  border-radius: 6px;
+  border: 1px solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-md);
   background: var(--bg);
   color: var(--fg);
 }
@@ -173,13 +176,13 @@ ul {
   color: var(--muted);
 }
 .primary {
-  border-color: var(--ring);
-  background: var(--ring);
-  color: var(--on-ring);
+  border-color: transparent;
+  background: var(--oriel-color-action-primary-bg);
+  color: var(--oriel-color-action-primary-fg);
   font-weight: 600;
 }
 .primary:hover {
-  background: var(--ring);
+  background: var(--oriel-color-action-primary-hover);
 }
 .primary:disabled {
   background: var(--bg);

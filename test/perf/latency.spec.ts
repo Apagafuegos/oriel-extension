@@ -49,7 +49,7 @@ async function watchVisible(page: Page): Promise<void> {
     const origin = performance.timeOrigin;
     const loop = () => {
       const shown = [...document.querySelectorAll("*")].some(
-        (it) => /^pk-[a-z]{8}$/.test(it.localName) && it.getBoundingClientRect().width > 0,
+        (it) => /^oriel-[a-z]{8}$/.test(it.localName) && it.getBoundingClientRect().width > 0,
       );
       if (shown) scope.perfVisible = origin + performance.now();
       else requestAnimationFrame(loop);

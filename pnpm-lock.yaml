@@ -166,21 +166,21 @@ importers:
 
   .:
     dependencies:
-      '@pk/autofill-lexicon':
-        specifier: file:vendor/pk-autofill-lexicon-0.2.0.tgz
-        version: file:vendor/pk-autofill-lexicon-0.2.0.tgz
-      '@pk/core-wasm':
-        specifier: file:vendor/pk-core-wasm-0.4.0.tgz
-        version: file:vendor/pk-core-wasm-0.4.0.tgz
-      '@pk/design-tokens':
-        specifier: file:vendor/pk-design-tokens-0.1.0.tgz
-        version: file:vendor/pk-design-tokens-0.1.0.tgz
-      '@pk/i18n':
-        specifier: file:vendor/pk-i18n-0.1.0.tgz
-        version: file:vendor/pk-i18n-0.1.0.tgz
-      '@pk/icons':
-        specifier: file:vendor/pk-icons-0.1.0.tgz
-        version: file:vendor/pk-icons-0.1.0.tgz
+      '@oriel/autofill-lexicon':
+        specifier: file:vendor/oriel-autofill-lexicon-1.0.0.tgz
+        version: file:vendor/oriel-autofill-lexicon-1.0.0.tgz
+      '@oriel/core-wasm':
+        specifier: file:vendor/oriel-core-wasm-0.5.0.tgz
+        version: file:vendor/oriel-core-wasm-0.5.0.tgz
+      '@oriel/design-tokens':
+        specifier: file:vendor/oriel-design-tokens-1.0.0.tgz
+        version: file:vendor/oriel-design-tokens-1.0.0.tgz
+      '@oriel/i18n':
+        specifier: file:vendor/oriel-i18n-1.0.0.tgz
+        version: file:vendor/oriel-i18n-1.0.0.tgz
+      '@oriel/icons':
+        specifier: file:vendor/oriel-icons-1.0.0.tgz
+        version: file:vendor/oriel-icons-1.0.0.tgz
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -688,32 +688,32 @@ packages:
     resolution: {integrity: sha512-9ce7fJde2iItyW7zUS4GH3d3xhOshmLs9+a7Lv1nKyNELuLs0ylq9+wT6ASuERGjac0wH0MqaNlMcCAJRDYAtw==}
     engines: {node: '>= 20.19.0'}
 
+  '@oriel/autofill-lexicon@file:vendor/oriel-autofill-lexicon-1.0.0.tgz':
+    resolution: {integrity: sha512-iF9xEJX2FCbAu2RldOheGbNpOBZxoxjJnOSDhU5YY4W3/pkc/Vlx9R6aDZZSsX0cvloLRAzsSvGbonvxyZCjgg==, tarball: file:vendor/oriel-autofill-lexicon-1.0.0.tgz}
+    version: 1.0.0
+
+  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.5.0.tgz':
+    resolution: {integrity: sha512-okLPDlz4pFGBzhRZJHgVbZ40CZSPPlunWXrshx+J/dvzKu2DoDBSVVQNJrGZzHeitBoCTbLE77MMRAeTc1jyWg==, tarball: file:vendor/oriel-core-wasm-0.5.0.tgz}
+    version: 0.5.0
+    engines: {node: '>=24'}
+
+  '@oriel/design-tokens@file:vendor/oriel-design-tokens-1.0.0.tgz':
+    resolution: {integrity: sha512-+PC8fZNI3ZUiXCUko9Vf5zTs4hQ6vw9zScH/d1qkG8o8aW5PuWRSe8fnBQXeNpCTCwieO9iViES0fxluXpyCZQ==, tarball: file:vendor/oriel-design-tokens-1.0.0.tgz}
+    version: 1.0.0
+
+  '@oriel/i18n@file:vendor/oriel-i18n-1.0.0.tgz':
+    resolution: {integrity: sha512-fEXcs0FLCHelR6fyCq+Wwf44cAlVDOJNnyvw2auj2puldN5nNuZyyQZtFZ/jopy70N8PsrgUv02/hDFRRIpR2w==, tarball: file:vendor/oriel-i18n-1.0.0.tgz}
+    version: 1.0.0
+
+  '@oriel/icons@file:vendor/oriel-icons-1.0.0.tgz':
+    resolution: {integrity: sha512-D9LQLHEuPJc79EJK2AiX0KfYIFBqkHH/gbhniYb8FOQVKWl7BziTbJlzW9wtPHdl1nZkDU0WnnBtQxw9YEsujg==, tarball: file:vendor/oriel-icons-1.0.0.tgz}
+    version: 1.0.0
+
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
-
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.2.0.tgz':
-    resolution: {integrity: sha512-OBIci14FfPmurJR79veOCdYb35szULgHWhphIaiGYWvieZyywYwfxfsqf1gPPda8QIxIjA/EQ/CVaK171UjDAw==, tarball: file:vendor/pk-autofill-lexicon-0.2.0.tgz}
-    version: 0.2.0
-
-  '@pk/core-wasm@file:vendor/pk-core-wasm-0.4.0.tgz':
-    resolution: {integrity: sha512-PYH/3vrO2gp45Nunpsq2oD0EN6Bggoi7HbeFbepqUjqGd6l6ery+GFTtYGJPs6Ww7TR/MO8cgplWdWJYrca66g==, tarball: file:vendor/pk-core-wasm-0.4.0.tgz}
-    version: 0.4.0
-    engines: {node: '>=24'}
-
-  '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz':
-    resolution: {integrity: sha512-TSqhJccW0KEBwdg04FnoHZLaVCEdgESMQOmEnGgJ/G3rWpE3yg8LiFMCmeefWzGJt0p1pkm57UtjrWYek7+SpQ==, tarball: file:vendor/pk-design-tokens-0.1.0.tgz}
-    version: 0.1.0
-
-  '@pk/i18n@file:vendor/pk-i18n-0.1.0.tgz':
-    resolution: {integrity: sha512-hIw33N4Dk7HDqvEU5E9r0qX6MKjJ3Z5ORzVdWuuR7pKWgsmjtJq5EuvZgF9QDk+pwdPUY31QwD/mr70HxPSsvw==, tarball: file:vendor/pk-i18n-0.1.0.tgz}
-    version: 0.1.0
-
-  '@pk/icons@file:vendor/pk-icons-0.1.0.tgz':
-    resolution: {integrity: sha512-cIPsHhjEQiYYu4waN69HThlfXArsr/uQm6KLwvj/feDSPAH6GLxwZ2PvxFOlfsx//1FgCvr/bhI9QbU0y8vbnw==, tarball: file:vendor/pk-icons-0.1.0.tgz}
-    version: 0.1.0
 
   '@playwright/test@1.64.0':
     resolution: {integrity: sha512-oTN9FNYuN6bqQMwiho6jJKLCG2/QOYCixGXuCjRmzOq23eODeukuY2XiAVoVpAECbuezMt1MHQjAiQxK8F+Y+g==}
@@ -3486,19 +3486,19 @@ snapshots:
       '@noble/curves': 2.5.0
       '@noble/hashes': 2.5.0
 
+  '@oriel/autofill-lexicon@file:vendor/oriel-autofill-lexicon-1.0.0.tgz': {}
+
+  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.5.0.tgz': {}
+
+  '@oriel/design-tokens@file:vendor/oriel-design-tokens-1.0.0.tgz': {}
+
+  '@oriel/i18n@file:vendor/oriel-i18n-1.0.0.tgz': {}
+
+  '@oriel/icons@file:vendor/oriel-icons-1.0.0.tgz': {}
+
   '@oxc-project/types@0.163.0': {}
 
   '@pinojs/redact@0.4.0': {}
-
-  '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.2.0.tgz': {}
-
-  '@pk/core-wasm@file:vendor/pk-core-wasm-0.4.0.tgz': {}
-
-  '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz': {}
-
-  '@pk/i18n@file:vendor/pk-i18n-0.1.0.tgz': {}
-
-  '@pk/icons@file:vendor/pk-icons-0.1.0.tgz': {}
 
   '@playwright/test@1.64.0':
     dependencies:

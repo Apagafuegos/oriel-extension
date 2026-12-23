@@ -22,7 +22,7 @@ import {
 // The background's part of passkeys with a real vault. `relying-party.ts` checks the answers like a
 // website does, and shares no code with what it checks.
 
-const DATABASE = "pk-webauthn-test";
+const DATABASE = "oriel-webauthn-test";
 const USER = "jane";
 const RIGHT = "correct horse";
 const ORIGIN = "https://login.shop.example";

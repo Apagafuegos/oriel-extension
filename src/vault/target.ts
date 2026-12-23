@@ -1,4 +1,4 @@
-import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
+import lexicon from "@oriel/autofill-lexicon/lexicon.json" with { type: "json" };
 import type { FieldKind } from "@/src/protocol/kinds.ts";
 import type { ConfirmQuestion, RefusalCode } from "@/src/protocol/messages.ts";
 import type { ContentSender } from "@/src/protocol/sender.ts";

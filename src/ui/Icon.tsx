@@ -1,4 +1,4 @@
-import { iconSymbols } from "@pk/icons";
+import { iconSymbols } from "@oriel/icons";
 
 export type IconName = keyof typeof iconSymbols;
 

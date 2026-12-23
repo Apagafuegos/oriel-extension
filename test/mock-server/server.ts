@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 
-// Behaves like `pk-server` as far as the extension can tell, except that it does not do any
+// Behaves like `oriel-server` as far as the extension can tell, except that it does not do any
 // cryptography: `support/opaque.ts` in the unit tests plays the other half of the sign-in.
 
 export interface MockUser {

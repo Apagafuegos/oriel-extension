@@ -7,7 +7,7 @@ import { ml_kem768_x25519 as xwing } from "@noble/post-quantum/hybrid.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
 // The desktop's end of the encrypted channel, written from the description of the protocol with
-// other libraries than `pk-core` uses, so that a mistake there cannot hide itself. For tests only:
+// other libraries than `oriel-core` uses, so that a mistake there cannot hide itself. For tests only:
 // it takes no care of its keys.
 
 const CONTEXT = "pk-noise-xx-hybrid-v2";

@@ -16,7 +16,7 @@ Review of 2026-12-22 for task 9.4 of `p4-browser-extension`: the message boundar
 | S-6 | Low      | Desktop bridge | The session in `unlock/response` is protected by the channel alone and not sealed to a key of its own                                                                                                                                          | Fixed. Every request has a key of its own, and the session is sealed to it (CR-8)                                                        |
 | S-7 | Low      | WebAuthn       | A page can ask for a passkey again right after the user said no, without a click. That opens one window after the other. It gains nothing else: each window is armed only after 500 ms and needs a real click                                  | Fixed. After a no, pages in that tab have to wait for a click or a key before they may ask again                                         |
 
-S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the fix, and S-7 in `test/browser/webauthn.test.ts`. The handshake of S-1 and the sealed session of S-6 are tested against a mock desktop app that uses other cryptographic libraries (`test/mock-host/`). That nobody can vary the words is tested in `pk-core`.
+S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the fix, and S-7 in `test/browser/webauthn.test.ts`. The handshake of S-1 and the sealed session of S-6 are tested against a mock desktop app that uses other cryptographic libraries (`test/mock-host/`). That nobody can vary the words is tested in `oriel-core`.
 
 ## What was checked
 
@@ -35,7 +35,7 @@ S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the 
 
 **WebAuthn bridge** (`src/webauthn/`, `src/vault/passkeys.ts`)
 
-- The script in the page has no secrets. A page that forges its messages can only ask in its own name, because the background takes the origin from the browser and `pk-core` checks the RP ID.
+- The script in the page has no secrets. A page that forges its messages can only ask in its own name, because the background takes the origin from the browser and `oriel-core` checks the RP ID.
 - Frames without a reported origin, sandboxed frames, and frames whose page does not permit passkeys go to the browser's own implementation.
 - A page cannot replace a question that the user is looking at.
 - User verification is claimed only after the master password or an unlock for this request.
@@ -52,6 +52,6 @@ S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the 
 
 ## Not covered
 
-- The cryptography in `pk-core`, the desktop app and the server.
+- The cryptography in `oriel-core`, the desktop app and the server.
 - Safari. No part of this was run there.
 - Native messaging in a real Firefox.

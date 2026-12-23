@@ -332,7 +332,7 @@ export const MESSAGES = {
   /** Opens the secrets of an item with `reprompt` for a while, see `src/vault/reprompt.ts`. */
   "items/confirm": message(VAULT_UI, object({ itemId, password: text(1024) })),
   "items/folders": message(VAULT_UI, nothing),
-  /** `item` is the JSON that `items/edit` gave, or a new one. `pk-domain` validates it. */
+  /** `item` is the JSON that `items/edit` gave, or a new one. `oriel-domain` validates it. */
   "items/save": message(
     VAULT_UI,
     object({

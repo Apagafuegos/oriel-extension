@@ -13,7 +13,7 @@ import { test as base, expect } from "./product.ts";
 export const test = base.extend<{ desktop: Desktop; options: Page }, { withNative: string }>({
   withNative: [
     async ({ extension }, use) => {
-      const directory = await mkdtemp(join(tmpdir(), "pk-e2e-native-"));
+      const directory = await mkdtemp(join(tmpdir(), "oriel-e2e-native-"));
       await cp(extension, directory, { recursive: true });
       const file = join(directory, "manifest.json");
       const manifest = JSON.parse(await readFile(file, "utf8"));

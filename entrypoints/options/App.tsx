@@ -13,6 +13,7 @@ import {
 import type { Payload, SessionState } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "@/src/ui/client.ts";
 import { errorText, t } from "@/src/ui/i18n.ts";
+import { Mark } from "@/src/ui/Mark.tsx";
 import { CreateAccount } from "@/src/ui/onboarding/CreateAccount.tsx";
 import { Permissions } from "@/src/ui/onboarding/Permissions.tsx";
 import { SecondFactor } from "@/src/ui/onboarding/SecondFactor.tsx";
@@ -157,7 +158,10 @@ export function App(props: AppProps): JSX.Element {
       case "settings":
         return (
           <>
-            <h1 class="page-title">{t("popup.settings")}</h1>
+            <header class="page-header">
+              <Mark />
+              <h1 class="page-title">{t("popup.settings")}</h1>
+            </header>
             <Show when={isNew()}>
               <p class="message">{t("setup.done")}</p>
             </Show>
@@ -239,6 +243,9 @@ export function App(props: AppProps): JSX.Element {
 
   return (
     <main class="page">
+      <Show when={step().name !== "settings"}>
+        <Mark />
+      </Show>
       {currentStep()}
       <div role="status" class="toast">
         {notice()}

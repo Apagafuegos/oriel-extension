@@ -219,7 +219,7 @@ describe("scoring", () => {
 });
 
 describe("pages", () => {
-  const directory = mkdtempSync(join(tmpdir(), "pk-corpus-test-"));
+  const directory = mkdtempSync(join(tmpdir(), "oriel-corpus-test-"));
   afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
   it("writes a document and its expectations", () => {

@@ -1,7 +1,7 @@
 import type { NativeListeners, NativePort } from "./client.ts";
 
 /** The name under which the desktop app registers its native host. */
-export const HOST = "com.pk.bridge";
+export const HOST = "com.oriel.bridge";
 
 interface Port {
   readonly error?: { readonly message?: string } | null;

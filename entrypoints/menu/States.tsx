@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 
-export const LOCKED_TITLE = "Password Keeper is locked";
+export const LOCKED_TITLE = "Oriel is locked";
 export const EMPTY_TITLE = "No saved items for this site";
 export const NOMATCH_TITLE = "Nothing matches what you typed";
 

@@ -9,7 +9,7 @@ import {
 import { createFills, type FillVault } from "../../src/vault/fill.ts";
 import { decideTarget, type TargetRequest } from "../../src/vault/target.ts";
 
-/** Stands in for the public suffix list of pk-core. */
+/** Stands in for the public suffix list of oriel-core. */
 const registrableDomain = (host: string) =>
   /^(?:\d+\.){3}\d+$|^\[|^localhost$/.test(host)
     ? null

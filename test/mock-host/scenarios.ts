@@ -51,7 +51,7 @@ export interface Desktop {
 }
 
 const TIMEOUT_MS = 5_000;
-const HELLO = { client_name: "pk-mock-desktop", client_version: "0.0.0" };
+const HELLO = { client_name: "oriel-mock-desktop", client_version: "0.0.0" };
 
 interface InternalConnection extends Connection {
   receive(sealed: Uint8Array): void;
@@ -137,7 +137,7 @@ function createConnection(socket: Socket, transport: Transport, core: Core): Int
 
 export async function startDesktop(): Promise<Desktop> {
   const core = await loadCore();
-  const dir = await mkdtemp(join(tmpdir(), "pk-mock-desktop-"));
+  const dir = await mkdtemp(join(tmpdir(), "oriel-mock-desktop-"));
   const socketPath = join(dir, "desktop.sock");
   const queued: Connection[] = [];
   const waiting: { give: (it: Connection) => void }[] = [];

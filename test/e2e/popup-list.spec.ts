@@ -14,7 +14,7 @@ async function openPopup({ page, baseUrl }: Product, address: string): Promise<P
     return (await chrome.tabs.query({})).find(({ url }) => url?.includes(part))?.id ?? -1;
   }, address);
   const popup = await page.context().newPage();
-  await popup.setViewportSize({ width: 360, height: 480 });
+  await popup.setViewportSize({ width: 412, height: 480 });
   const problems: string[] = [];
   popup.on("console", (it) => {
     if (it.type() === "error") problems.push(it.text());
@@ -45,7 +45,7 @@ test.describe("popup-list", () => {
       ...(["aria-selected", "true"] as const),
     );
     // The drawings come from the HTML of the page, and a missing one causes no error.
-    const icon = await again.locator("[role=option] use").boundingBox();
+    const icon = await again.locator("nav use").first().boundingBox();
     expect(icon?.width).toBeGreaterThan(5);
     const closed = again.waitForEvent("close");
     await again.keyboard.press("Enter");

@@ -1,4 +1,4 @@
-import { pl as shared } from "@pk/i18n/pl";
+import { pl as shared } from "@oriel/i18n/pl";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -141,10 +141,8 @@ export default {
     "settings.copyTotp": "Kopiuj kod jednorazowy po wypełnieniu",
     "settings.passkeyUpgrades": "Pozwalaj witrynom dodać klucz dostępu po zalogowaniu hasłem",
     "settings.access": "Dostęp do witryn",
-    "settings.accessFull":
-      "Password Keeper może proponować dane logowania we wszystkich witrynach.",
-    "settings.accessMinimal":
-      "Password Keeper wypełnia tylko stronę, na której klikniesz jego przycisk.",
+    "settings.accessFull": "Oriel może proponować dane logowania we wszystkich witrynach.",
+    "settings.accessMinimal": "Oriel wypełnia tylko stronę, na której klikniesz jego przycisk.",
     "settings.allowAccess": "Zezwól we wszystkich witrynach",
     "settings.dropAccess": "Tylko po kliknięciu",
     "settings.noSites": "Dla poszczególnych witryn nic nie zmieniono.",
@@ -175,7 +173,7 @@ export default {
     "setup.wrongCode": "Nieprawidłowy kod. Spróbuj ponownie.",
     "setup.expired": "To trwało zbyt długo. Zaloguj się ponownie.",
     "setup.permission":
-      "Aby proponować dane logowania obok pól, Password Keeper musi móc odczytywać i zmieniać odwiedzane strony. Bez tego nadal możesz wypełniać strony przyciskiem na pasku narzędzi.",
+      "Aby proponować dane logowania obok pól, Oriel musi móc odczytywać i zmieniać odwiedzane strony. Bez tego nadal możesz wypełniać strony przyciskiem na pasku narzędzi.",
     "setup.later": "Nie teraz",
     "setup.done": "Gotowe. Możesz zamknąć tę kartę.",
     "account.title": "Konto",
@@ -225,7 +223,7 @@ export default {
       "Agent może poprosić aplikację desktopową o wypełnienie danych logowania w tej przeglądarce. Odpowiedź nigdy nie zawiera hasła.",
     "agents.turnOn": "Pozwól agentom wypełniać dane logowania",
     "agents.limit":
-      "Gdy wartość znajdzie się na stronie, może ją odczytać każdy skrypt tej strony. Password Keeper nie może temu zapobiec.",
+      "Gdy wartość znajdzie się na stronie, może ją odczytać każdy skrypt tej strony. Oriel nie może temu zapobiec.",
     "agents.understood": "Rozumiem, że agent może odczytać to, co zostanie wypełnione",
     "agents.on":
       "Agenci mogą wypełniać dane logowania, na które zezwolisz w aplikacji desktopowej.",

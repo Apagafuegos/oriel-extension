@@ -1,9 +1,9 @@
-import { createCore } from "@pk/core-wasm/factory";
-import url from "@pk/core-wasm/pk_wasm_bg.wasm?url";
+import { createCore } from "@oriel/core-wasm/factory";
+import url from "@oriel/core-wasm/oriel_wasm_bg.wasm?url";
 
 // The only file that loads the cryptographic module. Lint forbids the import elsewhere.
 
-export type Core = Omit<typeof import("@pk/core-wasm"), "default" | "initSync">;
+export type Core = Omit<typeof import("@oriel/core-wasm"), "default" | "initSync">;
 
 /**
  * Loads a copy with a memory of its own, for work with the master password. That takes 64 MB, and a

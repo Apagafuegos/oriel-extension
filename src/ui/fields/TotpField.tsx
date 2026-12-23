@@ -62,8 +62,8 @@ export function TotpField(props: TotpFieldProps) {
         {(shown) => {
           const middle = Math.ceil(shown().length / 2);
           return (
-            <>
-              <code class="value">
+            <span class="value totp">
+              <code>
                 {shown().slice(0, middle)}
                 {/* Only a visual gap: screen readers get the code without it. */}
                 <span aria-hidden="true"> </span>
@@ -71,7 +71,7 @@ export function TotpField(props: TotpFieldProps) {
               </code>
               {/* Not a live region: the countdown would interrupt the user twice a second. */}
               <span class="note-text">{t("totp.expiresIn", { seconds: seconds() })}</span>
-            </>
+            </span>
           );
         }}
       </Show>

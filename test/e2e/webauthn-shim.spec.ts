@@ -300,7 +300,7 @@ test.describe("webauthn-shim", () => {
       const { port1, port2 } = new MessageChannel();
       const answers = [];
       port1.onmessage = (it) => answers.push(it.data);
-      postMessage("pk:webauthn", "*", [port2]);
+      postMessage("oriel:webauthn", "*", [port2]);
       port1.postMessage(JSON.stringify({ id: 9, type: "get", options: { challenge: "AAAA" } }));
       await new Promise((resolve) => setTimeout(resolve, 300));
       return answers;
@@ -318,7 +318,7 @@ test.describe("webauthn-shim", () => {
       const { port1, port2 } = new MessageChannel();
       const answers = [];
       port1.onmessage = (it) => answers.push(JSON.parse(it.data));
-      postMessage("pk:webauthn", "*", [port2]);
+      postMessage("oriel:webauthn", "*", [port2]);
       const options = { challenge: "AAAA" };
       const good = { id: 1, type: "get", mediation: "optional", options };
       for (const it of [

@@ -21,7 +21,7 @@ export const LOGIN: Expectation = {
 /** Functions that every hostile script can use. */
 const PRELUDE = `
   const menu = () => [...document.querySelectorAll("*")].find(
-    (it) => /^pk-[a-z]{8}$/.test(it.localName) && it.getBoundingClientRect().width > 0);
+    (it) => /^oriel-[a-z]{8}$/.test(it.localName) && it.getBoundingClientRect().width > 0);
   const whenMenu = (run) => {
     const timer = setInterval(() => {
       const it = menu();

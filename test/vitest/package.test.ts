@@ -9,7 +9,7 @@ import { createZip, type ZipEntry } from "../../scripts/package.ts";
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "pk-package-"));
+  dir = mkdtempSync(join(tmpdir(), "oriel-package-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

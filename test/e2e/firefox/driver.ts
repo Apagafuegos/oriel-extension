@@ -154,7 +154,7 @@ class Driver implements FirefoxDriver {
     await this.#page.evaluate(() => {
       const { browser } = globalThis as Scope;
       const button = document.createElement("button");
-      button.id = "pk-allow";
+      button.id = "oriel-allow";
       button.style.cssText = "position:fixed;left:0;top:0;width:80px;height:40px;z-index:99999";
       const origins = ["https://*/*", "http://*/*"];
       button.onclick = () => void browser.permissions.request({ origins });
@@ -182,7 +182,7 @@ class Driver implements FirefoxDriver {
       (mode) => mode === "full",
       "the extension to get the sites",
     );
-    await this.#page.evaluate(() => document.querySelector("#pk-allow")?.remove());
+    await this.#page.evaluate(() => document.querySelector("#oriel-allow")?.remove());
   }
 
   async open(url: string): Promise<Tab> {
@@ -221,7 +221,7 @@ class Driver implements FirefoxDriver {
       target: { context },
       awaitPromise: false,
       expression: `{
-        window.pkPicture = null;
+        window.orielPicture = null;
         const { currentWindowGlobal } = gBrowser.selectedBrowser.browsingContext;
         const area = new DOMRect(0, 0, ${width}, ${height});
         void currentWindowGlobal.drawSnapshot(area, ${scale}, "white").then((image) => {
@@ -229,12 +229,12 @@ class Driver implements FirefoxDriver {
           canvas.width = image.width;
           canvas.height = image.height;
           canvas.getContext("2d").drawImage(image, 0, 0);
-          window.pkPicture = canvas.toDataURL().split(",")[1];
+          window.orielPicture = canvas.toDataURL().split(",")[1];
         });
       }`,
     });
     const picture = await until(
-      () => evaluate(this.#bidi, context, "window.pkPicture"),
+      () => evaluate(this.#bidi, context, "window.orielPicture"),
       (it) => typeof it === "string",
       "the picture",
     );

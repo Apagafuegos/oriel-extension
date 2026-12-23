@@ -39,7 +39,9 @@ export function CurrentSite(props: CurrentSiteProps) {
   return (
     <section class="site" aria-labelledby="site-title">
       <h1 id="site-title" class="section-title">
-        <span>{t("popup.thisSite")}</span>
+        <span class={props.host === null ? undefined : "visually-hidden"}>
+          {t("popup.thisSite")}
+        </span>
         <Show when={props.host}>
           <span class="host">{props.host}</span>
         </Show>

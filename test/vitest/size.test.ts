@@ -8,7 +8,7 @@ import { checkSizes, type SizeLimit } from "../../build/size.ts";
 
 let outDir: string;
 beforeEach(() => {
-  outDir = mkdtempSync(join(tmpdir(), "pk-size-"));
+  outDir = mkdtempSync(join(tmpdir(), "oriel-size-"));
 });
 afterEach(() => rmSync(outDir, { recursive: true, force: true }));
 

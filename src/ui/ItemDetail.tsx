@@ -30,6 +30,10 @@ export function labelOf(field: ItemField): string {
   return fieldText(field.label) ?? field.label;
 }
 
+/** An address without the part that is the same for nearly every website. It is copied in full. */
+const shown = (field: string, value: string) =>
+  field.includes("/uris/") ? value.replace(/^https:\/\/([^/]+)\/?$/, "$1") : value;
+
 export function ItemDetail(props: ItemDetailProps): JSX.Element {
   const [item, setItem] = createSignal<ReplyPayload<"items/get"> | null>(null);
   const [failure, setFailure] = createSignal<unknown>(null);
@@ -123,7 +127,7 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
         />
       );
     }
-    if (!field.secret) return <span class="value">{field.value}</span>;
+    if (!field.secret) return <span class="value">{shown(field.field, field.value)}</span>;
     return (
       <SecretField
         label={label}
@@ -165,15 +169,6 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
           </p>
         )}
       </Show>
-      <Show when={item() !== null && props.onFill}>
-        {(fill) => (
-          <div class="detail-action">
-            <button type="button" class="button primary" onClick={() => fill()(props.itemId)}>
-              {t("action.fill")}
-            </button>
-          </div>
-        )}
-      </Show>
       <Show when={isClosed()}>
         <ConfirmPassword
           hint={t("item.protected")}
@@ -185,13 +180,12 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
       </Show>
       <Show when={item()}>
         {(loaded) => (
-          <dl class="form">
+          <dl class="facts">
             <For each={loaded().fields.filter((it) => !(isClosed() && it.secret))}>
               {(field) => (
-                <div class="field">
-                  <dt class="label">{labelOf(field)}</dt>
-                  {/* The row is the `dd` of a `dl`, so it must not keep the default indent. */}
-                  <dd class="field-row" style={{ margin: "0" }}>
+                <div class="fact">
+                  <dt>{labelOf(field)}</dt>
+                  <dd class="field-row">
                     {fieldValue(field)}
                     <Show when={!field.secret}>
                       <IconButton
@@ -207,9 +201,20 @@ export function ItemDetail(props: ItemDetailProps): JSX.Element {
           </dl>
         )}
       </Show>
-      {/* Always there, because screen readers only announce changes. */}
-      <div role="status" class="toast">
-        {notice()}
+      <div class="detail-foot">
+        {/* Always there, because screen readers only announce changes. */}
+        <div role="status" class="toast">
+          {notice()}
+        </div>
+        <Show when={item() !== null && props.onFill}>
+          {(fill) => (
+            <div class="detail-action">
+              <button type="button" class="button primary" onClick={() => fill()(props.itemId)}>
+                {t("action.fill")}
+              </button>
+            </div>
+          )}
+        </Show>
       </div>
     </section>
   );

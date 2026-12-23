@@ -244,7 +244,7 @@ it("search: starts at the top for a new query, also after scrolling", async () =
   });
   const host = mount(() => <Search client={fake.client} onChoose={() => {}} />);
   await expect.poll(() => titlesOf(host)[0]).toBe("-0");
-  host.querySelector("[role=listbox]")?.scrollTo(0, 30_000);
+  host.querySelector("[role=listbox]")?.scrollTo(0, 32_100);
   await expect.poll(() => titlesOf(host).some((it) => it.startsWith("-57"))).toBe(true);
   const before = asked(fake).length;
   await userEvent.type(inputOf(host), "x");

@@ -1,13 +1,13 @@
 import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import compact from "@pk/autofill-lexicon/compact.json" with { type: "json" };
+import compact from "@oriel/autofill-lexicon/compact.json" with { type: "json" };
 import {
   type CompactLexicon,
   decodeLexicon,
   type FieldInput,
   classify as referenceClassify,
-} from "@pk/autofill-lexicon/reference";
+} from "@oriel/autofill-lexicon/reference";
 import { describe, expect, it } from "vitest";
 import { createClassifier } from "../../src/engine/classify.ts";
 import { FIELD_KINDS } from "../../src/protocol/kinds.ts";
@@ -25,7 +25,7 @@ interface Vector {
 }
 
 const packageRoot = dirname(
-  createRequire(import.meta.url).resolve("@pk/autofill-lexicon/compact.json"),
+  createRequire(import.meta.url).resolve("@oriel/autofill-lexicon/compact.json"),
 );
 const vectors = globSync("vectors/*.json", { cwd: packageRoot }).flatMap(
   (file) => JSON.parse(readFileSync(join(packageRoot, file), "utf8")).vectors as Vector[],

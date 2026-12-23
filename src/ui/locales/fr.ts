@@ -1,4 +1,4 @@
-import { fr as shared } from "@pk/i18n/fr";
+import { fr as shared } from "@oriel/i18n/fr";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,9 @@ export default {
     "settings.passkeyUpgrades":
       "Autoriser les sites à ajouter une clé d’accès après une connexion par mot de passe",
     "settings.access": "Accès aux sites web",
-    "settings.accessFull": "Password Keeper peut proposer des identifiants sur tous les sites web.",
+    "settings.accessFull": "Oriel peut proposer des identifiants sur tous les sites web.",
     "settings.accessMinimal":
-      "Password Keeper ne remplit que la page sur laquelle vous cliquez sur son bouton.",
+      "Oriel ne remplit que la page sur laquelle vous cliquez sur son bouton.",
     "settings.allowAccess": "Autoriser sur tous les sites web",
     "settings.dropAccess": "Uniquement au clic",
     "settings.noSites": "Vous n’avez rien modifié pour des sites individuels.",
@@ -176,7 +176,7 @@ export default {
     "setup.wrongCode": "Code incorrect. Réessayez.",
     "setup.expired": "Cela a pris trop de temps. Reconnectez-vous.",
     "setup.permission":
-      "Pour proposer des identifiants à côté des champs, Password Keeper doit pouvoir lire et modifier les pages que vous visitez. Sans cela, vous pouvez toujours remplir les pages avec son bouton dans la barre d’outils.",
+      "Pour proposer des identifiants à côté des champs, Oriel doit pouvoir lire et modifier les pages que vous visitez. Sans cela, vous pouvez toujours remplir les pages avec son bouton dans la barre d’outils.",
     "setup.later": "Plus tard",
     "setup.done": "Tout est prêt. Vous pouvez fermer cet onglet.",
     "account.title": "Compte",
@@ -226,7 +226,7 @@ export default {
       "Un agent peut demander à l’application de bureau de remplir un identifiant dans ce navigateur. La réponse ne contient jamais le mot de passe.",
     "agents.turnOn": "Autoriser les agents à remplir les identifiants",
     "agents.limit":
-      "Dès qu’une valeur est dans une page, tous les scripts de cette page peuvent la lire. Password Keeper ne peut pas l’empêcher.",
+      "Dès qu’une valeur est dans une page, tous les scripts de cette page peuvent la lire. Oriel ne peut pas l’empêcher.",
     "agents.understood": "Je comprends qu’un agent peut être en mesure de lire ce qui est rempli",
     "agents.on":
       "Les agents peuvent remplir les identifiants que vous autorisez dans l’application de bureau.",

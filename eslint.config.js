@@ -19,7 +19,7 @@ const GLOBAL_OBJECT = "/^(globalThis|window|self|top|parent|frames)$/";
 
 /** It holds the keys of the vault, so it exists once, in the background. */
 const CORE_IMPORT = {
-  group: ["@pk/core-wasm", "@pk/core-wasm/*"],
+  group: ["@oriel/core-wasm", "@oriel/core-wasm/*"],
   allowTypeImports: true,
   message: "Only src/vault/core.ts loads the cryptographic module.",
 };
@@ -59,7 +59,7 @@ const PAGE_IMPORTS = [
   "@/src/webauthn/(?:bridge|channel)",
   "@/src/protocol/kinds",
   "@floating-ui/dom$",
-  "@pk/autofill-lexicon/",
+  "@oriel/autofill-lexicon/",
   "wxt/browser$",
   "wxt/utils/define-unlisted-script$",
 ];

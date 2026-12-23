@@ -9,7 +9,7 @@ const ENTRY = "virtual:wxt-unlisted-script-entrypoint";
 export function plainEntry(): Plugin {
   let isRelease = false;
   return {
-    name: "pk:plain-entry",
+    name: "oriel:plain-entry",
     configResolved({ mode }) {
       isRelease = mode === "production";
     },

@@ -40,9 +40,9 @@ function setUp(options: Partial<BadgeOptions> = {}) {
 }
 
 it.each([
-  ["signed out", { status: "signed-out" }, null, "", "Password Keeper"],
+  ["signed out", { status: "signed-out" }, null, "", "Oriel"],
   ["locked", { status: "locked", offline: true }, 3, "–", TEXTS.locked],
-  ["no login", {}, 0, "", "Password Keeper"],
+  ["no login", {}, 0, "", "Oriel"],
   ["logins", {}, 2, "2", "Logins for this website: 2"],
   ["many logins", {}, 100, "99+", "Logins for this website: 100"],
   ["offline", { offline: true }, 0, "!", TEXTS.offline],

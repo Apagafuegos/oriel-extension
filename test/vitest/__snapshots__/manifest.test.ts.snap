@@ -4,7 +4,7 @@ exports[`chrome manifest > matches the snapshot 1`] = `
 {
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Password Keeper",
+    "default_title": "Oriel",
   },
   "background": {
     "service_worker": "background.js",
@@ -21,7 +21,7 @@ exports[`chrome manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
+  "description": "Fill, save and generate passwords and passkeys from your own Oriel server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",
@@ -31,7 +31,7 @@ exports[`chrome manifest > matches the snapshot 1`] = `
   },
   "manifest_version": 3,
   "minimum_chrome_version": "120",
-  "name": "Password Keeper",
+  "name": "Oriel",
   "optional_host_permissions": [
     "https://*/*",
     "http://*/*",
@@ -79,7 +79,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
 {
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Password Keeper",
+    "default_title": "Oriel",
   },
   "background": {
     "scripts": [
@@ -100,7 +100,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
       },
       "id": "pk-extension@password-keeper",
       "strict_min_version": "140.0",
-      "update_url": "https://raw.githubusercontent.com/Apagafuegos/pk-extension/main/updates.json",
+      "update_url": "https://raw.githubusercontent.com/Apagafuegos/oriel-extension/main/updates.json",
     },
   },
   "commands": {
@@ -115,7 +115,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
+  "description": "Fill, save and generate passwords and passkeys from your own Oriel server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",
@@ -124,7 +124,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
     "96": "icon/96.png",
   },
   "manifest_version": 3,
-  "name": "Password Keeper",
+  "name": "Oriel",
   "optional_host_permissions": [
     "https://*/*",
     "http://*/*",
@@ -147,7 +147,7 @@ exports[`firefox manifest > matches the snapshot 1`] = `
   ],
   "sidebar_action": {
     "default_panel": "sidepanel.html",
-    "default_title": "Password Keeper",
+    "default_title": "Oriel",
     "open_at_install": false,
   },
   "version": "0.0.0",
@@ -170,7 +170,7 @@ exports[`safari manifest > matches the snapshot 1`] = `
 {
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Password Keeper",
+    "default_title": "Oriel",
   },
   "background": {
     "service_worker": "background.js",
@@ -192,7 +192,7 @@ exports[`safari manifest > matches the snapshot 1`] = `
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  "description": "Fill, save and generate passwords and passkeys from your own Password Keeper server. End-to-end encrypted.",
+  "description": "Fill, save and generate passwords and passkeys from your own Oriel server. End-to-end encrypted.",
   "icons": {
     "128": "icon/128.png",
     "16": "icon/16.png",
@@ -201,7 +201,7 @@ exports[`safari manifest > matches the snapshot 1`] = `
     "96": "icon/96.png",
   },
   "manifest_version": 3,
-  "name": "Password Keeper",
+  "name": "Oriel",
   "optional_host_permissions": [
     "https://*/*",
     "http://*/*",

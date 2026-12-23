@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { place } from "../../src/overlay/position.ts";
 
-const SIZE = { width: 320, height: 208 };
+const SIZE = { width: 320, height: 240 };
 const VIEWPORT = { width: 1000, height: 700 };
 const field = (x: number, y: number) => ({ x, y, width: 200, height: 30 });
 
 describe("overlay position", () => {
   it.each([
-    ["below the field", field(100, 100), VIEWPORT, { x: 100, y: 134, width: 320, height: 208 }],
-    ["above it near the bottom", field(100, 600), VIEWPORT, { x: 100, y: 388, height: 208 }],
+    ["below the field", field(100, 100), VIEWPORT, { x: 100, y: 134, width: 320, height: 240 }],
+    ["above it near the bottom", field(100, 600), VIEWPORT, { x: 100, y: 356, height: 240 }],
     ["inside the right edge", field(950, 100), VIEWPORT, { x: 672, y: 134 }],
     ["inside the left edge", field(-50, 100), VIEWPORT, { x: 8 }],
     ["in whole pixels", field(10.4, 99.7), VIEWPORT, { x: 10, y: 134 }],

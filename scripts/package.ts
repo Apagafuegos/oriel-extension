@@ -169,10 +169,10 @@ if (import.meta.main) {
   rmSync(releaseDir, { recursive: true, force: true });
   mkdirSync(releaseDir, { recursive: true });
   const packages = [
-    { name: `pk-extension-${version}-chrome.zip`, entries: buildEntries(root, "chrome-mv3") },
-    { name: `pk-extension-${version}-firefox.xpi`, entries: buildEntries(root, "firefox-mv3") },
-    { name: `pk-extension-${version}-safari.zip`, entries: buildEntries(root, "safari-mv3") },
-    { name: `pk-extension-${version}-sources.zip`, entries: sourceFiles(root) },
+    { name: `oriel-extension-${version}-chrome.zip`, entries: buildEntries(root, "chrome-mv3") },
+    { name: `oriel-extension-${version}-firefox.xpi`, entries: buildEntries(root, "firefox-mv3") },
+    { name: `oriel-extension-${version}-safari.zip`, entries: buildEntries(root, "safari-mv3") },
+    { name: `oriel-extension-${version}-sources.zip`, entries: sourceFiles(root) },
   ];
   for (const { name, entries } of packages) {
     writeFileSync(join(releaseDir, name), createZip(entries));

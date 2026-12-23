@@ -11,7 +11,7 @@ import { VirtualList } from "./VirtualList.tsx";
 
 const PAGE = 100;
 /** The height of a row in `base.css`, so that the scrollbar matches the rendered rows. */
-const ROW_HEIGHT = 52;
+const ROW_HEIGHT = 56;
 const LIST_HEIGHT = 420;
 /** Below the last row, see `.list`. */
 const LIST_PADDING = 8;

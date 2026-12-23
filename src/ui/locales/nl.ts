@@ -1,4 +1,4 @@
-import { nl as shared } from "@pk/i18n/nl";
+import { nl as shared } from "@oriel/i18n/nl";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "Websites mogen na een aanmelding met wachtwoord een passkey toevoegen",
     "settings.access": "Toegang tot websites",
-    "settings.accessFull": "Password Keeper kan op alle websites inloggegevens voorstellen.",
-    "settings.accessMinimal":
-      "Password Keeper vult alleen de pagina in waarop je op de knop klikt.",
+    "settings.accessFull": "Oriel kan op alle websites inloggegevens voorstellen.",
+    "settings.accessMinimal": "Oriel vult alleen de pagina in waarop je op de knop klikt.",
     "settings.allowAccess": "Op alle websites toestaan",
     "settings.dropAccess": "Alleen op klik",
     "settings.noSites": "Je hebt niets gewijzigd voor afzonderlijke websites.",
@@ -176,7 +175,7 @@ export default {
     "setup.wrongCode": "Onjuiste code. Probeer het opnieuw.",
     "setup.expired": "Dit duurde te lang. Meld je opnieuw aan.",
     "setup.permission":
-      "Om inloggegevens naast velden voor te stellen, moet Password Keeper de pagina's die je bezoekt kunnen lezen en wijzigen. Zonder dat kun je pagina's nog steeds invullen met de knop in de werkbalk.",
+      "Om inloggegevens naast velden voor te stellen, moet Oriel de pagina's die je bezoekt kunnen lezen en wijzigen. Zonder dat kun je pagina's nog steeds invullen met de knop in de werkbalk.",
     "setup.later": "Niet nu",
     "setup.done": "Klaar. Je kunt dit tabblad sluiten.",
     "account.title": "Account",
@@ -226,7 +225,7 @@ export default {
       "Een agent kan de desktop-app vragen om in deze browser een login in te vullen. In het antwoord krijgt hij het wachtwoord nooit te zien.",
     "agents.turnOn": "Agenten logins laten invullen",
     "agents.limit":
-      "Zodra een waarde in een pagina staat, kan elk script op die pagina deze lezen. Password Keeper kan dat niet voorkomen.",
+      "Zodra een waarde in een pagina staat, kan elk script op die pagina deze lezen. Oriel kan dat niet voorkomen.",
     "agents.understood": "Ik begrijp dat een agent mogelijk kan lezen wat is ingevuld",
     "agents.on": "Agenten mogen logins invullen die je in de desktop-app toestaat.",
     "agents.turnOff": "Alle agenten stoppen",

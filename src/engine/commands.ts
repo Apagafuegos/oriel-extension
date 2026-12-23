@@ -46,7 +46,7 @@ export interface ContextMenuEntry {
 }
 /** Shown on editable fields. */
 export const CONTEXT_MENU: readonly ContextMenuEntry[] = [
-  { id: "fill", title: "Fill from Password Keeper" },
+  { id: "fill", title: "Fill from Oriel" },
   { id: "generate", title: "Generate and fill a password" },
   { id: "field", title: "This field is…" },
   ...CORRECTIONS.map(([kind, title]) => ({ id: `field:${kind}`, title, parentId: "field" })),

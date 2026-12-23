@@ -1,4 +1,4 @@
-import { color as tokens } from "@pk/design-tokens";
+import { color as tokens } from "@oriel/design-tokens";
 import type { Browser, browser } from "wxt/browser";
 import type { SessionState } from "@/src/protocol/messages.ts";
 import type { BadgeTexts } from "./badge-texts.ts";
@@ -6,7 +6,7 @@ import type { BadgeTexts } from "./badge-texts.ts";
 // What the toolbar button shows: the number of logins for the page, or why there is none. Only the
 // tab in front of each window gets a number, because nobody sees the others.
 
-const NAME = "Password Keeper";
+const NAME = "Oriel";
 /** The badge has room for about three characters. */
 const MAX_COUNT = 99;
 /** Many changes at once, for example while syncing, are shown together. */

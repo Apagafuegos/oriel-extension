@@ -1,6 +1,6 @@
 import type { Identity } from "./responder.ts";
 
-// Permissions for agents as the desktop app signs them, written from the description of `pk-core`.
+// Permissions for agents as the desktop app signs them, written from the description of `oriel-core`.
 
 export interface GrantFields {
   readonly id: string;

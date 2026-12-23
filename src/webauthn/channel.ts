@@ -3,7 +3,7 @@
 // Everything travels as JSON text, because Firefox puts a wrapper around objects of the page.
 
 /** Comes with the port. Not a secret. */
-export const HANDSHAKE = "pk:webauthn";
+export const HANDSHAKE = "oriel:webauthn";
 
 export type Ceremony = "create" | "get";
 

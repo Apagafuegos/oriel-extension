@@ -18,7 +18,7 @@ function open(field: Element): void {
   const name = [...crypto.getRandomValues(new Uint8Array(8))]
     .map((it) => String.fromCharCode(97 + (it % 26)))
     .join("");
-  host = document.createElement(`pk-${name}`);
+  host = document.createElement(`oriel-${name}`);
   const { left, bottom } = field.getBoundingClientRect();
   host.style.cssText = `position:absolute;z-index:2147483647;width:320px;height:208px;
     left:${left}px;top:${bottom + 4}px`;

@@ -4,7 +4,7 @@ import {
   type Locale,
   type MessageArgs,
   type MessageKey,
-} from "@pk/i18n";
+} from "@oriel/i18n";
 import type { ErrorCode } from "@/src/protocol/errors.ts";
 import type { FieldKind } from "@/src/protocol/kinds.ts";
 import type en from "./locales/en.ts";

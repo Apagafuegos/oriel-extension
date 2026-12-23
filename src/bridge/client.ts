@@ -105,7 +105,7 @@ export function createBridge(options: BridgeOptions) {
     it.port.send(toFrame(sealed));
   }
   const sayHello = (it: Channel) =>
-    post(it, { "bridge/hello": { client_name: "pk-extension", client_version: version } });
+    post(it, { "bridge/hello": { client_name: "oriel-extension", client_version: version } });
 
   function opened(it: Channel): void {
     clearTimeout(it.timer);

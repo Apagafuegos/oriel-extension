@@ -5,7 +5,7 @@ import { type Cbor, encode } from "./grant.ts";
 import { subkey } from "./responder.ts";
 
 // The answer to `unlock/request` as the desktop app seals it, written from the description of
-// `pk-core` like `responder.ts`.
+// `oriel-core` like `responder.ts`.
 
 /** Version 1, XChaCha20-Poly1305, no password. */
 const HEADER = [1, 1, 0] as const;

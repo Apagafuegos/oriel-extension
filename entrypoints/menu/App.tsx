@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import type { MenuView } from "@/src/protocol/messages.ts";
+import { Mark } from "@/src/ui/Mark.tsx";
 import { Option } from "./Option.tsx";
 import { EMPTY_TITLE, Empty, LOCKED_TITLE, Locked, NOMATCH_TITLE, NoMatch } from "./States.tsx";
 
@@ -36,7 +37,7 @@ export function App(props: AppProps) {
               id={props.listboxId}
               role="listbox"
               tabindex={-1}
-              aria-label="Password Keeper suggestions"
+              aria-label="Oriel suggestions"
               aria-activedescendant={
                 props.activeId === null ? undefined : `option-${props.activeId}`
               }
@@ -56,7 +57,8 @@ export function App(props: AppProps) {
         </Show>
       </div>
       <footer class="footer">
-        {props.canFill ? "Password Keeper" : "Your choice opens in the toolbar popup"}
+        <Mark />
+        {props.canFill ? "Oriel" : "Your choice opens in the toolbar popup"}
       </footer>
       <p class="status" role="status">
         {status()}

@@ -1,4 +1,4 @@
-import { zh as shared } from "@pk/i18n/zh";
+import { zh as shared } from "@oriel/i18n/zh";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -139,8 +139,8 @@ export default {
     "settings.copyTotp": "填充后复制一次性验证码",
     "settings.passkeyUpgrades": "允许网站在使用密码登录后添加通行密钥",
     "settings.access": "网站访问权限",
-    "settings.accessFull": "Password Keeper 可以在所有网站上建议登录信息。",
-    "settings.accessMinimal": "Password Keeper 只在你点击其按钮的页面上填充。",
+    "settings.accessFull": "Oriel 可以在所有网站上建议登录信息。",
+    "settings.accessMinimal": "Oriel 只在你点击其按钮的页面上填充。",
     "settings.allowAccess": "在所有网站上允许",
     "settings.dropAccess": "仅在点击时",
     "settings.noSites": "你尚未对单个网站做任何更改。",
@@ -170,7 +170,7 @@ export default {
     "setup.wrongCode": "验证码错误，请重试。",
     "setup.expired": "耗时太长，请重新登录。",
     "setup.permission":
-      "为了在字段旁建议登录信息，Password Keeper 需要能够读取和更改你访问的页面。即使不授予此权限，你仍可以用工具栏按钮填充页面。",
+      "为了在字段旁建议登录信息，Oriel 需要能够读取和更改你访问的页面。即使不授予此权限，你仍可以用工具栏按钮填充页面。",
     "setup.later": "以后再说",
     "setup.done": "全部就绪。你可以关闭此标签页。",
     "account.title": "账户",
@@ -216,8 +216,7 @@ export default {
     "agents.title": "AI 代理",
     "agents.about": "代理可以请求桌面应用在此浏览器中填写登录信息。它收到的答复中绝不会包含密码。",
     "agents.turnOn": "允许代理填写登录信息",
-    "agents.limit":
-      "值一旦进入页面，该页面上的任何脚本都能读取它。Password Keeper 无法阻止这一点。",
+    "agents.limit": "值一旦进入页面，该页面上的任何脚本都能读取它。Oriel 无法阻止这一点。",
     "agents.understood": "我明白代理可能会读取已填写的内容",
     "agents.on": "代理可以填写您在桌面应用中允许的登录信息。",
     "agents.turnOff": "停止所有代理",

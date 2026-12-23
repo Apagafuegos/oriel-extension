@@ -24,7 +24,7 @@ const MARKUP: MenuView = {
 
 let dispose: (() => void) | undefined;
 
-/** Mounts into the 320x208 frame that the overlay hands to this document. */
+/** Mounts into the 320x240 frame that the overlay hands to this document. */
 function mount(
   view: MenuView | (() => MenuView),
   activeId: () => string | null = () => null,
@@ -32,7 +32,7 @@ function mount(
 ): HTMLElement {
   dispose?.();
   const host = document.createElement("div");
-  host.style.cssText = "position: relative; width: 320px; height: 208px";
+  host.style.cssText = "position: relative; width: 320px; height: 240px";
   document.body.append(host);
   const shown = typeof view === "function" ? view : () => view;
   dispose = render(
@@ -55,7 +55,7 @@ afterEach(() => {
 describe("inline menu", () => {
   it("renders a labelled listbox with positioned options", () => {
     const host = mount(READY);
-    expect(list(host)?.getAttribute("aria-label")).toBe("Password Keeper suggestions");
+    expect(list(host)?.getAttribute("aria-label")).toBe("Oriel suggestions");
     expect(list(host)?.getAttribute("tabindex")).toBe("-1");
     expect(rows(host).map((it) => it.id)).toEqual(["option-a", "option-b", "option-c"]);
     expect(rows(host).map((it) => it.getAttribute("aria-posinset"))).toEqual(["1", "2", "3"]);
@@ -85,7 +85,7 @@ describe("inline menu", () => {
   it("follows a changed view", () => {
     const [view, setView] = createSignal<MenuView>(LOCKED);
     const host = mount(view);
-    expect(status(host)).toBe("Password Keeper is locked");
+    expect(status(host)).toBe("Oriel is locked");
     setView(READY);
     expect(rows(host)).toHaveLength(3);
     expect(status(host)).toBe("3 suggestions available");
@@ -109,9 +109,9 @@ describe("inline menu", () => {
 
   it("shows every state with its status text", () => {
     const locked = mount(LOCKED);
-    expect(locked.textContent).toContain("Password Keeper is locked");
+    expect(locked.textContent).toContain("Oriel is locked");
     expect(locked.textContent).toContain("Open the extension from the toolbar to unlock.");
-    expect(status(locked)).toBe("Password Keeper is locked");
+    expect(status(locked)).toBe("Oriel is locked");
     expect(status(mount(EMPTY))).toBe("No saved items for this site");
     const none = mount(NOMATCH);
     expect(none.textContent).toContain("Nothing matches what you typed");
@@ -122,7 +122,7 @@ describe("inline menu", () => {
   });
 
   it("points to the popup when the frame cannot prove it is visible", () => {
-    expect(mount(READY).querySelector("footer")?.textContent).toBe("Password Keeper");
+    expect(mount(READY).querySelector("footer")?.textContent).toBe("Oriel");
     const popup = mount(READY, () => null, false);
     expect(popup.querySelector("footer")?.textContent).toBe(
       "Your choice opens in the toolbar popup",
@@ -141,7 +141,7 @@ describe("inline menu", () => {
     const host = mount(READY);
     for (const row of rows(host))
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    expect(host.querySelector("main")?.getBoundingClientRect().height).toBe(208);
+    expect(host.querySelector("main")?.getBoundingClientRect().height).toBe(240);
     host.style.width = "160px";
     host.style.height = "64px";
     expect(host.scrollWidth).toBeLessThanOrEqual(160);
