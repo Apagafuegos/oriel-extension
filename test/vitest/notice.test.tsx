@@ -100,7 +100,7 @@ describe("notice", () => {
 
   it("names the agent, and lets the user stop it but not hide it", () => {
     const host = mount({ type: "agent", agent: "coder" });
-    expect(host.textContent).toContain("Filled by agent via PK");
+    expect(host.textContent).toContain("Filled by agent via Oriel");
     expect(host.textContent).toContain("coder");
     expect(options(host)).toEqual(["stop-agent"]);
     expect(host.querySelector('[aria-label="Close"]')).toBeNull();

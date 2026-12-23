@@ -57,7 +57,7 @@ const valuesOf = (tab: Tab): Promise<string[]> =>
 const pkElements = (tab: Tab): Promise<string[]> =>
   tab.evaluate(
     `[...document.documentElement.children].map((it) => it.localName)
-      .filter((name) => /^pk-[a-z]{8}$/.test(name))`,
+      .filter((name) => /^oriel-[a-z]{8}$/.test(name))`,
   );
 
 interface Scenario {
@@ -80,7 +80,7 @@ const main = async (): Promise<number> => {
   const { version } = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as {
     readonly version: string;
   };
-  const xpi = resolve(`.output/release/pk-extension-${version}-firefox.xpi`);
+  const xpi = resolve(`.output/release/oriel-extension-${version}-firefox.xpi`);
   if (!existsSync(xpi)) throw new Error("Run pnpm release:dry-run first");
 
   const load = async (framework: Framework): Promise<readonly RouteExpectation[]> =>

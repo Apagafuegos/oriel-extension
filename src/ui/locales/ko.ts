@@ -1,4 +1,4 @@
-import { ko as shared } from "@pk/i18n/ko";
+import { ko as shared } from "@oriel/i18n/ko";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -141,8 +141,8 @@ export default {
     "settings.copyTotp": "채운 후 일회용 코드 복사",
     "settings.passkeyUpgrades": "비밀번호로 로그인한 후 웹사이트가 패스키를 추가하도록 허용",
     "settings.access": "웹사이트 접근",
-    "settings.accessFull": "Password Keeper가 모든 웹사이트에서 로그인을 제안할 수 있습니다.",
-    "settings.accessMinimal": "Password Keeper는 버튼을 클릭한 페이지에만 채웁니다.",
+    "settings.accessFull": "Oriel가 모든 웹사이트에서 로그인을 제안할 수 있습니다.",
+    "settings.accessMinimal": "Oriel는 버튼을 클릭한 페이지에만 채웁니다.",
     "settings.allowAccess": "모든 웹사이트에서 허용",
     "settings.dropAccess": "클릭할 때만",
     "settings.noSites": "개별 웹사이트에 대해 변경한 내용이 없습니다.",
@@ -174,7 +174,7 @@ export default {
     "setup.wrongCode": "코드가 올바르지 않습니다. 다시 시도하세요.",
     "setup.expired": "시간이 너무 오래 걸렸습니다. 다시 로그인하세요.",
     "setup.permission":
-      "필드 옆에 로그인을 제안하려면 Password Keeper가 방문하는 페이지를 읽고 변경할 수 있어야 합니다. 이 권한이 없어도 도구 모음 버튼으로 페이지를 채울 수 있습니다.",
+      "필드 옆에 로그인을 제안하려면 Oriel가 방문하는 페이지를 읽고 변경할 수 있어야 합니다. 이 권한이 없어도 도구 모음 버튼으로 페이지를 채울 수 있습니다.",
     "setup.later": "나중에",
     "setup.done": "모두 완료되었습니다. 이 탭을 닫아도 됩니다.",
     "account.title": "계정",
@@ -224,7 +224,7 @@ export default {
       "에이전트는 이 브라우저에서 로그인 정보를 입력하도록 데스크톱 앱에 요청할 수 있습니다. 응답에는 비밀번호가 절대 포함되지 않습니다.",
     "agents.turnOn": "에이전트의 로그인 정보 입력 허용",
     "agents.limit":
-      "값이 페이지에 입력되면 해당 페이지의 모든 스크립트가 읽을 수 있습니다. Password Keeper는 이를 막을 수 없습니다.",
+      "값이 페이지에 입력되면 해당 페이지의 모든 스크립트가 읽을 수 있습니다. Oriel는 이를 막을 수 없습니다.",
     "agents.understood": "에이전트가 입력된 내용을 읽을 수 있음을 이해합니다",
     "agents.on": "에이전트는 데스크톱 앱에서 허용한 로그인 정보를 입력할 수 있습니다.",
     "agents.turnOff": "모든 에이전트 중지",

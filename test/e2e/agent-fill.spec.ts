@@ -103,7 +103,7 @@ test.describe("agent-fill", () => {
     });
     await expect(page).toHaveTitle("Welcome");
     // The notice comes along to the next page.
-    await noticeSaying(page, /Filled by agent via PK\s*coder/);
+    await noticeSaying(page, /Filled by agent via Oriel\s*coder/);
     const stored = await product.page.evaluate(async () => {
       const { chrome } = globalThis as unknown as {
         chrome: { storage: Record<"local" | "session", { get(): Promise<object> }> };
@@ -189,7 +189,7 @@ test.describe("agent-fill", () => {
       { page, address: url("shop.pk.test", "/login") },
     );
     await agent.ask();
-    const notice = await noticeSaying(page, "Filled by agent via PK");
+    const notice = await noticeSaying(page, "Filled by agent via Oriel");
     await press(page, notice, "Stop agent");
     await noticeSaying(page, "Agents stopped");
     await agent.answer();

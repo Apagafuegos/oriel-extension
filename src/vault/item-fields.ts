@@ -8,7 +8,7 @@ import type { ItemField } from "@/src/protocol/messages.ts";
 type Text = string | null | undefined;
 type Group<K extends string> = { readonly [Name in K]?: Text };
 
-/** The parts of a `VaultItem` of `pk-domain` that matter here. Everything else is kept as it is. */
+/** The parts of a `VaultItem` of `oriel-domain` that matter here. Everything else is kept as it is. */
 export interface VaultItem {
   readonly item_version: number;
   readonly name: string;
@@ -56,7 +56,7 @@ const SHOWN: Readonly<Record<string, readonly string[]>> = {
   identity: IDENTITY,
   ssh_key: ["fingerprint", "public_key", "private_key", "passphrase"],
 };
-/** What `pk-domain` keeps as a secret. */
+/** What `oriel-domain` keeps as a secret. */
 const SECRETS = new Set([
   ...["password", "totp", "key", "secret", "number", "security_code"],
   ...["ssn", "passport_number", "license_number", "private_key", "passphrase"],

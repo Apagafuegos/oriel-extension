@@ -3,16 +3,18 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { toFactory } from "../../build/core-module.ts";
 
-const script = readFileSync(fileURLToPath(import.meta.resolve("@pk/core-wasm")), "utf8");
-const wasm = readFileSync(fileURLToPath(import.meta.resolve("@pk/core-wasm/pk_wasm_bg.wasm")));
+const script = readFileSync(fileURLToPath(import.meta.resolve("@oriel/core-wasm")), "utf8");
+const wasm = readFileSync(
+  fileURLToPath(import.meta.resolve("@oriel/core-wasm/oriel_wasm_bg.wasm")),
+);
 
 it("makes copies that share nothing, with everything that the package has", async () => {
   const address = `data:text/javascript,${encodeURIComponent(toFactory(script))}`;
   const { createCore } = (await import(/* @vite-ignore */ address)) as {
-    createCore(): typeof import("@pk/core-wasm");
+    createCore(): typeof import("@oriel/core-wasm");
   };
   const [one, two] = [createCore(), createCore()];
-  expect(Object.keys(one).sort()).toEqual(Object.keys(await import("@pk/core-wasm")).sort());
+  expect(Object.keys(one).sort()).toEqual(Object.keys(await import("@oriel/core-wasm")).sort());
   const first = one.initSync({ module: wasm });
   const second = two.initSync({ module: wasm });
   expect(first.memory).not.toBe(second.memory);

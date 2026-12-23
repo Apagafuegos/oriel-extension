@@ -24,7 +24,7 @@ const signInForm = () =>
 
 /** Both values live in signals, and every input event writes them back. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   template: `
     <form (submit)="save($event)">
       <h1>Sign in to the reading room</h1>
@@ -48,7 +48,7 @@ export class ControlledPage {
 
 /** The controls take a value over only when the user leaves the field. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   imports: [ReactiveFormsModule],
   template: `
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -73,7 +73,7 @@ export class UncontrolledPage {
 
 /** Keeps the card number as digits and shows them in groups of four. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   template: `
     <form (submit)="save($event)">
       <h1>Paiement par carte</h1>
@@ -112,7 +112,7 @@ export class FormattedPage {
 
 /** The form arrives late, and its inputs are replaced once by new elements. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   imports: [ReactiveFormsModule],
   template: `
     <h1>Anmeldung</h1>
@@ -144,7 +144,7 @@ export class DelayedPage {
 
 /** The form only exists while the dialog is open; the button is the first focusable element. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   imports: [ReactiveFormsModule],
   template: `
     <button type="button" (click)="open()">Apri accesso</button>
@@ -180,7 +180,7 @@ export class DialogPage {
 
 /** The host element gets the id `host`, so the fields are `#host >>> #user`. */
 @Component({
-  selector: "pk-page",
+  selector: "oriel-page",
   encapsulation: ViewEncapsulation.ShadowDom,
   host: { id: "host" },
   imports: [ReactiveFormsModule],

@@ -7,7 +7,7 @@ import {
   type QueuedWrite,
 } from "../../src/vault/cache.ts";
 
-const DATABASE = "pk-vault-cache-test";
+const DATABASE = "oriel-vault-cache-test";
 afterEach(() => void indexedDB.deleteDatabase(DATABASE));
 
 const bytes = (...values: number[]) => new Uint8Array(values);

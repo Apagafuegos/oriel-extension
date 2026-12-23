@@ -1,4 +1,4 @@
-import lexicon from "@pk/autofill-lexicon/lexicon.json" with { type: "json" };
+import lexicon from "@oriel/autofill-lexicon/lexicon.json" with { type: "json" };
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { createAudit } from "@/src/agent/audit.ts";
@@ -194,7 +194,7 @@ export default defineBackground(() => {
       verify: reprompt.verify,
     },
     ...{ sites, history },
-    // `pk-design` checks them against the schema that `Quirk` follows.
+    // `oriel-design` checks them against the schema that `Quirk` follows.
     quirks: lexicon.quirks as readonly Quirk[],
     registrableDomain: (host) => core?.registrable_domain(host) ?? null,
     openChooser: (tabId) => void openPopup(tabId).catch(onError),

@@ -70,7 +70,7 @@ describe("bridge pairing", () => {
 
     await bridge.confirm();
     expect(await connection.next("bridge/hello")).toEqual({
-      ...{ client_name: "pk-extension", client_version: "1.0" },
+      ...{ client_name: "oriel-extension", client_version: "1.0" },
     });
     expect(bridge.state()).toMatchObject({ status: "comparing", isConfirmed: true });
     expect(await pairings.isPaired()).toBe(false);

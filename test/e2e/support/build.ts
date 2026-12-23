@@ -98,7 +98,7 @@ export async function buildExtension(
   variant: Variant = "protected",
   target: "chrome" | "firefox" = "chrome",
 ): Promise<string> {
-  const outDir = await mkdtemp(join(tmpdir(), "pk-e2e-extension-"));
+  const outDir = await mkdtemp(join(tmpdir(), "oriel-e2e-extension-"));
   await Promise.all(PAGES.map((name) => writeFile(join(outDir, `${name}.css`), "")));
   await Promise.all(
     Object.entries(ENTRIES[variant]).map(([name, entry]) =>

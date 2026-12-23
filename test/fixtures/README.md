@@ -68,4 +68,4 @@ A fixture in `security` also has an `attack`: the script of a hostile page, and 
 
 ## Passkey fixtures
 
-A fixture in `webauthn` also has `passkeys`: the calls of a site, what the user does about each of them, and who answers. `test/e2e/webauthn-fixtures.spec.ts` plays them in the extension as it is shipped, next to a virtual authenticator that stands for the browser's own passkeys. `test/mock-server/rp.ts` is the site. It checks every answer of the vault with code that shares nothing with `pk-core`.
+A fixture in `webauthn` also has `passkeys`: the calls of a site, what the user does about each of them, and who answers. `test/e2e/webauthn-fixtures.spec.ts` plays them in the extension as it is shipped, next to a virtual authenticator that stands for the browser's own passkeys. `test/mock-server/rp.ts` is the site. It checks every answer of the vault with code that shares nothing with `oriel-core`.

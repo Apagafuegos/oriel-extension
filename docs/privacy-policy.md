@@ -1,12 +1,12 @@
-# Privacy policy of the Password Keeper extension
+# Privacy policy of the Oriel extension
 
 Version of 23 December 2026.
 
-This policy covers the Password Keeper extension for Chrome, Edge, Firefox and Safari. It is published by Apagafuegos.
+This policy covers the Oriel extension for Chrome, Edge, Firefox and Safari. It is published by Apagafuegos.
 
 ## In short
 
-Your vault is encrypted on your device. The extension syncs it only with the Password Keeper server whose address you enter. When you fill a page, that website gets what you fill in. We, the publisher, receive nothing: no statistics, no crash reports and no copy of your data. There are no ads and no third parties.
+Your vault is encrypted on your device. The extension syncs it only with the Oriel server whose address you enter. When you fill a page, that website gets what you fill in. We, the publisher, receive nothing: no statistics, no crash reports and no copy of your data. There are no ads and no third parties.
 
 ## What is kept on your device
 
@@ -41,7 +41,7 @@ If you allow it to read the clipboard, it does so only to check whether a passwo
 
 ## The desktop app
 
-If you connect the extension with the Password Keeper desktop app, the two exchange encrypted messages on your computer. They use them to unlock and lock together, and to open a login that you picked in the app. If an AI agent fills a login, the app also gets the address and title of the page, which kinds of fields were filled, and whether the form was sent.
+If you connect the extension with the Oriel desktop app, the two exchange encrypted messages on your computer. They use them to unlock and lock together, and to open a login that you picked in the app. If an AI agent fills a login, the app also gets the address and title of the page, which kinds of fields were filled, and whether the form was sent.
 
 ## Your choices
 
@@ -50,4 +50,4 @@ If you connect the extension with the Password Keeper desktop app, the two excha
 
 ## Changes and contact
 
-If this policy changes, the new version appears here with its date. Questions: <https://github.com/Apagafuegos/pk-extension/issues>. Everyone can read what is written there, so leave out passwords and personal details.
+If this policy changes, the new version appears here with its date. Questions: <https://github.com/Apagafuegos/oriel-extension/issues>. Everyone can read what is written there, so leave out passwords and personal details.

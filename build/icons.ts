@@ -10,12 +10,12 @@ const PLACE = "<!-- icons -->";
  */
 export function icons(): Plugin {
   return {
-    name: "pk:icons",
+    name: "oriel:icons",
     transformIndexHtml: {
       order: "pre",
       async handler(html) {
         if (!html.includes(PLACE)) return html;
-        const sprite = fileURLToPath(import.meta.resolve("@pk/icons/sprite.svg"));
+        const sprite = fileURLToPath(import.meta.resolve("@oriel/icons/sprite.svg"));
         return html.replace(PLACE, `<div hidden>${await readFile(sprite, "utf8")}</div>`);
       },
     },

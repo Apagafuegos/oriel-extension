@@ -6,3 +6,6 @@ body {
 .site .list {
   max-height: none;
 }
+.shell {
+  min-height: 100vh;
+}

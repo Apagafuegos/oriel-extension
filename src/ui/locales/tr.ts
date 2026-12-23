@@ -1,4 +1,4 @@
-import { tr as shared } from "@pk/i18n/tr";
+import { tr as shared } from "@oriel/i18n/tr";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,8 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "Parolayla oturum açtıktan sonra sitelerin geçiş anahtarı eklemesine izin ver",
     "settings.access": "Sitelere erişim",
-    "settings.accessFull": "Password Keeper tüm sitelerde giriş bilgisi önerebilir.",
-    "settings.accessMinimal": "Password Keeper yalnızca düğmesine tıkladığınız sayfayı doldurur.",
+    "settings.accessFull": "Oriel tüm sitelerde giriş bilgisi önerebilir.",
+    "settings.accessMinimal": "Oriel yalnızca düğmesine tıkladığınız sayfayı doldurur.",
     "settings.allowAccess": "Tüm sitelerde izin ver",
     "settings.dropAccess": "Yalnızca tıklamayla",
     "settings.noSites": "Tek tek siteler için hiçbir şey değiştirmediniz.",
@@ -174,7 +174,7 @@ export default {
     "setup.wrongCode": "Kod yanlış. Yeniden deneyin.",
     "setup.expired": "Bu çok uzun sürdü. Yeniden oturum açın.",
     "setup.permission":
-      "Alanların yanında giriş bilgisi önerebilmesi için Password Keeper'ın ziyaret ettiğiniz sayfaları okuyup değiştirebilmesi gerekir. Bu izin olmadan da araç çubuğu düğmesiyle sayfaları doldurabilirsiniz.",
+      "Alanların yanında giriş bilgisi önerebilmesi için Oriel'ın ziyaret ettiğiniz sayfaları okuyup değiştirebilmesi gerekir. Bu izin olmadan da araç çubuğu düğmesiyle sayfaları doldurabilirsiniz.",
     "setup.later": "Şimdi değil",
     "setup.done": "Hazır. Bu sekmeyi kapatabilirsiniz.",
     "account.title": "Hesap",
@@ -224,7 +224,7 @@ export default {
       "Bir aracı, masaüstü uygulamasından bu tarayıcıda giriş bilgilerini doldurmasını isteyebilir. Yanıtta parolayı asla görmez.",
     "agents.turnOn": "Aracıların giriş bilgilerini doldurmasına izin ver",
     "agents.limit":
-      "Bir değer sayfaya girildiğinde o sayfadaki her betik onu okuyabilir. Password Keeper bunu engelleyemez.",
+      "Bir değer sayfaya girildiğinde o sayfadaki her betik onu okuyabilir. Oriel bunu engelleyemez.",
     "agents.understood": "Bir aracının doldurulan bilgileri okuyabileceğini anlıyorum",
     "agents.on": "Aracılar, masaüstü uygulamasında izin verdiğiniz giriş bilgilerini doldurabilir.",
     "agents.turnOff": "Tüm aracıları durdur",

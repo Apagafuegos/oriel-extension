@@ -1,8 +1,8 @@
-# pk-extension
+# oriel-extension
 
-Browser extension for Password Keeper (`pk`): Manifest V3 for Chromium 120+, Firefox 140+ and Safari 17+.
+Browser extension for Oriel: Manifest V3 for Chromium 120+, Firefox 140+ and Safari 17+.
 
-Requirements, design and tasks live in the `p4-browser-extension` change of `password-keeper-project`. Interfaces with the other repositories are in [docs/contracts.md](docs/contracts.md).
+Requirements, design and tasks live in the `p4-browser-extension` change of `oriel-project`. Interfaces with the other repositories are in [docs/contracts.md](docs/contracts.md).
 
 ## Layout
 
@@ -16,14 +16,14 @@ Requirements, design and tasks live in the `p4-browser-extension` change of `pas
 | `src/ui/`           | Views of the extension's own pages, and their texts. `App.tsx` connects them for the popup and the side panel                              |
 | `build/`            | Manifest per browser, bundle boundary check, size gate                                                                                     |
 | `test/vitest/`      | Unit tests                                                                                                                                 |
-| `test/mock-server/` | `pk-server` as the extension sees it. `PK_SERVER_URL=… pnpm vitest run real-server` checks a real one                                      |
+| `test/mock-server/` | `oriel-server` as the extension sees it. `ORIEL_SERVER_URL=… pnpm vitest run real-server` checks a real one                                |
 | `test/browser/`     | Tests with real layout and events, in Chromium and Firefox                                                                                 |
 | `test/e2e/`         | The page and background code as an extension in Chromium, with a fake vault. `support/product.ts` builds the shipped one with a real vault |
 | `test/fallback/`    | Prototype of the menu for Firefox and Safari, see [docs/clickjacking.md](docs/clickjacking.md)                                             |
 | `test/corpus/`      | Tools for the fixtures: checks, server, scoring                                                                                            |
 | `test/fixtures/`    | Pages with expected results, see its [README](test/fixtures/README.md)                                                                     |
 | `test/holdout/`     | Fixtures that authors of the engine must not read                                                                                          |
-| `vendor/`           | Pinned lexicon from `pk-design`, see its [README](vendor/README.md)                                                                        |
+| `vendor/`           | Pinned lexicon from `oriel-design`, see its [README](vendor/README.md)                                                                     |
 
 ## Development
 

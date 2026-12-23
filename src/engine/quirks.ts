@@ -1,7 +1,7 @@
 import type { FieldKind } from "@/src/protocol/kinds.ts";
 import type { SiteRules } from "@/src/protocol/messages.ts";
 
-// Turns the reviewed quirks of `pk-design` into rules for one page. A quirk is data: it can name
+// Turns the reviewed quirks of `oriel-design` into rules for one page. A quirk is data: it can name
 // fields, a way to fill and a button, and has no words for anything that decides whether a value
 // may be released. Runs in the background.
 
@@ -33,7 +33,7 @@ const isOn = (site: string, host: string) => host === site || host.endsWith(`.${
 function hasPath(pattern: string | undefined, path: string): boolean {
   if (pattern === undefined) return true;
   try {
-    // `pk-design` checks that no pattern can take long.
+    // `oriel-design` checks that no pattern can take long.
     return new RegExp(pattern, "u").test(path);
   } catch {
     return false;

@@ -10,7 +10,7 @@ import { newToken } from "./token.ts";
 
 const CLAIM_MS = 5_000;
 /** Never depends on what the menu offers, because the page can measure the element. */
-const SIZE = { width: 320, height: 208 } as const;
+const SIZE = { width: 320, height: 240 } as const;
 
 export interface MenuRequest {
   readonly document: FillDocument;

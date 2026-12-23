@@ -9,7 +9,7 @@ import { folderRecord, itemRecord } from "../../src/vault/records.ts";
 import { createSealer } from "../../src/vault/sealer.ts";
 import { sessionBlob } from "../vitest/support/session-blob.ts";
 
-const DATABASE = "pk-items-test";
+const DATABASE = "oriel-items-test";
 const USER = "jane";
 const NOW = Date.UTC(2026, 11, 22, 12, 0, 10);
 

@@ -1,10 +1,20 @@
 body {
-  width: 360px;
-  min-height: 200px;
+  width: 412px;
+}
+/* A popup cannot be higher. The rail stays in place while the rest scrolls. */
+.stage {
+  max-height: 600px;
+  overflow-y: auto;
 }
 /* The same page in a window of its own. */
-@media (min-width: 361px) {
+@media (min-width: 413px) {
   body {
     width: auto;
+  }
+  .shell {
+    min-height: 100vh;
+  }
+  .stage {
+    max-height: 100vh;
   }
 }

@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 /** A key pair for `*.pk.test` that exists only as long as the server. Needs `openssl`. */
 function createCertificate(): { key: Buffer; cert: Buffer } {
-  const directory = mkdtempSync(join(tmpdir(), "pk-test-certificate-"));
+  const directory = mkdtempSync(join(tmpdir(), "oriel-test-certificate-"));
   try {
     const [key, cert] = [join(directory, "key.pem"), join(directory, "cert.pem")];
     execFileSync(

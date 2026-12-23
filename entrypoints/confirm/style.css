@@ -1,12 +1,12 @@
 .question {
   display: grid;
-  gap: var(--pk-space-x3);
-  padding: var(--pk-space-x5);
+  gap: var(--oriel-space-x3);
+  padding: var(--oriel-space-x5);
 }
 .question h1 {
-  font-size: var(--pk-typography-title-font-size);
-  font-weight: var(--pk-typography-title-font-weight);
-  line-height: var(--pk-typography-title-line-height);
+  font-size: var(--oriel-typography-title-font-size);
+  font-weight: var(--oriel-typography-title-font-weight);
+  line-height: var(--oriel-typography-title-line-height);
 }
 .question > .form {
   padding: 0;

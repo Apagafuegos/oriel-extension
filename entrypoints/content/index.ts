@@ -8,15 +8,15 @@ import { createMenu } from "@/src/overlay/menu.ts";
 import { createNotice } from "@/src/overlay/notice.ts";
 
 /** Web pages cannot see this, because the script has a global object of its own. */
-const scope = globalThis as { pkIsRunning?: boolean };
+const scope = globalThis as { orielRuns?: boolean };
 
 /**
  * Isolated world. The background registers it for all pages after the user has granted access, and
  * otherwise puts it into a single tab. Both can happen to the same page.
  */
 export default defineUnlistedScript(() => {
-  if (scope.pkIsRunning) return;
-  scope.pkIsRunning = true;
+  if (scope.orielRuns) return;
+  scope.orielRuns = true;
   const target = createTarget({
     connect: () => browser.runtime.connect(),
     classifier: defaultClassifier,
@@ -56,7 +56,7 @@ export default defineUnlistedScript(() => {
     },
     onLikelyLogin: () =>
       whenIdle(() => {
-        if (!scope.pkIsRunning) return;
+        if (!scope.orielRuns) return;
         // The badge, and the next step of a sign-in that began on another page.
         target.hello();
         menu.prepare();
@@ -77,7 +77,7 @@ export default defineUnlistedScript(() => {
     menu.discard();
     notice.close();
     target.close();
-    scope.pkIsRunning = false;
+    scope.orielRuns = false;
   }
   browser.runtime.onMessage.addListener(onMessage);
 });

@@ -17,7 +17,7 @@ interface Whole extends Json {
 
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-/** Leaves out what is not set, because `pk-domain` tells an empty list from a missing one. */
+/** Leaves out what is not set, because `oriel-domain` tells an empty list from a missing one. */
 const present = (values: Json): Json =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 

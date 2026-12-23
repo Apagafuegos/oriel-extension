@@ -125,7 +125,9 @@ test.describe("overlay", () => {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(50);
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => page.evaluate(() => document.activeElement?.localName)).toMatch(/^pk-/);
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.localName))
+      .toMatch(/^oriel-/);
     await page.keyboard.press("Escape");
     await expect(page.getByLabel("Username")).toBeFocused();
     await page.keyboard.press("ArrowDown");
@@ -177,7 +179,7 @@ test.describe("overlay", () => {
   ] as const) {
     test(`works in ${name}`, async ({ start, page, background }) => {
       const box = await start(html);
-      expect(box).toMatchObject({ width: 320, height: 208 });
+      expect(box).toMatchObject({ width: 320, height: 240 });
       await clickOption(page);
       await chosenOnce(background);
     });
@@ -246,7 +248,7 @@ test.describe("overlay", () => {
       </script>${FORM}`,
     );
     const found = await page.evaluate(() => {
-      const host = [...document.querySelectorAll("*")].find((it) => /^pk-/.test(it.localName));
+      const host = [...document.querySelectorAll("*")].find((it) => /^oriel-/.test(it.localName));
       const { roots } = window as unknown as { roots: unknown[] };
       return {
         ...{ roots: roots.length, shadow: host?.shadowRoot ?? null, frames: window.length },

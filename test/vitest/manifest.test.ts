@@ -15,7 +15,7 @@ const builds = {} as Record<Target, Build>;
 let outDir: string;
 
 beforeAll(async () => {
-  outDir = await mkdtemp(join(tmpdir(), "pk-manifest-"));
+  outDir = await mkdtemp(join(tmpdir(), "oriel-manifest-"));
   for (const browser of TARGETS) {
     await build({ browser, outDir, mode: "production", logger: silent });
     const root = join(outDir, `${browser}-mv3`);

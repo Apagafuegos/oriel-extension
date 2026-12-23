@@ -23,7 +23,7 @@ const NATIVE: WebAuthnOutcome = { outcome: "native" };
 const denied = (error: "NotAllowedError" | "InvalidStateError"): WebAuthnOutcome => ({
   ...{ outcome: "denied", error },
 });
-/** COSE numbers of ES256 and EdDSA, which `pk-domain` can create. */
+/** COSE numbers of ES256 and EdDSA, which `oriel-domain` can create. */
 const ALGORITHMS = [-7, -8];
 /** Logins to choose from for a new passkey. */
 const MAX_LOGINS = 50;
@@ -33,7 +33,7 @@ export interface WebDocument {
   readonly sender: ContentSender;
   readonly port: ClientPort;
 }
-/** Who asks, as the browser reports it and `pk-domain` accepts it. */
+/** Who asks, as the browser reports it and `oriel-domain` accepts it. */
 interface Party {
   /** The relying party ID. */
   readonly site: string;

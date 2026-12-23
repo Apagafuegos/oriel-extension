@@ -5,7 +5,7 @@ import type { Box } from "./position.ts";
 // but it can neither look inside nor style it.
 
 const randomName = () =>
-  `pk-${[...crypto.getRandomValues(new Uint8Array(8))]
+  `oriel-${[...crypto.getRandomValues(new Uint8Array(8))]
     .map((it) => String.fromCharCode(97 + (it % 26)))
     .join("")}`;
 
@@ -16,10 +16,10 @@ const styleOf = (box: Box | null, zoom: number) =>
     ...(box === null
       ? { display: "none" }
       : {
-          ...{ display: "block", position: "fixed", inset: "0 auto auto 0", margin: "0" },
+          ...{ display: "block", position: "fixed", inset: "0 auto auto 0" },
           ...{ width: `${box.width}px`, height: `${box.height}px` },
           transform: `translate3d(${box.x}px,${box.y}px,0)`,
-          ...(zoom === 1 ? {} : { zoom }),
+          zoom,
         }),
   })
     .map(([name, value]) => `${name}:${value}!important`)
@@ -56,7 +56,8 @@ export function createHost(url: string, parent: Element, onReload: () => void): 
 
   const frame = document.createElement("iframe");
   frame.src = url;
-  frame.style.cssText = "all:initial;display:block;width:100%;height:100%";
+  // With the color scheme of the menu, or the browser would paint its rounded corners.
+  frame.style.cssText = "all:initial;color-scheme:light dark;display:block;width:100%;height:100%";
   element.attachShadow({ mode: "closed" }).append(frame);
   const ready = new Promise<void>((resolve) => {
     let loads = 0;

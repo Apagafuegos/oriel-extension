@@ -22,7 +22,7 @@ const PAGES = {
   shadow: ShadowPage,
 } as const;
 
-document.getElementById("app")?.append(document.createElement("pk-page"));
+document.getElementById("app")?.append(document.createElement("oriel-page"));
 void bootstrapApplication(PAGES[currentRoute()], {
   providers: [provideZonelessChangeDetection()],
 });

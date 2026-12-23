@@ -1,7 +1,7 @@
 import type { CredentialJson } from "../../../src/webauthn/channel.ts";
 
 // What a website does with the answers, written from the WebAuthn standard and with WebCrypto. It
-// uses nothing of `pk-core`, so that a mistake there cannot hide itself. Throws if a check fails.
+// uses nothing of `oriel-core`, so that a mistake there cannot hide itself. Throws if a check fails.
 
 export const toBase64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))

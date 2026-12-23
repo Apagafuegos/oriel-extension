@@ -366,7 +366,7 @@ export function createTarget({
     }
     const planned = [...accepted.keys()];
     // For the script that submits after a fill for an agent, see `src/agent/page.ts`.
-    (globalThis as { pkFilled?: readonly Planned[] }).pkFilled = planned;
+    (globalThis as { orielFilled?: readonly Planned[] }).orielFilled = planned;
     const focused = deepestFocus(document.activeElement);
     const listen = lifecycle().ignoreFocus();
     const release = lifecycle().hold();

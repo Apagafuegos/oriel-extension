@@ -14,7 +14,7 @@ const settled = <T>(request: IDBRequest<T>): Promise<T> =>
   });
 
 /** IndexedDB is the only storage that keeps a key without ever showing its bytes to a script. */
-export function createKeyStore(database = "pk-keys"): KeyStore {
+export function createKeyStore(database = "oriel-keys"): KeyStore {
   async function open(): Promise<IDBDatabase> {
     const request = indexedDB.open(database, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);

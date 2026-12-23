@@ -1,6 +1,6 @@
-import { en as shared } from "@pk/i18n/en";
+import { en as shared } from "@oriel/i18n/en";
 
-// Text that only the extension has. Everything that other clients say too is in `@pk/i18n`. The
+// Text that only the extension has. Everything that other clients say too is in `@oriel/i18n`. The
 // other languages have to have the same keys and arguments.
 
 export default {
@@ -143,8 +143,8 @@ export default {
     "settings.copyTotp": "Copy the one-time code after filling",
     "settings.passkeyUpgrades": "Let websites add a passkey after a sign-in with a password",
     "settings.access": "Access to websites",
-    "settings.accessFull": "Password Keeper can suggest logins on all websites.",
-    "settings.accessMinimal": "Password Keeper only fills the page on which you click its button.",
+    "settings.accessFull": "Oriel can suggest logins on all websites.",
+    "settings.accessMinimal": "Oriel only fills the page on which you click its button.",
     "settings.allowAccess": "Allow on all websites",
     "settings.dropAccess": "Only on click",
     "settings.noSites": "You have not changed anything for single websites.",
@@ -176,7 +176,7 @@ export default {
     "setup.wrongCode": "Wrong code. Try again.",
     "setup.expired": "This took too long. Sign in again.",
     "setup.permission":
-      "To suggest logins next to fields, Password Keeper has to be able to read and change the pages you visit. Without that, you can still fill pages with its toolbar button.",
+      "To suggest logins next to fields, Oriel has to be able to read and change the pages you visit. Without that, you can still fill pages with its toolbar button.",
     "setup.later": "Not now",
     "setup.done": "All set. You can close this tab.",
     "account.title": "Account",
@@ -226,7 +226,7 @@ export default {
       "An agent can ask the desktop app to fill a login in this browser. It never gets to see the password in its answer.",
     "agents.turnOn": "Let agents fill logins",
     "agents.limit":
-      "Once a value is in a page, every script on that page can read it. Password Keeper cannot prevent this.",
+      "Once a value is in a page, every script on that page can read it. Oriel cannot prevent this.",
     "agents.understood": "I understand that an agent may be able to read what is filled",
     "agents.on": "Agents may fill logins that you allow in the desktop app.",
     "agents.turnOff": "Stop all agents",

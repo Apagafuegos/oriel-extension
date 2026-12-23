@@ -1,4 +1,4 @@
-import { ja as shared } from "@pk/i18n/ja";
+import { ja as shared } from "@oriel/i18n/ja";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,8 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "パスワードでのログイン後に、ウェブサイトがパスキーを追加できるようにする",
     "settings.access": "ウェブサイトへのアクセス",
-    "settings.accessFull": "Password Keeper はすべてのウェブサイトでログインを提案できます。",
-    "settings.accessMinimal": "Password Keeper は、ボタンをクリックしたページにのみ入力します。",
+    "settings.accessFull": "Oriel はすべてのウェブサイトでログインを提案できます。",
+    "settings.accessMinimal": "Oriel は、ボタンをクリックしたページにのみ入力します。",
     "settings.allowAccess": "すべてのウェブサイトで許可",
     "settings.dropAccess": "クリック時のみ",
     "settings.noSites": "個別のウェブサイトに対する変更はありません。",
@@ -175,7 +175,7 @@ export default {
     "setup.wrongCode": "コードが違います。もう一度お試しください。",
     "setup.expired": "時間がかかりすぎました。もう一度ログインしてください。",
     "setup.permission":
-      "フィールドの横にログインを提案するには、Password Keeper がアクセスするページを読み取り、変更できる必要があります。これがなくても、ツールバーのボタンでページに入力できます。",
+      "フィールドの横にログインを提案するには、Oriel がアクセスするページを読み取り、変更できる必要があります。これがなくても、ツールバーのボタンでページに入力できます。",
     "setup.later": "後で",
     "setup.done": "完了しました。このタブを閉じてもかまいません。",
     "account.title": "アカウント",
@@ -225,7 +225,7 @@ export default {
       "エージェントは、このブラウザーでのログイン情報の入力をデスクトップアプリに依頼できます。応答にパスワードが含まれることはありません。",
     "agents.turnOn": "エージェントによるログイン情報の入力を許可",
     "agents.limit":
-      "値がページに入力されると、そのページのすべてのスクリプトが読み取れます。Password Keeper では防げません。",
+      "値がページに入力されると、そのページのすべてのスクリプトが読み取れます。Oriel では防げません。",
     "agents.understood": "入力された内容をエージェントが読み取れる可能性があることを理解しました",
     "agents.on": "エージェントは、デスクトップアプリで許可したログイン情報を入力できます。",
     "agents.turnOff": "すべてのエージェントを停止",

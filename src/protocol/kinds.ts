@@ -1,6 +1,6 @@
 // Plain constants without Valibot, because the content script imports this file.
 
-/** Same names and order as `common.schema.json` in pk-design. */
+/** Same names and order as `common.schema.json` in oriel-design. */
 export const FIELD_KINDS = [
   ...(["username", "email", "phone"] as const),
   ...(["currentPassword", "newPassword", "confirmPassword", "totp"] as const),

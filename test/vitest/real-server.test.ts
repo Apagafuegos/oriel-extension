@@ -12,15 +12,15 @@ import { memoryArea } from "./support/background.ts";
 import { loadCore, loadPasswordCore } from "./support/core.ts";
 
 // Checks the interface that `test/mock-server` imitates. CI has no server, so this runs only with
-// PK_SERVER_URL=http://127.0.0.1:8080, which may be any server that accepts registrations.
+// ORIEL_SERVER_URL=http://127.0.0.1:8080, which may be any server that accepts registrations.
 
-const url = process.env["PK_SERVER_URL"];
+const url = process.env["ORIEL_SERVER_URL"];
 const PASSWORD = "correct horse battery staple";
 const NEXT = "velvet anchor mosaic thunder";
 const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 // Every request comes from another address, because the server only answers a few in a minute.
-// It believes this with PK_TRUSTED_PROXIES=127.0.0.1/32.
+// It believes this with ORIEL_TRUSTED_PROXIES=127.0.0.1/32.
 const SECRETS = new RegExp([PASSWORD, NEXT].flatMap((it) => [it, btoa(it)]).join("|"));
 const actualFetch = globalThis.fetch;
 let address = 0;

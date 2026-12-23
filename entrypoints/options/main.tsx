@@ -29,6 +29,6 @@ if (root) {
     client.send("session/state", {}).catch(() => UNKNOWN),
     loadTexts(browser.i18n.getUILanguage()),
   ]);
-  document.title = `Password Keeper: ${t("popup.settings")}`;
+  document.title = `Oriel: ${t("popup.settings")}`;
   render(() => <App client={client} state={state} access={ACCESS} />, root);
 }

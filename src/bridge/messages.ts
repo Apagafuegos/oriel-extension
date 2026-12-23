@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-// What the desktop app may send. The names of the fields are those of `pk-ipc-proto`, which has
+// What the desktop app may send. The names of the fields are those of `oriel-ipc-proto`, which has
 // checked the types already. What only an extension may send is an error here.
 
 const text = v.string();

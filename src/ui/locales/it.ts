@@ -1,4 +1,4 @@
-import { it as shared } from "@pk/i18n/it";
+import { it as shared } from "@oriel/i18n/it";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "Consenti ai siti di aggiungere una passkey dopo un accesso con password",
     "settings.access": "Accesso ai siti web",
-    "settings.accessFull": "Password Keeper può proporre i login su tutti i siti web.",
-    "settings.accessMinimal":
-      "Password Keeper compila solo la pagina in cui fai clic sul suo pulsante.",
+    "settings.accessFull": "Oriel può proporre i login su tutti i siti web.",
+    "settings.accessMinimal": "Oriel compila solo la pagina in cui fai clic sul suo pulsante.",
     "settings.allowAccess": "Consenti su tutti i siti web",
     "settings.dropAccess": "Solo con un clic",
     "settings.noSites": "Non hai modificato nulla per singoli siti web.",
@@ -176,7 +175,7 @@ export default {
     "setup.wrongCode": "Codice errato. Riprova.",
     "setup.expired": "Ci è voluto troppo tempo. Accedi di nuovo.",
     "setup.permission":
-      "Per proporre i login accanto ai campi, Password Keeper deve poter leggere e modificare le pagine che visiti. Senza questo, puoi comunque compilare le pagine con il pulsante della barra degli strumenti.",
+      "Per proporre i login accanto ai campi, Oriel deve poter leggere e modificare le pagine che visiti. Senza questo, puoi comunque compilare le pagine con il pulsante della barra degli strumenti.",
     "setup.later": "Non ora",
     "setup.done": "Tutto pronto. Puoi chiudere questa scheda.",
     "account.title": "Account",
@@ -226,7 +225,7 @@ export default {
       "Un agente può chiedere all’app desktop di compilare un accesso in questo browser. La risposta non contiene mai la password.",
     "agents.turnOn": "Consenti agli agenti di compilare gli accessi",
     "agents.limit":
-      "Quando un valore è in una pagina, qualsiasi script di quella pagina può leggerlo. Password Keeper non può impedirlo.",
+      "Quando un valore è in una pagina, qualsiasi script di quella pagina può leggerlo. Oriel non può impedirlo.",
     "agents.understood": "Capisco che un agente potrebbe leggere ciò che viene compilato",
     "agents.on": "Gli agenti possono compilare gli accessi che autorizzi nell’app desktop.",
     "agents.turnOff": "Ferma tutti gli agenti",

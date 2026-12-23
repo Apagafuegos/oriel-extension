@@ -23,7 +23,7 @@ const grantSchema = v.object({
   grant_id: v.string(),
   principal_id: v.string(),
   expires_at_unix: v.number(),
-  /** `pk-core` has no such field yet. Until it does, no grant can forbid it. */
+  /** `oriel-core` has no such field yet. Until it does, no grant can forbid it. */
   forbid_automation: v.optional(v.boolean(), false),
 });
 export type Grant = v.InferOutput<typeof grantSchema>;

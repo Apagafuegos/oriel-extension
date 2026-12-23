@@ -38,7 +38,7 @@ const FRAME_RESOURCES = {
 /** Manifest entries that WXT cannot derive from the entrypoints. */
 export function manifest(browser: string): UserManifest {
   const common = {
-    name: "Password Keeper",
+    name: "Oriel",
     // Site access is requested during onboarding and can be refused or revoked.
     optional_host_permissions: ["https://*/*", "http://*/*"],
     content_security_policy: { extension_pages: EXTENSION_PAGES_CSP },
@@ -82,7 +82,7 @@ export function manifest(browser: string): UserManifest {
             },
             // Firefox looks here for new versions, because the file does not come from its store.
             update_url:
-              "https://raw.githubusercontent.com/Apagafuegos/pk-extension/main/updates.json",
+              "https://raw.githubusercontent.com/Apagafuegos/oriel-extension/main/updates.json",
           },
         },
       };

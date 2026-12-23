@@ -89,6 +89,6 @@ test.describe("sidepanel", () => {
     await product.saveLogin("Shop at work", "https://shop.pk.test");
     await expect.poll(() => badge(product, "shop.pk.test")).toMatch(/^2 /);
     await product.send("session/lock", {});
-    await expect.poll(() => badge(product, "shop.pk.test")).toBe("– Password Keeper is locked");
+    await expect.poll(() => badge(product, "shop.pk.test")).toBe("– Oriel is locked");
   });
 });

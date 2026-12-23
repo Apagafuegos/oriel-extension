@@ -77,7 +77,7 @@ export function relay(input: Readable, output: Writable, socketPath: string): Pr
 }
 
 if (import.meta.main) {
-  const socketPath = process.env["PK_MOCK_SOCKET"] ?? process.argv[2] ?? "";
+  const socketPath = process.env["ORIEL_MOCK_SOCKET"] ?? process.argv[2] ?? "";
   await relay(process.stdin, process.stdout, socketPath);
   process.exit(0);
 }

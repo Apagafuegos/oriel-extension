@@ -1,28 +1,25 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { chromium } from "@playwright/test";
 import { REPO_ROOT } from "../corpus/load.ts";
 import { startServer } from "../corpus/server.ts";
 import { launchFirefox, until } from "../e2e/firefox/driver.ts";
 import { PASSWORD } from "../e2e/support/product.ts";
 import { LOGINS, PAGE, SITE } from "./content.ts";
+import { AS_POPUP, beside, POPUP_WIDTH, SCALE, saveScene } from "./scene.ts";
 
 // Pictures of the extension that `pnpm release:dry-run` made, in Firefox. A choice in the menu
-// opens the popup there. As in Chromium, the popup is laid over the website.
-
-/** With `SCALE`, 1280 by 800 pixels. */
-const SIZE = [1024, 640] as const;
-const SCALE = 1.25;
-const POPUP_WIDTH = 360;
+// opens the popup there. Chromium only puts the pictures on their background.
 
 const { version } = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
   readonly version: string;
 };
 const pages = new Map([["/login", PAGE]]);
 const server = await startServer(({ pathname }) => pages.get(pathname));
-const xpi = join(REPO_ROOT, `.output/release/pk-extension-${version}-firefox.xpi`);
+const xpi = join(REPO_ROOT, `.output/release/oriel-extension-${version}-firefox.xpi`);
 const driver = await launchFirefox(xpi, [SITE]);
-const save = (name: string, picture: string) =>
-  writeFileSync(join(REPO_ROOT, `docs/store/firefox-${name}.png`), Buffer.from(picture, "base64"));
+const browser = await chromium.launch();
+const scene = await browser.newPage();
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 try {
@@ -40,7 +37,7 @@ try {
   await driver.allowSites();
 
   const site = await driver.open(server.url(SITE, "/login"));
-  await site.resize(...SIZE, SCALE);
+  await site.resize(460, 500, SCALE);
   await site.click('input[name="email"]');
   await until(
     () => site.menuText(),
@@ -48,34 +45,22 @@ try {
     "the menu",
   );
   await pause(800);
-  save("1-menu", await site.picture());
+  await saveScene(scene, "firefox-1-menu", {
+    title: "Logins where you sign in",
+    parts: [beside(await site.picture(), 660)],
+  });
   await site.press("Escape");
-  await site.click("h1");
-  await pause(400);
-  const background = await site.picture();
 
   const popup = await driver.open(`${driver.baseUrl}popup.html?tab=${site.id}`);
   await popup.evaluate(
-    `document.documentElement.style.cssText = "width: ${POPUP_WIDTH}px; min-height: 0"`,
+    `document.head.append(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(AS_POPUP)} }))`,
   );
-  async function savePopup(name: string): Promise<void> {
+  async function takePopup(): Promise<string> {
     await pause(400);
     const height = await popup.evaluate<number>(
       "Math.ceil(document.body.getBoundingClientRect().bottom)",
     );
-    const picture = await driver.corner(POPUP_WIDTH, height, SCALE);
-    pages.set(
-      `/${name}`,
-      `<!doctype html><title>Picture</title><style>body { margin: 0; overflow: hidden }
-      .site { display: block; width: ${SIZE[0]}px } .popup { position: absolute; top: 10px; right: 30px;
-      width: ${POPUP_WIDTH}px; border-radius: 10px; box-shadow: 0 0 0 1px #0002, 0 12px 40px #0005 }
-      </style><img class="site" src="data:image/png;base64,${background}"><img class="popup" src="data:image/png;base64,${picture}">`,
-    );
-    const frame = await driver.open(server.url(SITE, `/${name}`));
-    await frame.resize(...SIZE, SCALE);
-    await pause(400);
-    save(name, await frame.picture());
-    await driver.closeTab(frame);
+    return driver.corner(POPUP_WIDTH, height, SCALE);
   }
   const has = (text: string) => `document.body.innerText.includes(${JSON.stringify(text)})`;
   await until(
@@ -83,12 +68,17 @@ try {
     (isShown) => isShown,
     "the logins in the popup",
   );
-  await savePopup("2-popup");
-  // The picture before is in front now.
-  await driver.showTab(popup);
+  await saveScene(scene, "firefox-2-popup", {
+    title: "Every login for the site",
+    parts: [beside(await takePopup(), 700)],
+  });
   await popup.evaluate(`document.querySelector('button[aria-label="Generator"]').click()`);
-  await savePopup("3-generator");
+  await saveScene(scene, "firefox-3-generator", {
+    title: "Password generator",
+    parts: [beside(await takePopup(), 510)],
+  });
 } finally {
+  await browser.close();
   await driver.close();
   await server.close();
 }

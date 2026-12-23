@@ -120,7 +120,7 @@ export const test = base.extend<{ product: Product }>({
   extension: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
     async ({}, use) => {
-      const outDir = await mkdtemp(join(tmpdir(), "pk-e2e-product-"));
+      const outDir = await mkdtemp(join(tmpdir(), "oriel-e2e-product-"));
       await build({ root: REPO_ROOT, browser: "chrome", outDir, logger: SILENT });
       await use(join(outDir, "chrome-mv3"));
       await rm(outDir, { recursive: true, force: true });

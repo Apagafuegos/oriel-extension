@@ -1,4 +1,4 @@
-import { pt as shared } from "@pk/i18n/pt";
+import { pt as shared } from "@oriel/i18n/pt";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "Permitir que os sites adicionem uma chave de acesso após um login com senha",
     "settings.access": "Acesso aos sites",
-    "settings.accessFull": "O Password Keeper pode sugerir logins em todos os sites.",
-    "settings.accessMinimal":
-      "O Password Keeper só preenche a página em que você clica no botão dele.",
+    "settings.accessFull": "O Oriel pode sugerir logins em todos os sites.",
+    "settings.accessMinimal": "O Oriel só preenche a página em que você clica no botão dele.",
     "settings.allowAccess": "Permitir em todos os sites",
     "settings.dropAccess": "Somente ao clicar",
     "settings.noSites": "Você não alterou nada para sites específicos.",
@@ -176,7 +175,7 @@ export default {
     "setup.wrongCode": "Código incorreto. Tente novamente.",
     "setup.expired": "Demorou demais. Entre novamente.",
     "setup.permission":
-      "Para sugerir logins ao lado dos campos, o Password Keeper precisa poder ler e alterar as páginas que você visita. Sem isso, você ainda pode preencher páginas com o botão da barra de ferramentas.",
+      "Para sugerir logins ao lado dos campos, o Oriel precisa poder ler e alterar as páginas que você visita. Sem isso, você ainda pode preencher páginas com o botão da barra de ferramentas.",
     "setup.later": "Agora não",
     "setup.done": "Tudo pronto. Você pode fechar esta aba.",
     "account.title": "Conta",
@@ -226,7 +225,7 @@ export default {
       "Um agente pode pedir ao aplicativo para desktop que preencha um login neste navegador. A resposta nunca contém a senha.",
     "agents.turnOn": "Permitir que agentes preencham logins",
     "agents.limit":
-      "Quando um valor está em uma página, qualquer script dessa página pode lê-lo. O Password Keeper não pode impedir isso.",
+      "Quando um valor está em uma página, qualquer script dessa página pode lê-lo. O Oriel não pode impedir isso.",
     "agents.understood": "Entendo que um agente pode conseguir ler o que é preenchido",
     "agents.on":
       "Os agentes podem preencher os logins que você permitir no aplicativo para desktop.",

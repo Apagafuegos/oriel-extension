@@ -73,13 +73,13 @@ describe("network access", () => {
 });
 
 describe("the cryptographic module", () => {
-  const code = 'import * as core from "@pk/core-wasm"; core.lock(1);';
+  const code = 'import * as core from "@oriel/core-wasm"; core.lock(1);';
 
   it("is loaded in one file", async () => {
     expect(await violations("src/vault/core.ts", code)).toEqual([]);
     for (const file of ["src/vault/session.ts", "src/ui/Example.tsx", "entrypoints/popup/x.ts"]) {
       expect(await violations(file, code), file).not.toEqual([]);
-      const url = 'import url from "@pk/core-wasm/pk_wasm_bg.wasm?url"; load(url);';
+      const url = 'import url from "@oriel/core-wasm/oriel_wasm_bg.wasm?url"; load(url);';
       expect(await violations(file, url), file).not.toEqual([]);
     }
   });
@@ -94,7 +94,7 @@ describe("page code imports", () => {
   it.each([
     'import { render } from "solid-js/web"; render();',
     'import * as v from "valibot"; v.parse();',
-    'import init from "@pk/core-wasm"; init();',
+    'import init from "@oriel/core-wasm"; init();',
     'import { router } from "@/src/protocol/router.ts"; router();',
     'import { session } from "../../src/vault/session.ts"; session();',
     'import "wxt/utils/content-script-context";',
@@ -131,7 +131,7 @@ describe("finished bundles", () => {
       "/repo/node_modules/.pnpm/valibot@1.6.0/node_modules/valibot/dist/index.mjs",
       "/repo/node_modules/.pnpm/solid-js@1.9.21/node_modules/solid-js/web/dist/web.js",
       "C:\\repo\\src\\vault\\session.ts",
-      "/repo/node_modules/.pnpm/@floating-ui+dom@1.8.1/node_modules/@pk/core-wasm/index.js",
+      "/repo/node_modules/.pnpm/@floating-ui+dom@1.8.1/node_modules/@oriel/core-wasm/index.js",
       "/repo/src/engine/pk.wasm?url",
     ];
     expect(forbiddenModules([...allowed, ...forbidden])).toEqual(forbidden);

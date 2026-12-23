@@ -1,4 +1,4 @@
-import { es as shared } from "@pk/i18n/es";
+import { es as shared } from "@oriel/i18n/es";
 import type { Texts } from "../i18n.ts";
 
 export default {
@@ -142,9 +142,8 @@ export default {
     "settings.passkeyUpgrades":
       "Permitir que los sitios añadan una llave de acceso tras un inicio de sesión con contraseña",
     "settings.access": "Acceso a los sitios web",
-    "settings.accessFull":
-      "Password Keeper puede sugerir inicios de sesión en todos los sitios web.",
-    "settings.accessMinimal": "Password Keeper solo rellena la página en la que pulsas su botón.",
+    "settings.accessFull": "Oriel puede sugerir inicios de sesión en todos los sitios web.",
+    "settings.accessMinimal": "Oriel solo rellena la página en la que pulsas su botón.",
     "settings.allowAccess": "Permitir en todos los sitios web",
     "settings.dropAccess": "Solo al pulsar",
     "settings.noSites": "No has cambiado nada para sitios web concretos.",
@@ -176,7 +175,7 @@ export default {
     "setup.wrongCode": "Código incorrecto. Inténtalo de nuevo.",
     "setup.expired": "Ha tardado demasiado. Inicia sesión de nuevo.",
     "setup.permission":
-      "Para sugerir inicios de sesión junto a los campos, Password Keeper tiene que poder leer y cambiar las páginas que visitas. Sin eso, aún puedes rellenar páginas con su botón de la barra de herramientas.",
+      "Para sugerir inicios de sesión junto a los campos, Oriel tiene que poder leer y cambiar las páginas que visitas. Sin eso, aún puedes rellenar páginas con su botón de la barra de herramientas.",
     "setup.later": "Ahora no",
     "setup.done": "Todo listo. Puedes cerrar esta pestaña.",
     "account.title": "Cuenta",
@@ -226,7 +225,7 @@ export default {
       "Un agente puede pedir a la aplicación de escritorio que rellene un inicio de sesión en este navegador. Nunca recibe la contraseña en la respuesta.",
     "agents.turnOn": "Permitir que los agentes rellenen inicios de sesión",
     "agents.limit":
-      "Cuando un valor está en una página, cualquier script de esa página puede leerlo. Password Keeper no puede impedirlo.",
+      "Cuando un valor está en una página, cualquier script de esa página puede leerlo. Oriel no puede impedirlo.",
     "agents.understood": "Entiendo que un agente podría leer lo que se rellena",
     "agents.on":
       "Los agentes pueden rellenar los inicios de sesión que permitas en la aplicación de escritorio.",

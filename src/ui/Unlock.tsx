@@ -1,7 +1,6 @@
 import { createResource, createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { SessionState } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "./client.ts";
-import { Icon } from "./Icon.tsx";
 import { errorText, t } from "./i18n.ts";
 
 export interface UnlockProps {
@@ -70,9 +69,6 @@ export function Unlock(props: UnlockProps) {
 
   return (
     <form class="unlock" onSubmit={(event) => void submit(event)}>
-      <span class="badge">
-        <Icon name="state.locked" />
-      </span>
       <h1 class="title">{t("unlock.title")}</h1>
       <label class="label" for="password">
         {t("unlock.masterPassword")}

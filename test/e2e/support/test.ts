@@ -62,7 +62,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   url: async ({ server }, use) => use(server.server.url),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
   profile: async ({}, use) => {
-    const directory = await mkdtemp(join(tmpdir(), "pk-e2e-profile-"));
+    const directory = await mkdtemp(join(tmpdir(), "oriel-e2e-profile-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true, maxRetries: 5 });
   },

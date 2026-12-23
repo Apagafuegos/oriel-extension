@@ -10,7 +10,7 @@ const DIRECTORY = join(REPO_ROOT, "test/fixtures/framework");
 
 /** Compiles components to plain custom elements that register themselves when imported. */
 const stencil = (): Plugin => ({
-  name: "pk:stencil",
+  name: "oriel:stencil",
   enforce: "pre",
   async transform(code, id) {
     if (!id.includes(`${sep}stencil${sep}`) || !id.endsWith(".tsx")) return null;

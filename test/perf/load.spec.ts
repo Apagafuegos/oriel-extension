@@ -85,7 +85,7 @@ async function anyHostElement(page: Page): Promise<boolean> {
     if (frame.isDetached()) continue;
     const found = await frame
       .evaluate(() =>
-        [...document.querySelectorAll("*")].some((it) => /^pk-[a-z]{8}$/.test(it.localName)),
+        [...document.querySelectorAll("*")].some((it) => /^oriel-[a-z]{8}$/.test(it.localName)),
       )
       .catch(() => false);
     if (found) return true;

@@ -13,7 +13,7 @@ export async function menuBox(page: Page): Promise<Box | null> {
       .evaluate((noticeWidth) => {
         const host = [...document.querySelectorAll("*")].find((it) => {
           const { width } = it.getBoundingClientRect();
-          return /^pk-[a-z]{8}$/.test(it.localName) && width > 0 && width !== noticeWidth;
+          return /^oriel-[a-z]{8}$/.test(it.localName) && width > 0 && width !== noticeWidth;
         });
         const { x, y, width, height } = host?.getBoundingClientRect() ?? {};
         return x === undefined ? null : ({ x, y, width, height } as Box);

@@ -1,28 +1,23 @@
-import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
-import { REPO_ROOT } from "../corpus/load.ts";
 import { expect, PASSWORD, test as product } from "../e2e/support/product.ts";
 import { LOGINS, PAGE, SITE } from "./content.ts";
+import { AS_POPUP, beside, POPUP_WIDTH, SCALE, saveScene } from "./scene.ts";
 
-// Pictures of the shipped extension in Chromium, in the size that the Chrome Web Store asks for.
-// The website and the vault are made up. The toolbar's popup cannot be photographed, so the same
-// page is opened by itself and laid over the website, where the browser would show it.
+// Pictures of the shipped extension in Chromium. The website and the vault are made up. The
+// toolbar's popup cannot be photographed, so the same page is opened by itself.
 
-/** With `SCALE`, 1280 by 800 pixels. */
-const SIZE = { width: 1024, height: 640 };
-const SCALE = 1.25;
-const DIRECTORY = join(REPO_ROOT, "docs/store");
 const test = product.extend({
   context: async ({ extension, profile }, use) => {
     const context = await chromium.launchPersistentContext(profile, {
       ...{
         channel: "chromium",
-        viewport: SIZE,
-        deviceScaleFactor: SCALE,
+        viewport: null,
         locale: "en-US",
         colorScheme: "light",
       },
       args: [
+        // Not Playwright's own setting, which leaves the menu blurred, a frame of another origin.
+        ...[`--force-device-scale-factor=${SCALE}`, "--window-size=1200,1000"],
         ...["--host-resolver-rules=MAP *.example 127.0.0.1", "--ignore-certificate-errors"],
         ...[`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
       ],
@@ -34,8 +29,10 @@ const test = product.extend({
 
 test("pictures for the stores", async ({ product, page, pages, url, context }) => {
   const { send, saveLogin, allowSites, baseUrl } = product;
-  const save = (from: Page, name: string) =>
-    from.screenshot({ path: join(DIRECTORY, `${name}.png`), animations: "disabled" });
+  const take = async (from: Page, options: object = {}) => {
+    await from.waitForTimeout(400);
+    return (await from.screenshot({ animations: "disabled", ...options })).toString("base64");
+  };
 
   // Without a server, the extension would say that the session has expired. It cannot read this
   // one, but only looks whether there is one.
@@ -56,12 +53,8 @@ test("pictures for the stores", async ({ product, page, pages, url, context }) =
     return (await menu?.getByText("Harbor Books, work").isVisible()) ?? false;
   };
   await expect.poll(isMenuShown).toBe(true);
-  await page.waitForTimeout(800);
-  await save(page, "1-menu");
-  await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "Good books" }).click();
-  await page.waitForTimeout(400);
-  const background = (await page.screenshot()).toString("base64");
+  await page.keyboard.press("ArrowDown");
+  const menu = await take(page, { clip: { x: 0, y: 0, width: 460, height: 500 } });
 
   const tabId = await product.page.evaluate(async (host) => {
     const { chrome } = globalThis as unknown as {
@@ -70,53 +63,60 @@ test("pictures for the stores", async ({ product, page, pages, url, context }) =
     return (await chrome.tabs.query({})).find((it) => it.url?.includes(host))?.id ?? -1;
   }, SITE);
   const popup = await context.newPage();
-  await popup.setViewportSize({ width: 360, height: 200 });
   await popup.goto(`${baseUrl}popup.html?tab=${tabId}`);
-
-  const frame = await context.newPage();
-  async function savePopup(name: string): Promise<void> {
+  await popup.addStyleTag({ content: AS_POPUP });
+  const takePopup = async () => {
     await popup.waitForTimeout(400);
-    const picture = (await popup.screenshot({ fullPage: true, animations: "disabled" })).toString(
-      "base64",
-    );
-    await frame.setContent(`<style>body { margin: 0 } img { display: block; zoom: ${1 / SCALE} }
-      .popup { position: absolute; top: 10px; right: 30px; border-radius: 10px; box-shadow: 0 0 0 1px #0002, 0 12px 40px #0005 }
-      </style><img src="data:image/png;base64,${background}"><img class="popup" src="data:image/png;base64,${picture}">`);
-    await save(frame, name);
-  }
+    const height = await popup.evaluate(() => document.body.getBoundingClientRect().height);
+    return take(popup, { clip: { x: 0, y: 0, width: POPUP_WIDTH, height } });
+  };
+
   await expect(popup.getByRole("option")).toHaveCount(4);
-  await savePopup("2-popup");
+  const list = await takePopup();
   await popup.getByRole("button", { name: "Generator" }).click();
-  await savePopup("3-generator");
+  const generator = await takePopup();
   await popup.getByRole("button", { name: "Search the vault" }).click();
+  await expect(popup.getByRole("option")).toHaveCount(5);
+  const search = await takePopup();
+  await popup.emulateMedia({ colorScheme: "dark" });
+  const darkSearch = await takePopup();
   await popup.getByRole("option").filter({ hasText: "jane@example.com" }).click();
   // A code that has just begun.
   await expect(popup.getByText(/Expires in (2[5-9]|30) seconds/)).toBeVisible({ timeout: 35_000 });
-  await savePopup("4-login");
+  const login = await takePopup();
 
-  await product.page.evaluate(async () => {
-    const { storage } = (globalThis as unknown as { chrome: { storage: Storages } }).chrome;
-    const { account } = await storage.local.get("account");
-    await storage.local.set({
-      account: { ...account, server: "https://vault.example.com", email: "jane@example.com" },
-    });
+  // Its own browser, because this one draws everything larger.
+  const browser = await chromium.launch();
+  const scene = await browser.newPage();
+  await saveScene(scene, "1-menu", {
+    title: "Fill in where you sign in",
+    parts: [beside(menu, 660)],
   });
-  const settings = await context.newPage();
-  await settings.goto(`${baseUrl}options.html`);
-  await expect(settings.getByLabel("Lock after")).toBeVisible();
-  await settings.evaluate(() => {
-    // Shows two sections as a whole. Those before them need a server.
-    document.documentElement.style.zoom = "0.8";
-    const isSecurity = (it: Element) => it.querySelector("h2")?.textContent === "Security";
-    [...document.querySelectorAll("section")].find(isSecurity)?.scrollIntoView();
+  await saveScene(scene, "2-popup", {
+    title: "Every login for the site",
+    parts: [beside(list, 700)],
   });
-  await settings.waitForTimeout(400);
-  await save(settings, "5-settings");
+  await saveScene(scene, "3-login", {
+    title: "Passwords and <nobr>one-time</nobr> codes",
+    isDark: true,
+    parts: [beside(login, 700)],
+  });
+  await saveScene(scene, "4-generator", {
+    title: "Password generator",
+    parts: [beside(generator, 510)],
+  });
+  await saveScene(scene, "5-light-and-dark", {
+    title: "Light and dark",
+    parts: [
+      { picture: search, width: 540, x: 480, y: 84 },
+      { picture: darkSearch, width: 540, x: 668, y: 276 },
+    ],
+  });
+  await browser.close();
 });
 
 interface Storages {
   readonly local: {
-    get(key: string): Promise<{ account?: object }>;
     set(items: object): Promise<void>;
   };
 }

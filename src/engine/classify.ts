@@ -1,4 +1,4 @@
-import compact from "@pk/autofill-lexicon/compact.json" with { type: "json" };
+import compact from "@oriel/autofill-lexicon/compact.json" with { type: "json" };
 import {
   autocompleteKind,
   type CompactLexicon,
@@ -7,7 +7,7 @@ import {
   type Lexicon,
   normalize,
   type VetoCategory,
-} from "@pk/autofill-lexicon/reference";
+} from "@oriel/autofill-lexicon/reference";
 import { FIELD_KINDS, type FieldKind } from "@/src/protocol/kinds.ts";
 
 // Scores fields exactly like `classify` of the lexicon package, whose vectors decide what is right.
