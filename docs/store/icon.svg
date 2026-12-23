@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Password Keeper</title>
+  <rect width="16" height="16" rx="3.5" fill="#15803d"/>
+  <path fill="#fff" d="M8 3a3 3 0 0 0-1.5 5.6L5.5 13h5l-1-4.4A3 3 0 0 0 8 3z"/>
+</svg>

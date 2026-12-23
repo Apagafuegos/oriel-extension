@@ -87,5 +87,5 @@ Texts for the Chrome Web Store, Firefox Add-ons (AMO) and the App Store, and ans
 - [x] Make screenshots for Chrome: `docs/store/`, made by `pnpm store:screenshots`.
 - [ ] Make screenshots for Firefox and Safari, where the menu works differently.
 - [x] `clipboardRead`: the settings ask for it.
-- [ ] Add an icon. The manifest names none, and the Chrome Web Store requires one of 128 pixels in the package.
+- [x] Add an icon: `docs/store/icon.svg`, a first version. `pnpm store:icons` draws the sizes from it.
 - [x] Fix S-1 in `security-review.md`.

@@ -22,6 +22,13 @@ exports[`chrome manifest > matches the snapshot 1`] = `
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
   "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "icons": {
+    "128": "icon/128.png",
+    "16": "icon/16.png",
+    "32": "icon/32.png",
+    "48": "icon/48.png",
+    "96": "icon/96.png",
+  },
   "manifest_version": 3,
   "minimum_chrome_version": "120",
   "name": "Password Keeper",
@@ -103,6 +110,13 @@ exports[`firefox manifest > matches the snapshot 1`] = `
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
   "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "icons": {
+    "128": "icon/128.png",
+    "16": "icon/16.png",
+    "32": "icon/32.png",
+    "48": "icon/48.png",
+    "96": "icon/96.png",
+  },
   "manifest_version": 3,
   "name": "Password Keeper",
   "optional_host_permissions": [
@@ -173,6 +187,13 @@ exports[`safari manifest > matches the snapshot 1`] = `
     "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
   "description": "Password Keeper browser extension for Chromium, Firefox and Safari",
+  "icons": {
+    "128": "icon/128.png",
+    "16": "icon/16.png",
+    "32": "icon/32.png",
+    "48": "icon/48.png",
+    "96": "icon/96.png",
+  },
   "manifest_version": 3,
   "name": "Password Keeper",
   "optional_host_permissions": [
