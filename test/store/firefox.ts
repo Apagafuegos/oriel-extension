@@ -46,7 +46,7 @@ try {
   );
   await pause(800);
   await saveScene(scene, "firefox-1-menu", {
-    title: "Fill in where you sign in",
+    title: "Logins where you sign in",
     parts: [beside(await site.picture(), 660)],
   });
   await site.press("Escape");

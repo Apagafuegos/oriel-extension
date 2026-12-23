@@ -38,6 +38,11 @@ input[type="range"] {
   margin: 0;
   accent-color: var(--oriel-color-action-primary-bg);
 }
+/* Firefox does not color this part by itself. */
+input[type="range"]::-moz-range-thumb {
+  border: 0;
+  background: var(--oriel-color-action-primary-bg);
+}
 :focus-visible {
   outline: var(--oriel-stroke-focus) solid var(--oriel-color-focus-indicator);
   outline-offset: var(--oriel-stroke-focus-offset);
@@ -55,7 +60,7 @@ input[type="range"] {
   height: 32px;
 }
 .mark-middle {
-  fill: var(--oriel-color-text-brand);
+  fill: var(--oriel-color-text-default);
 }
 .mark-side {
   fill: var(--oriel-color-brand-pane);
@@ -99,7 +104,7 @@ select.input {
     linear-gradient(45deg, transparent 50%, var(--oriel-color-text-muted) 50%),
     linear-gradient(-45deg, transparent 50%, var(--oriel-color-text-muted) 50%);
   background-position:
-    right 17px center,
+    right 16px center,
     right 12px center;
   background-repeat: no-repeat;
   background-size: 5px 5px;
@@ -189,6 +194,9 @@ select.input {
   gap: var(--oriel-space-x2) var(--oriel-space-x1);
   align-items: end;
 }
+.website > .icon-button {
+  margin-bottom: var(--oriel-space-x1);
+}
 .website .field:first-child {
   grid-column: 1 / -1;
 }
@@ -216,11 +224,35 @@ textarea.input {
   margin: 0;
   accent-color: var(--oriel-color-action-primary-bg);
 }
+/* The browser's own ones do not have the colors of the theme. */
+.check input:not(:checked) {
+  appearance: none;
+  border: var(--oriel-stroke-thin) solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-sm);
+  background: var(--oriel-color-surface-raised);
+}
+.check input[type="radio"]:not(:checked) {
+  border-radius: var(--oriel-radius-full);
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--oriel-space-x2);
+}
+/* In reach at every point of a long form. */
+.form-foot {
+  display: grid;
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--oriel-space-x4)) calc(-1 * var(--oriel-space-x4));
+  padding: var(--oriel-space-x3) var(--oriel-space-x4) var(--oriel-space-x4);
+  border-top: var(--oriel-stroke-thin) solid var(--oriel-color-border-divider);
+  background: var(--oriel-color-surface-base);
+}
+/* A field that gets the focus is not left behind the button. */
+.form:has(.form-foot) :is(input, select, textarea, button) {
+  scroll-margin-bottom: 80px;
 }
 .button.danger {
   border-color: var(--oriel-color-status-danger-fg);
@@ -415,6 +447,8 @@ fieldset {
   height: 6px;
 }
 .generator meter::-webkit-meter-bar {
+  top: 0;
+  transform: none;
   height: 6px;
   border: 0;
   border-radius: var(--oriel-radius-full);

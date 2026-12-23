@@ -39,7 +39,7 @@ const panes = (side: string, middle: string) => `<svg class="panes" viewBox="0 0
 export async function saveScene(page: Page, name: string, scene: Scene): Promise<void> {
   const { title, isDark = false, parts } = scene;
   const [ground, side, middle, text] = isDark
-    ? ["#0e1920", "#16262f", "#1b303c", "#fff"]
+    ? ["#1e4258", "#285169", "#31607b", "#fff"]
     : ["#c9d9e2", "#bacfda", "#adc6d3", "#12303f"];
   const mark = isDark ? ["#8fbdd3", "#fff"] : ["#4f87a3", "#1e4258"];
   await page.setViewportSize({ width: 1280, height: 800 });

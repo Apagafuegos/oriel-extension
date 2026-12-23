@@ -322,7 +322,7 @@ export function ItemForm(props: ItemFormProps): JSX.Element {
           when={conflictId()}
           fallback={
             <Show when={draft()}>
-              <div class="actions">
+              <div class="form-foot">
                 <button type="submit" class="button primary" disabled={isBusy()}>
                   {t("action.save")}
                 </button>

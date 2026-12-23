@@ -38,7 +38,7 @@ main {
   height: 16px;
 }
 .mark-middle {
-  fill: var(--oriel-color-text-brand);
+  fill: var(--oriel-color-text-default);
 }
 .mark-side {
   fill: var(--oriel-color-brand-pane);

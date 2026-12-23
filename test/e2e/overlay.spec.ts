@@ -125,7 +125,9 @@ test.describe("overlay", () => {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(50);
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => page.evaluate(() => document.activeElement?.localName)).toMatch(/^oriel-/);
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.localName))
+      .toMatch(/^oriel-/);
     await page.keyboard.press("Escape");
     await expect(page.getByLabel("Username")).toBeFocused();
     await page.keyboard.press("ArrowDown");
