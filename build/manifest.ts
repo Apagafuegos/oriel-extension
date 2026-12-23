@@ -45,7 +45,7 @@ export function manifest(browser: string): UserManifest {
     web_accessible_resources: [FRAME_RESOURCES],
     commands: {
       [FILL_COMMAND]: {
-        suggested_key: { default: "Ctrl+Shift+L", mac: "Command+Shift+L" },
+        suggested_key: { default: "Alt+Shift+L" },
         description: "Fill the login for this page",
       },
     },
