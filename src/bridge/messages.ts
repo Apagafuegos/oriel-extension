@@ -12,6 +12,8 @@ const incoming = {
   "bridge/hello": v.strictObject({ client_name: text, client_version: text }),
   "unlock/response": v.strictObject({
     request_id: text,
+    /** Of the session. Missing if the user said no. Only the seal proves it. */
+    account_id: v.nullable(text),
     /** Sealed to the key of the request. Missing if the user said no. */
     sealed_session_blob: v.nullable(bytes),
   }),

@@ -118,24 +118,24 @@ export function createDesktop(options: DesktopOptions) {
       });
       if (reply === null) return bridge.state().status === "connected" ? "denied" : "unavailable";
       if (reply.sealed_session_blob === null) return "denied";
+      if (reply.account_id !== account) return "other-account";
       const sealed = Uint8Array.from(reply.sealed_session_blob);
-      let isOther = false;
+      let isRefused = false;
       await session
         .open(account, async () => {
           try {
             const time = BigInt(Math.floor(now() / 1000));
             return core.bridge_unlock_finish(key, account, sealed, time);
           } catch (error) {
-            // The account is part of the seal, so the module cannot say what was wrong. Both sides
-            // use the same clock and the right key, which leaves the account.
-            isOther = true;
+            // Damaged, expired, sealed to another key, or not of the account that the answer names.
+            isRefused = true;
             throw error;
           }
         })
         .catch((error) => {
-          if (!isOther) throw error;
+          if (!isRefused) throw error;
         });
-      return isOther ? "other-account" : "unlocked";
+      return isRefused ? "failed" : "unlocked";
     } finally {
       // Nothing is left of it after an answer. Without one, nobody may use it later.
       core.bridge_close(key);

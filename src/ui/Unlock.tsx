@@ -14,6 +14,7 @@ export interface UnlockProps {
 const DESKTOP_ERRORS = {
   denied: "desktop.unlockDenied",
   "other-account": "desktop.otherAccount",
+  failed: "desktop.failed",
   unavailable: "desktop.notRunning",
 } as const;
 

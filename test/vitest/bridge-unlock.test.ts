@@ -98,7 +98,7 @@ describe("bridge-unlock", () => {
     expect(reason).toBe("unlock");
     expect(await session.isLocked()).toBe(true);
     const sealed_session_blob = sealedTo(response_key);
-    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
+    connection.send({ "unlock/response": { request_id, account_id: "jane", sealed_session_blob } });
     expect(await outcome).toBe("unlocked");
     // The same key as in the desktop app.
     const handle = core.unlock_with_session_blob("jane", BLOB, 100n);
@@ -114,7 +114,11 @@ describe("bridge-unlock", () => {
     const denied = unlock();
     const first = await connection.next("unlock/request");
     connection.send({
-      "unlock/response": { request_id: first.request_id, sealed_session_blob: null },
+      "unlock/response": {
+        request_id: first.request_id,
+        account_id: null,
+        sealed_session_blob: null,
+      },
     });
     expect(await denied).toBe("denied");
 
@@ -122,7 +126,11 @@ describe("bridge-unlock", () => {
     const second = await connection.next("unlock/request");
     const blob = sealedTo(second.response_key, "john");
     connection.send({
-      "unlock/response": { request_id: second.request_id, sealed_session_blob: blob },
+      "unlock/response": {
+        request_id: second.request_id,
+        account_id: "john",
+        sealed_session_blob: blob,
+      },
     });
     expect(await other).toBe("other-account");
     expect(await session.isLocked()).toBe(true);
@@ -136,7 +144,9 @@ describe("bridge-unlock", () => {
     const [{ session, unlock }, connection] = await paired();
     let sealed_session_blob = [1];
     const answer = (request_id: string) =>
-      connection.send({ "unlock/response": { request_id, sealed_session_blob } });
+      connection.send({
+        "unlock/response": { request_id, account_id: "jane", sealed_session_blob },
+      });
     answer("made-up");
     const outcome = unlock();
     const { request_id, response_key } = await connection.next("unlock/request");
@@ -158,21 +168,28 @@ describe("bridge-unlock", () => {
     const denied = unlock();
     const first = await connection.next("unlock/request");
     connection.send({
-      "unlock/response": { request_id: first.request_id, sealed_session_blob: null },
+      "unlock/response": {
+        request_id: first.request_id,
+        account_id: null,
+        sealed_session_blob: null,
+      },
     });
     expect(await denied).toBe("denied");
     const changed = (sealed: number[]) => [...sealed.slice(0, -1), (sealed.at(-1) ?? 0) ^ 1];
     for (const answer of [
       () => sealedTo(first.response_key),
       () => [...BLOB],
+      (key: number[]) => sealedTo(key, "john"),
       (key: number[]) => changed(sealedTo(key)),
     ]) {
       const outcome = unlock();
       const { request_id, response_key } = await connection.next("unlock/request");
       expect(response_key).not.toEqual(first.response_key);
       const sealed_session_blob = answer(response_key);
-      connection.send({ "unlock/response": { request_id, sealed_session_blob } });
-      expect(await outcome).not.toBe("unlocked");
+      connection.send({
+        "unlock/response": { request_id, account_id: "jane", sealed_session_blob },
+      });
+      expect(await outcome).toBe("failed");
       expect(await session.isLocked()).toBe(true);
     }
   });
@@ -182,7 +199,9 @@ describe("bridge-unlock", () => {
     const start = vi.spyOn(watched, "bridge_unlock_start");
     const denied = unlock();
     const { request_id } = await connection.next("unlock/request");
-    connection.send({ "unlock/response": { request_id, sealed_session_blob: null } });
+    connection.send({
+      "unlock/response": { request_id, account_id: null, sealed_session_blob: null },
+    });
     expect(await denied).toBe("denied");
     const lost = unlock();
     await connection.next("unlock/request");
@@ -219,7 +238,7 @@ describe("bridge-unlock", () => {
     connection.hello();
     const { request_id, response_key } = await connection.next("unlock/request");
     const sealed_session_blob = sealedTo(response_key);
-    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
+    connection.send({ "unlock/response": { request_id, account_id: "jane", sealed_session_blob } });
     expect(await outcome).toBe("unlocked");
   });
 });

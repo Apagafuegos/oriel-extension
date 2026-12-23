@@ -194,6 +194,7 @@ export const MESSAGES = {
     CONTENT,
     object({
       requestId: reference,
+      hasGesture: v.boolean(),
       mediation: v.picklist(["optional", "conditional"]),
       options: creationOptions,
     }),
@@ -202,6 +203,7 @@ export const MESSAGES = {
     CONTENT,
     object({
       requestId: reference,
+      hasGesture: v.boolean(),
       mediation: v.picklist(["optional", "silent", "required", "conditional"]),
       options: requestOptions,
     }),
@@ -384,7 +386,7 @@ export interface DesktopView {
   readonly state: DesktopState;
 }
 /** `denied` if the user said no there, or did not answer. */
-export type DesktopUnlock = "unlocked" | "denied" | "other-account" | "unavailable";
+export type DesktopUnlock = "unlocked" | "denied" | "other-account" | "failed" | "unavailable";
 export type Settings = Required<Payload<"settings/update">>;
 /** Never holds a secret. */
 export interface ItemSummary {

@@ -95,7 +95,7 @@ function open() {
   const { handlers } = passkeys;
 
   /** A document, with what it is told. */
-  function connect(sender: Partial<ContentSender> = {}) {
+  function connect(sender: Partial<ContentSender> = {}, hasGesture = false) {
     const events: { type: string }[] = [];
     const gone: (() => void)[] = [];
     const port: ClientPort = {
@@ -120,7 +120,7 @@ function open() {
       cancel: (requestId = "w1") => handlers["webauthn/cancel"]({ requestId }, document),
       create: (more: Partial<Create> = {}, mediation: "optional" | "conditional" = "optional") =>
         handlers["webauthn/create"](
-          { requestId: "w1", mediation, options: { ...creation, ...more } },
+          { requestId: "w1", hasGesture, mediation, options: { ...creation, ...more } },
           document,
         ),
       get: (
@@ -131,6 +131,7 @@ function open() {
         handlers["webauthn/get"](
           {
             requestId,
+            hasGesture,
             mediation,
             options: { challenge: CHALLENGE, rpId: "shop.example", ...more },
           },
@@ -291,7 +292,7 @@ describe("webauthn: creating", () => {
     const second = connect().create({ excludeCredentials });
     (await prompt(3)).close();
     expect(await second).toEqual(DENIED);
-    const third = connect().create({ excludeCredentials });
+    const third = connect({}, true).create({ excludeCredentials });
     (await prompt(4)).useNative();
     expect(await third).toEqual(NATIVE);
     expect(await cache.queue()).toHaveLength(1);
@@ -434,6 +435,42 @@ describe("webauthn: the way back to the browser", () => {
     expect(() => window.allow()).toThrow("ConfirmationNeeded");
     window.close();
     expect(await second).toEqual(DENIED);
+  });
+
+  it("waits for a click before it asks again after a no", async () => {
+    const { connect, prompt, windows, state } = open();
+    const refuse = async (result: Promise<WebAuthnOutcome>, count: number) => {
+      (await prompt(count)).close();
+      expect(await result).toEqual(DENIED);
+    };
+    await refuse(connect().create(), 1);
+    // Another frame or a new document of the tab is no way around it.
+    expect(await connect().create()).toEqual(DENIED);
+    expect(await connect({ documentId: "next" }).create()).toEqual(DENIED);
+    expect(windows).toHaveLength(1);
+    // Other tabs and a user who tries again are not affected.
+    await refuse(connect({ tabId: 2 }).create(), 2);
+    await refuse(connect({}, true).create(), 3);
+    expect(await connect().create()).toEqual(DENIED);
+    // A no to unlocking counts as well.
+    isLocked = true;
+    state.unlocks = false;
+    expect(await connect({ tabId: 3 }).create()).toEqual(NATIVE);
+    expect(await connect({ tabId: 3 }).create()).toEqual(DENIED);
+    expect(state.unlockWindows).toBe(1);
+  });
+
+  it("does not take a withdrawn request for a no", async () => {
+    const { connect, prompt, windows } = open();
+    const page = connect();
+    const first = page.create();
+    await prompt();
+    page.cancel();
+    await first;
+    const second = connect().create();
+    (await prompt(2)).close();
+    expect(await second).toEqual(DENIED);
+    expect(windows).toHaveLength(2);
   });
 
   it("is taken when the vault stays locked or nobody is signed in", async () => {

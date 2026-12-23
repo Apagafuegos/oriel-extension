@@ -2,7 +2,7 @@
 
 Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-9 of `p4-browser-extension` design.md section 12. The Backend Master agreed to all nine. None was refused, so no fallback is in use.
 
-"Agreed" means the name, direction and semantics are fixed. "Provider state" is that of `pk-core` v0.2.0 on 2026-12-23 and `pk-server` `f5754d8` on 2026-12-21. Neither repository has tracker issues, so rows reference OpenSpec tasks. "CWB" is the change `complete-wasm-bindings`.
+"Agreed" means the name, direction and semantics are fixed. "Provider state" is that of `pk-core` v0.3.0 on 2026-12-23 and `pk-server` `f5754d8` on 2026-12-21. Neither repository has tracker issues, so rows reference OpenSpec tasks. "CWB" is the change `complete-wasm-bindings`.
 
 | #    | Provider                        | Agreed | Provider task      | Provider state                          | Unblocks   |
 | ---- | ------------------------------- | ------ | ------------------ | --------------------------------------- | ---------- |
@@ -13,12 +13,12 @@ Interfaces that `pk-extension` needs from other repositories: CR-1 to CR-9 of `p
 | CR-5 | `pk-ipc-proto`, `p7`            | Yes    | `p1` 4.3, `p7` 4.2 | Messages in v0.1.1, `p7` not started    | 8.5, 8.6   |
 | CR-6 | `pk-domain`, `@pk/core-wasm`    | Yes    | CWB 1.4            | Released in v0.1.1                      | 7.2        |
 | CR-7 | `pk-server`                     | Yes    | `p2` 3.2           | Implemented, not mounted yet, see below | 2.7        |
-| CR-8 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | None               | Released in v0.2.0                      | 8.4        |
-| CR-9 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | None               | Released in v0.2.0                      | 9.4        |
+| CR-8 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | None               | Released in v0.3.0                      | 8.4        |
+| CR-9 | `@pk/core-wasm`, `pk-ipc-proto` | Yes    | None               | Released in v0.3.0                      | 9.4        |
 
 ## Versions
 
-- `@pk/core-wasm`: v0.2.0, the file `pk-core-wasm-0.2.0.tgz` of the `pk-core` release, SHA-256 `7782c03ded5daa58431e217dea7ae4983c65b2ebaf50f952c50b1fc28328fb97`. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
+- `@pk/core-wasm`: v0.3.0, the file `pk-core-wasm-0.3.0.tgz` of the `pk-core` release, SHA-256 `5ea3620f0ed4d62823d98fdcf5a50be23af4c4951f91f26c1a0fcdfd7e13c708`. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/pk_wasm.d.ts` of the package; this document explains only what they do not say.
 - `pk-ipc-proto`: every message carries `v: u16`. This document describes `v = 1`. Fields are only added within a version.
 - `pk-server`: the path prefix `/api/v1` is the version.
 - Binary values cross the WASM boundary as `Uint8Array`. Unix times in seconds and milliseconds cross as `bigint`. Sessions, logins, identities and connections are numeric handles that are never reused.
@@ -96,7 +96,7 @@ bridge_close(handle): boolean
 - **Both sides allow only one handshake per pairing.** If it fails, only the user may start another. Every handshake gives an attacker in the middle one more guess at the words, which are only 30 bits.
 - Transport: native host `com.pk.bridge`. Each native message is `{ "v": 1, "data": "<base64>" }` with one handshake message or one sealed frame of at most 1 MB. Browsers accept at most 1 MB of JSON from a host, so a frame to the extension has to stay below about 780 KB. The host itself may only send `{ "v": 1, "error": "desktop-not-running" }`, which nobody has signed and which therefore only ends a connection.
 - Order: message 1 from the extension, message 2 from the desktop, message 3 from the extension, then sealed frames. While pairing, each side sends `bridge/hello` when its user has confirmed the words. Between paired sides, each sends it right after the handshake. Any other message before the hello, a second hello, or a message that only the extension may send closes the channel.
-- `unlock/request` carries `response_key`, the message of `bridge_unlock_start`, which is new for every request. `unlock/response` carries the session that the desktop has sealed to it with `seal_unlock_session` of `pk-ipc-proto`, or `null` if the user said no. Its `account_id` is the `user_id` of the server. The key works once, also if opening fails. The error does not say whether the account was a different one.
+- `unlock/request` carries `response_key`, the message of `bridge_unlock_start`, which is new for every request. `unlock/response` carries the session that the desktop has sealed to it with `seal_unlock_session` of `pk-ipc-proto`, or `null` if the user said no. `account_id` names the account of that session, or is `null` too. It is the `user_id` of the server, and lets the extension say that the desktop app has another account. Only the seal proves the account, so opening checks it again. The key works once, also if opening fails.
 - Messages: `bridge/hello`, `unlock/request`, `unlock/response`, `lock/broadcast`, `vault/changed`, `fill/open`, `agent/fill`, `agent/fill-result`. In JSON, the name is the only key of the object: `{ "lock/broadcast": { "reason": "idle" } }`.
 
 ## CR-4 Agent grant verification

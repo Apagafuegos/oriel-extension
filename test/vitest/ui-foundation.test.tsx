@@ -179,6 +179,7 @@ describe("ui-foundation: session", () => {
     for (const [next, text] of [
       ["denied", t("desktop.unlockDenied")],
       ["other-account", t("desktop.otherAccount")],
+      ["failed", t("desktop.failed")],
       ["unavailable", t("desktop.notRunning")],
     ] as const) {
       outcome = next;

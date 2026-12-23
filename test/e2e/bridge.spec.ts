@@ -19,7 +19,7 @@ test.describe("bridge", () => {
     expect(await statusOf(product)).toBe("locked");
     const approvedAt = Date.now();
     const sealed_session_blob = sealSession(response_key, USER, SESSION);
-    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
+    connection.send({ "unlock/response": { request_id, account_id: USER, sealed_session_blob } });
     await expect.poll(() => statusOf(product), { intervals: [20] }).toBe("unlocked");
     expect(Date.now() - approvedAt).toBeLessThan(1_000);
     await expect(popup.getByRole("button", { name: "Unlock with the desktop app" })).toBeHidden();

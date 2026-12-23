@@ -2,7 +2,7 @@
 
 Review of 2026-12-22 for task 9.4 of `p4-browser-extension`: the message boundary, the overlay, the WebAuthn bridge and agent fills. It was done by reading the code. The reviewer also wrote much of that code, so **an independent review before the first release is still worth having**.
 
-**Result: no high or medium finding is open.** S-1 and S-6 were fixed on 2026-12-23 with `pk-core` v0.2.0. The desktop app still has to keep its side of S-1: one handshake for each pairing that its user starts. `pnpm audit --prod` finds nothing.
+**Result: no finding is open.** S-1, S-6 and S-7 were fixed on 2026-12-23. The desktop app still has to keep its side of S-1: one handshake for each pairing that its user starts. `pnpm audit --prod` finds nothing.
 
 ## Findings
 
@@ -14,9 +14,9 @@ Review of 2026-12-22 for task 9.4 of `p4-browser-extension`: the message boundar
 | S-4 | Low      | Agent fill     | An agent could fill in a private window if the user has allowed the extension there. The audit entry would have told the server the host                                                                                                       | Fixed. Private windows are never a target                                                                                                |
 | S-5 | Low      | Agent fill     | The audit entry could name the host of a foreign frame, such as an advertisement, instead of the site                                                                                                                                          | Fixed                                                                                                                                    |
 | S-6 | Low      | Desktop bridge | The session in `unlock/response` is protected by the channel alone and not sealed to a key of its own                                                                                                                                          | Fixed. Every request has a key of its own, and the session is sealed to it (CR-8)                                                        |
-| S-7 | Low      | WebAuthn       | A page can ask for a passkey again right after the user said no, without a click. That opens one window after the other. It gains nothing else: each window is armed only after 500 ms and needs a real click                                  | Open. A pause after a refusal would end it                                                                                               |
+| S-7 | Low      | WebAuthn       | A page can ask for a passkey again right after the user said no, without a click. That opens one window after the other. It gains nothing else: each window is armed only after 500 ms and needs a real click                                  | Fixed. After a no, pages in that tab have to wait for a click or a key before they may ask again                                         |
 
-S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the fix. The handshake of S-1 and the sealed session of S-6 are tested against a mock desktop app that uses other cryptographic libraries (`test/mock-host/`). That nobody can vary the words is tested in `pk-core`.
+S-2 to S-5 have tests in `test/vitest/agent-fill.test.ts` that fail without the fix, and S-7 in `test/browser/webauthn.test.ts`. The handshake of S-1 and the sealed session of S-6 are tested against a mock desktop app that uses other cryptographic libraries (`test/mock-host/`). That nobody can vary the words is tested in `pk-core`.
 
 ## What was checked
 
