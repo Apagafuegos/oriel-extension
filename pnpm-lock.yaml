@@ -170,8 +170,8 @@ importers:
         specifier: file:vendor/pk-autofill-lexicon-0.1.0.tgz
         version: file:vendor/pk-autofill-lexicon-0.1.0.tgz
       '@pk/core-wasm':
-        specifier: file:vendor/pk-core-wasm-0.1.1.tgz
-        version: file:vendor/pk-core-wasm-0.1.1.tgz
+        specifier: file:vendor/pk-core-wasm-0.2.0.tgz
+        version: file:vendor/pk-core-wasm-0.2.0.tgz
       '@pk/design-tokens':
         specifier: file:vendor/pk-design-tokens-0.1.0.tgz
         version: file:vendor/pk-design-tokens-0.1.0.tgz
@@ -689,9 +689,9 @@ packages:
     resolution: {integrity: sha512-sKKVpuU/aA/1Z+Aip/gndC7tNhNWr6i31WqBpspmriuS+YKJnfQkboTg2VQVXeP0AJwmFur2RpfrjVVEuKZBvQ==, tarball: file:vendor/pk-autofill-lexicon-0.1.0.tgz}
     version: 0.1.0
 
-  '@pk/core-wasm@file:vendor/pk-core-wasm-0.1.1.tgz':
-    resolution: {integrity: sha512-Dj6cbLSV2y/H4pxfLvaNLLA3hJO+MjIWZQxCgIW7y6uSnfS9sZpQ7kM1HS0y2zdQrfMIhxYTkzZR8yquBhX9tA==, tarball: file:vendor/pk-core-wasm-0.1.1.tgz}
-    version: 0.1.1
+  '@pk/core-wasm@file:vendor/pk-core-wasm-0.2.0.tgz':
+    resolution: {integrity: sha512-/s8UGXqL6T15KTLYEFjunQRj+FuycX6FFdGqiXX96a3+n8NlY86wVl1l2lKkEIHHh+7E57FdA2+3cK6c2RdKow==, tarball: file:vendor/pk-core-wasm-0.2.0.tgz}
+    version: 0.2.0
     engines: {node: '>=24'}
 
   '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz':
@@ -3467,7 +3467,7 @@ snapshots:
 
   '@pk/autofill-lexicon@file:vendor/pk-autofill-lexicon-0.1.0.tgz': {}
 
-  '@pk/core-wasm@file:vendor/pk-core-wasm-0.1.1.tgz': {}
+  '@pk/core-wasm@file:vendor/pk-core-wasm-0.2.0.tgz': {}
 
   '@pk/design-tokens@file:vendor/pk-design-tokens-0.1.0.tgz': {}
 

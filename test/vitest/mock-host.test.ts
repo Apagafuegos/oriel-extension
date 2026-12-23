@@ -85,7 +85,7 @@ function collectRaw(output: Readable) {
 async function connect(desktop: Desktop, core: Core, identity: number) {
   const host = startHost(desktop.socketPath);
   const nextFrame = collect(host.output);
-  const first = core.bridge_handshake_start();
+  const first = core.bridge_handshake_start(identity);
   host.send(first.message);
   const second = await nextFrame();
   const third = core.bridge_handshake_finish(first.handle, identity, second, null);
@@ -197,7 +197,7 @@ it("mock-host disconnects an extension that is not paired", async () => {
   const nextFrame = collect(output);
 
   const identity = core.bridge_identity_create();
-  const first = core.bridge_handshake_start();
+  const first = core.bridge_handshake_start(identity);
   send(first.message);
   const second = await nextFrame();
   const third = core.bridge_handshake_finish(first.handle, identity, second, null);

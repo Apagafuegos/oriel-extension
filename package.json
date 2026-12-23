@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@pk/autofill-lexicon": "file:vendor/pk-autofill-lexicon-0.1.0.tgz",
-    "@pk/core-wasm": "file:vendor/pk-core-wasm-0.1.1.tgz",
+    "@pk/core-wasm": "file:vendor/pk-core-wasm-0.2.0.tgz",
     "@pk/design-tokens": "file:vendor/pk-design-tokens-0.1.0.tgz",
     "@pk/i18n": "file:vendor/pk-i18n-0.1.0.tgz",
     "@pk/icons": "file:vendor/pk-icons-0.1.0.tgz",

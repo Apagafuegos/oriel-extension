@@ -13,7 +13,7 @@ import { test as base, expect } from "./test.ts";
 // so this is also how everything works offline.
 
 export const PASSWORD = "correct horse";
-const USER = "8f3b8f0e-6a55-4d0b-9f0e-1f2a3b4c5d6e";
+export const USER = "8f3b8f0e-6a55-4d0b-9f0e-1f2a3b4c5d6e";
 const EMAIL = "jane@pk.test";
 const DEVICE = "0d7f6f3a-3f5e-4e39-8a47-5b1d3a0c9e21";
 

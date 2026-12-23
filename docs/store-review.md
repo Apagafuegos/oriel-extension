@@ -81,4 +81,4 @@ If AMO wants `authenticationInfo`, only the manifest and the installation prompt
 - [ ] Publish a privacy policy, which all three stores want.
 - [ ] Make screenshots.
 - [ ] `clipboardRead`: no view asks for it yet, so it has no effect. Add the question to the settings, or remove the permission.
-- [ ] Fix S-1 in `security-review.md`.
+- [x] Fix S-1 in `security-review.md`.

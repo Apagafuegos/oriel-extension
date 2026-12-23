@@ -17,7 +17,6 @@ export async function loadPasswordCore(): Promise<Core> {
   const file = new URL(import.meta.resolve("@pk/core-wasm/pk_wasm_bg.wasm"));
   initSync({ module: readFileSync(file) });
   // Both would count from 1, and a handle in the wrong copy would seem to work.
-  for (let count = 0; count < 1_000; count++)
-    copy.bridge_close(copy.bridge_handshake_start().handle);
+  for (let count = 0; count < 1_000; count++) copy.bridge_close(copy.bridge_unlock_start().handle);
   return copy;
 }

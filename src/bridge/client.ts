@@ -28,6 +28,7 @@ type BridgeCore = Pick<
   | ("bridge_handshake_start" | "bridge_handshake_finish" | "bridge_close")
   | ("bridge_fingerprint" | "bridge_peer_identity")
   | ("bridge_seal" | "bridge_open" | "bridge_encode" | "bridge_decode")
+  | ("bridge_unlock_start" | "bridge_unlock_finish")
 >;
 
 export interface BridgeOptions {
@@ -177,7 +178,7 @@ export function createBridge(options: BridgeOptions) {
       }
       if (!isPairing && pairing === null) return end(null);
       identity ??= core.bridge_identity_create();
-      const first = core.bridge_handshake_start();
+      const first = core.bridge_handshake_start(identity);
       const port = connect({
         onMessage: (message) => receive(message),
         onClose: (reason) => {
@@ -209,7 +210,12 @@ export function createBridge(options: BridgeOptions) {
   return {
     state: () => state,
     isPaired: pairings.isPaired,
-    /** Starts a pairing. The words follow in the state. An earlier pairing stays until the end. */
+    /**
+     * Starts a pairing. The words follow in the state. An earlier pairing stays until the end.
+     *
+     * Only the user may cause this, and nothing here tries again after a failure: every handshake
+     * gives an attacker in the middle one more guess at the words.
+     */
     pair: () => open(true),
     /** The user says that both applications show the same words. */
     async confirm(): Promise<void> {

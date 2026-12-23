@@ -219,6 +219,8 @@ describe("bridge trust", () => {
       // Nobody listens to a channel that has ended.
       listeners?.onMessage({ v: 1, error: "desktop-not-running" });
       expect(bridge.state()).toEqual({ status: "off", problem: "failed" });
+      // Only the user may start another handshake.
+      expect(sent).toHaveLength(1);
     }
   });
 });

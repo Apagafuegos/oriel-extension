@@ -107,22 +107,27 @@ export function createDesktop(options: DesktopOptions) {
   async function unlock(): Promise<DesktopUnlock> {
     const account = await accountId();
     if (account === null || !(await isAllowed()) || !(await bridge.connect())) return "unavailable";
+    const core = await loadCore();
     // Several views may ask at the same time, but the user should answer only once.
     if (waiting.size > 0) return "denied";
-    const id = crypto.randomUUID();
-    const reply = await request(id, { "unlock/request": { request_id: id, reason: "unlock" } });
-    if (reply === null) return bridge.state().status === "connected" ? "denied" : "unavailable";
-    if (reply.sealed_session_blob === null) return "denied";
-    const blob = Uint8Array.from(reply.sealed_session_blob);
+    const { handle: key, message: responseKey } = core.bridge_unlock_start();
     try {
+      const id = crypto.randomUUID();
+      const reply = await request(id, {
+        "unlock/request": { request_id: id, reason: "unlock", response_key: [...responseKey] },
+      });
+      if (reply === null) return bridge.state().status === "connected" ? "denied" : "unavailable";
+      if (reply.sealed_session_blob === null) return "denied";
+      const sealed = Uint8Array.from(reply.sealed_session_blob);
       let isOther = false;
       await session
-        .open(account, async (core) => {
+        .open(account, async () => {
           try {
-            return core.unlock_with_session_blob(account, blob, BigInt(Math.floor(now() / 1000)));
+            const time = BigInt(Math.floor(now() / 1000));
+            return core.bridge_unlock_finish(key, account, sealed, time);
           } catch (error) {
-            // The module compares the account that is inside. It refuses an expired session too,
-            // but both sides use the same clock.
+            // The account is part of the seal, so the module cannot say what was wrong. Both sides
+            // use the same clock and the right key, which leaves the account.
             isOther = true;
             throw error;
           }
@@ -132,7 +137,8 @@ export function createDesktop(options: DesktopOptions) {
         });
       return isOther ? "other-account" : "unlocked";
     } finally {
-      blob.fill(0);
+      // Nothing is left of it after an answer. Without one, nobody may use it later.
+      core.bridge_close(key);
     }
   }
 

@@ -4,6 +4,7 @@ import type { DesktopView } from "@/src/protocol/messages.ts";
 import type { Core } from "@/src/vault/core.ts";
 import { createSession, type Session } from "@/src/vault/session.ts";
 import { type Connection, type Desktop, startDesktop } from "../mock-host/scenarios.ts";
+import { sealSession } from "../mock-host/unlock.ts";
 import { memoryArea } from "./support/background.ts";
 import { loadCore } from "./support/core.ts";
 import { closeAll, connectTo, createDevice } from "./support/desktop.ts";
@@ -11,13 +12,19 @@ import { sessionBlob } from "./support/session-blob.ts";
 
 const KEY = new Uint8Array(32).fill(7);
 const RECORD = ["jane", "a", "item"] as const;
-const BLOB = [...sessionBlob("jane", KEY)];
+const BLOB = sessionBlob("jane", KEY);
+/** The answer of the desktop app to the key of a request. */
+const sealedTo = (key: number[], account = "jane") =>
+  sealSession(key, account, sessionBlob(account, KEY));
 const LOCK = { "lock/broadcast": { reason: "sleep" } };
 
 let core: Core;
+/** What the extension calls. A test can watch it. */
+let watched: Core;
 let desktop: Desktop;
 beforeEach(async () => {
   core = await loadCore();
+  watched = { ...core };
   desktop = await startDesktop();
 });
 afterEach(async () => {
@@ -37,7 +44,13 @@ function createExtension() {
     onLocked: () => bridge.locked("extension"),
   });
   const bridge = createDesktop({
-    ...{ loadCore, session, pairings: device.pairings, version: "1.0", now: () => Date.now() },
+    ...{
+      session,
+      loadCore: async () => watched,
+      pairings: device.pairings,
+      version: "1.0",
+      now: () => Date.now(),
+    },
     connect: connectTo(desktop.socketPath),
     accountId: async () => state.account,
     isAllowed: async () => state.isAllowed,
@@ -51,9 +64,7 @@ function createExtension() {
   const unlock = () => handlers["desktop/unlock"]();
   /** Opens the vault without the desktop app. */
   const openHere = () =>
-    session.open("jane", async (it) =>
-      it.unlock_with_session_blob("jane", new Uint8Array(BLOB), 100n),
-    );
+    session.open("jane", async (it) => it.unlock_with_session_blob("jane", BLOB, 100n));
   return { state, views, errors, opened, session, bridge, handlers, unlock, openHere };
 }
 type Extension = ReturnType<typeof createExtension>;
@@ -83,13 +94,14 @@ describe("bridge-unlock", () => {
   it("opens the vault with the session of the desktop app", async () => {
     const [{ session, unlock, errors }, connection] = await paired();
     const outcome = unlock();
-    const { request_id, reason } = await connection.next("unlock/request");
+    const { request_id, reason, response_key } = await connection.next("unlock/request");
     expect(reason).toBe("unlock");
     expect(await session.isLocked()).toBe(true);
-    connection.send({ "unlock/response": { request_id, sealed_session_blob: BLOB } });
+    const sealed_session_blob = sealedTo(response_key);
+    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
     expect(await outcome).toBe("unlocked");
     // The same key as in the desktop app.
-    const handle = core.unlock_with_session_blob("jane", new Uint8Array(BLOB), 100n);
+    const handle = core.unlock_with_session_blob("jane", BLOB, 100n);
     const sealed = core.encrypt_item(handle, "text", ...RECORD);
     const opened = session.run((it, own) => it.decrypt_text(own, sealed, ...RECORD));
     expect(await opened).toBe("text");
@@ -108,7 +120,7 @@ describe("bridge-unlock", () => {
 
     const other = unlock();
     const second = await connection.next("unlock/request");
-    const blob = [...sessionBlob("john", KEY)];
+    const blob = sealedTo(second.response_key, "john");
     connection.send({
       "unlock/response": { request_id: second.request_id, sealed_session_blob: blob },
     });
@@ -122,11 +134,13 @@ describe("bridge-unlock", () => {
 
   it("ignores a session that nobody asked for, an old one, and a second one", async () => {
     const [{ session, unlock }, connection] = await paired();
+    let sealed_session_blob = [1];
     const answer = (request_id: string) =>
-      connection.send({ "unlock/response": { request_id, sealed_session_blob: BLOB } });
+      connection.send({ "unlock/response": { request_id, sealed_session_blob } });
     answer("made-up");
     const outcome = unlock();
-    const { request_id } = await connection.next("unlock/request");
+    const { request_id, response_key } = await connection.next("unlock/request");
+    sealed_session_blob = sealedTo(response_key);
     answer("made-up");
     // While one question is open, there is no second one.
     expect(await unlock()).toBe("denied");
@@ -137,6 +151,45 @@ describe("bridge-unlock", () => {
     answer(request_id);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await session.isLocked()).toBe(true);
+  });
+
+  it("takes only a session that is sealed to the key of this request", async () => {
+    const [{ session, unlock }, connection] = await paired();
+    const denied = unlock();
+    const first = await connection.next("unlock/request");
+    connection.send({
+      "unlock/response": { request_id: first.request_id, sealed_session_blob: null },
+    });
+    expect(await denied).toBe("denied");
+    const changed = (sealed: number[]) => [...sealed.slice(0, -1), (sealed.at(-1) ?? 0) ^ 1];
+    for (const answer of [
+      () => sealedTo(first.response_key),
+      () => [...BLOB],
+      (key: number[]) => changed(sealedTo(key)),
+    ]) {
+      const outcome = unlock();
+      const { request_id, response_key } = await connection.next("unlock/request");
+      expect(response_key).not.toEqual(first.response_key);
+      const sealed_session_blob = answer(response_key);
+      connection.send({ "unlock/response": { request_id, sealed_session_blob } });
+      expect(await outcome).not.toBe("unlocked");
+      expect(await session.isLocked()).toBe(true);
+    }
+  });
+
+  it("keeps no key of a request, however it ends", async () => {
+    const [{ unlock }, connection] = await paired();
+    const start = vi.spyOn(watched, "bridge_unlock_start");
+    const denied = unlock();
+    const { request_id } = await connection.next("unlock/request");
+    connection.send({ "unlock/response": { request_id, sealed_session_blob: null } });
+    expect(await denied).toBe("denied");
+    const lost = unlock();
+    await connection.next("unlock/request");
+    connection.close();
+    expect(await lost).toBe("unavailable");
+    expect(start).toHaveBeenCalledTimes(2);
+    for (const { value } of start.mock.results) expect(core.bridge_close(value.handle)).toBe(false);
   });
 
   it("gives up when the connection ends, or was never possible", async () => {
@@ -164,8 +217,9 @@ describe("bridge-unlock", () => {
     const outcome = unlock();
     const connection = await desktop.connection();
     connection.hello();
-    const { request_id } = await connection.next("unlock/request");
-    connection.send({ "unlock/response": { request_id, sealed_session_blob: BLOB } });
+    const { request_id, response_key } = await connection.next("unlock/request");
+    const sealed_session_blob = sealedTo(response_key);
+    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
     expect(await outcome).toBe("unlocked");
   });
 });

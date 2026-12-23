@@ -1,5 +1,6 @@
+import { sealSession } from "../mock-host/unlock.ts";
 import { pair, test } from "./support/desktop.ts";
-import { test as base, expect, type Product, SESSION } from "./support/product.ts";
+import { test as base, expect, type Product, SESSION, USER } from "./support/product.ts";
 
 const statusOf = async (product: Product) => (await product.send("session/state", {})).status;
 
@@ -14,10 +15,11 @@ test.describe("bridge", () => {
     const popup = await context.newPage();
     await popup.goto(`${product.baseUrl}popup.html`);
     await popup.getByRole("button", { name: "Unlock with the desktop app" }).click();
-    const { request_id } = await connection.next("unlock/request");
+    const { request_id, response_key } = await connection.next("unlock/request");
     expect(await statusOf(product)).toBe("locked");
     const approvedAt = Date.now();
-    connection.send({ "unlock/response": { request_id, sealed_session_blob: [...SESSION] } });
+    const sealed_session_blob = sealSession(response_key, USER, SESSION);
+    connection.send({ "unlock/response": { request_id, sealed_session_blob } });
     await expect.poll(() => statusOf(product), { intervals: [20] }).toBe("unlocked");
     expect(Date.now() - approvedAt).toBeLessThan(1_000);
     await expect(popup.getByRole("button", { name: "Unlock with the desktop app" })).toBeHidden();

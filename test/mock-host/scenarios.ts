@@ -234,6 +234,7 @@ export const attacks: Record<
   // Not base64 at all.
   garbage: (it) => it.sendRaw({ v: 1, data: "!!" }),
   // A message that only an extension may send.
-  unknown: (it) => it.send({ "unlock/request": { request_id: "x", reason: "x" } }),
+  unknown: (it) =>
+    it.send({ "unlock/request": { request_id: "x", reason: "x", response_key: [] } }),
   secondHello: (it) => it.hello(),
 };

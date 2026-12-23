@@ -12,7 +12,7 @@ const incoming = {
   "bridge/hello": v.strictObject({ client_name: text, client_version: text }),
   "unlock/response": v.strictObject({
     request_id: text,
-    /** Missing if the user said no. */
+    /** Sealed to the key of the request. Missing if the user said no. */
     sealed_session_blob: v.nullable(bytes),
   }),
   "lock/broadcast": v.strictObject({ reason: text }),
@@ -55,7 +55,14 @@ export type AgentFillResult =
 /** What the extension sends, as the module takes it. */
 export type ToDesktop =
   | { "bridge/hello": { client_name: string; client_version: string } }
-  | { "unlock/request": { request_id: string; reason: string } }
+  | {
+      "unlock/request": {
+        request_id: string;
+        reason: string;
+        /** A public key that is new for every request. The session comes back sealed to it. */
+        response_key: readonly number[];
+      };
+    }
   | { "lock/broadcast": { reason: string } }
   | { "agent/fill-result": AgentFillResult };
 
