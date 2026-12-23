@@ -693,7 +693,7 @@ packages:
     version: 1.0.0
 
   '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.5.0.tgz':
-    resolution: {integrity: sha512-okLPDlz4pFGBzhRZJHgVbZ40CZSPPlunWXrshx+J/dvzKu2DoDBSVVQNJrGZzHeitBoCTbLE77MMRAeTc1jyWg==, tarball: file:vendor/oriel-core-wasm-0.5.0.tgz}
+    resolution: {integrity: sha512-ZIbT+7rcnDdCqiPQ1AmAR8yMqV+Dmhn/6eFxF+pYPz+fFriZVCO2Ii2p+G+YOffWhG6sey38YeZSP5AvKqWzLw==, tarball: file:vendor/oriel-core-wasm-0.5.0.tgz}
     version: 0.5.0
     engines: {node: '>=24'}
 
