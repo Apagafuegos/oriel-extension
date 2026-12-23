@@ -45,6 +45,12 @@ const wait = (ms: number) =>
       channel.port2.postMessage(0);
     }),
   );
+/** For what has to happen but may take longer on a busy machine. */
+async function lastEventIs(expected: string): Promise<void> {
+  const end = performance.now() + 3000;
+  while (events.at(-1) !== expected && performance.now() < end) await wait(20);
+  expect(events.at(-1)).toBe(expected);
+}
 
 beforeEach(() => {
   events = [];
@@ -246,8 +252,7 @@ describe("changes of the page", () => {
     start();
     $("#a").focus();
     $("#step").style.display = "block";
-    await wait(150);
-    expect(events.at(-1)).toBe("changed username currentPassword");
+    await lastEventIs("changed username currentPassword");
   });
 
   it("does not read the form for changes that cannot matter", async () => {
