@@ -26,6 +26,13 @@ export const requestFullAccess = () => browser.permissions.request({ origins: SI
 /** For the native host of the desktop app. */
 export const requestNative = () =>
   browser.permissions.request({ permissions: ["nativeMessaging"] });
+const CLIPBOARD = { permissions: ["clipboardRead" as const] };
+/** For clearing the clipboard only while it still holds what was copied here. */
+export const clipboardAccess = {
+  isAllowed: () => browser.permissions.contains(CLIPBOARD),
+  request: () => browser.permissions.request(CLIPBOARD),
+  drop: () => browser.permissions.remove(CLIPBOARD),
+};
 export const requestServer = (origin: string) =>
   browser.permissions.request({ origins: [serverPattern(origin)] });
 /**

@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Limpar a área de transferência após",
+    "settings.keepClipboard": "Manter o que copiei em outro lugar",
     "settings.seconds": "{count} s",
     "settings.never": "Nunca",
     "settings.lockWithDesktop": "Bloquear junto com o aplicativo para desktop",

@@ -131,6 +131,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Borrar el portapapeles tras",
+    "settings.keepClipboard": "Conservar lo que haya copiado en otro sitio",
     "settings.seconds": "{count} s",
     "settings.never": "Nunca",
     "settings.lockWithDesktop": "Bloquear junto con la aplicación de escritorio",

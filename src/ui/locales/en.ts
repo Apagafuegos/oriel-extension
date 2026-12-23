@@ -133,6 +133,7 @@ export default {
     "settings.minutes": "{count} min",
     "settings.hours": "{count} h",
     "settings.clipboard": "Clear the clipboard after",
+    "settings.keepClipboard": "Keep what I copied elsewhere",
     "settings.seconds": "{count} s",
     "settings.never": "Never",
     "settings.lockWithDesktop": "Lock together with the desktop app",

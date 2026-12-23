@@ -41,7 +41,8 @@ export interface Classification {
   readonly signals: readonly Signal[];
 }
 
-const TEXT_SOURCES = ["label", "ariaLabel", "placeholder", "name", "id", "nearbyText"] as const;
+/** What a field says about itself. The text around it is weaker, and may be about something else. */
+const OWN_TEXTS = ["label", "ariaLabel", "placeholder", "name", "id"] as const;
 const SOURCE_GROUPS = [
   { sources: ["label"], weight: "labelStrong" },
   { sources: ["ariaLabel", "placeholder"], weight: "ariaLabelOrPlaceholderStrong" },
@@ -180,9 +181,7 @@ export function createClassifier({ keywords, scoring, vetoRules }: Lexicon): Cla
   }
 
   function classify(input: FieldInput): Classification {
-    const own = TEXT_SOURCES.filter((source) => source !== "nearbyText").flatMap((source) =>
-      meaningsIn(input[source]),
-    );
+    const own = OWN_TEXTS.flatMap((source) => meaningsIn(input[source]));
     const explicit = autocompleteKind(input.autocomplete);
     const submitAction = actionIn(input.form?.submit);
     // "Continue" says nothing about the form, so its description may.

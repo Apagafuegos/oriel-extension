@@ -18,7 +18,7 @@ import { SignIn } from "@/src/ui/onboarding/SignIn.tsx";
 import { Agents } from "@/src/ui/settings/Agents.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
 import { Desktop } from "@/src/ui/settings/Desktop.tsx";
-import { Security } from "@/src/ui/settings/Security.tsx";
+import { type ClipboardAccess, Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
 import { Unlock } from "@/src/ui/Unlock.tsx";
 
@@ -29,6 +29,8 @@ export interface Access {
   dropFull(server: string | undefined): Promise<void>;
   /** Missing where the desktop app cannot be reached, which is Safari. */
   requestNative?(): Promise<boolean>;
+  /** Missing in Safari too. */
+  readonly clipboard?: ClipboardAccess;
 }
 export interface AppProps {
   readonly client: Client;
@@ -158,7 +160,11 @@ export function App(props: AppProps): JSX.Element {
             <Show when={settings()}>
               {(it) => (
                 <>
-                  <Security settings={it()} onChange={(change) => void update(change)} />
+                  <Security
+                    settings={it()}
+                    onChange={(change) => void update(change)}
+                    clipboardAccess={access.clipboard}
+                  />
                   <Autofill
                     settings={it()}
                     onChange={(change) => void update(change)}

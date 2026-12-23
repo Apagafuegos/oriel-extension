@@ -1,4 +1,4 @@
-import { createUniqueId, type JSX } from "solid-js";
+import { createSignal, createUniqueId, type JSX, onMount, Show } from "solid-js";
 import type { Payload, Settings } from "@/src/protocol/messages.ts";
 import { Checkbox, Select } from "../controls.tsx";
 import { t } from "../i18n.ts";
@@ -9,6 +9,14 @@ import { t } from "../i18n.ts";
 export interface SettingsSectionProps {
   readonly settings: Settings;
   readonly onChange: (change: Payload<"settings/update">) => void;
+}
+
+/** Whether the extension may read the clipboard. Only the browser knows, and the user decides there. */
+export interface ClipboardAccess {
+  isAllowed(): Promise<boolean>;
+  /** Has to run directly in the click, before anything is awaited. */
+  request(): Promise<boolean>;
+  drop(): Promise<boolean>;
 }
 
 /** What the user may pick. Locking has no "never". */
@@ -29,7 +37,36 @@ const lockText = (minutes: number): string =>
 const clipboardText = (seconds: number): string =>
   seconds === 0 ? t("settings.never") : t("settings.seconds", { count: seconds });
 
-export function Security(props: SettingsSectionProps): JSX.Element {
+/**
+ * Reading shows whether the clipboard still holds the secret. Without it, clearing removes whatever
+ * is there.
+ */
+function KeepClipboard(props: {
+  readonly access: ClipboardAccess;
+  readonly disabled: boolean;
+}): JSX.Element {
+  // Also reports a value that stays the same, or a refusal would leave the box checked.
+  const [isAllowed, setAllowed] = createSignal(false, { equals: false });
+  const show = () => props.access.isAllowed().then(setAllowed);
+  onMount(() => void show());
+  return (
+    <Checkbox
+      label={t("settings.keepClipboard")}
+      checked={isAllowed()}
+      disabled={props.disabled}
+      onChange={(checked) =>
+        void (checked ? props.access.request() : props.access.drop()).then(show, show)
+      }
+    />
+  );
+}
+
+export interface SecurityProps extends SettingsSectionProps {
+  /** Missing in Safari, which cannot read the clipboard. */
+  readonly clipboardAccess?: ClipboardAccess | undefined;
+}
+
+export function Security(props: SecurityProps): JSX.Element {
   const headingId = createUniqueId();
   const optionsOf = (
     defaults: readonly number[],
@@ -55,6 +92,11 @@ export function Security(props: SettingsSectionProps): JSX.Element {
         options={optionsOf(CLIPBOARD_SECONDS, props.settings.clipboardClearSeconds, clipboardText)}
         onChange={(value) => props.onChange({ clipboardClearSeconds: Number(value) })}
       />
+      <Show when={props.clipboardAccess}>
+        {(access) => (
+          <KeepClipboard access={access()} disabled={props.settings.clipboardClearSeconds === 0} />
+        )}
+      </Show>
       <Checkbox
         label={t("settings.lockWithDesktop")}
         checked={props.settings.lockWithDesktop}

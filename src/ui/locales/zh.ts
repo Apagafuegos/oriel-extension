@@ -129,6 +129,7 @@ export default {
     "settings.minutes": "{count} 分钟",
     "settings.hours": "{count} 小时",
     "settings.clipboard": "清除剪贴板的时间",
+    "settings.keepClipboard": "保留我在别处复制的内容",
     "settings.seconds": "{count} 秒",
     "settings.never": "永不",
     "settings.lockWithDesktop": "与桌面应用一起锁定",

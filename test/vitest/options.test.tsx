@@ -167,6 +167,47 @@ describe("options: the settings sections", () => {
     ]);
   });
 
+  it("asks the browser before it keeps what was copied elsewhere", async () => {
+    let allowed = false;
+    let answer = false;
+    const access = {
+      isAllowed: async () => allowed,
+      request: async () => {
+        allowed = answer;
+        return answer;
+      },
+      drop: async () => {
+        allowed = false;
+        return true;
+      },
+    };
+    const host = mount(() => (
+      <Security settings={SETTINGS} onChange={() => {}} clipboardAccess={access} />
+    ));
+    const box = fieldOf<HTMLInputElement>(host, t("settings.keepClipboard"));
+    await expectAccessible(host);
+    box.click();
+    // The user has refused.
+    await expect.poll(() => box.checked).toBe(false);
+    answer = true;
+    box.click();
+    await expect.poll(() => allowed && box.checked).toBe(true);
+    box.click();
+    await expect.poll(() => allowed || box.checked).toBe(false);
+
+    unmount();
+    const never = { ...SETTINGS, clipboardClearSeconds: 0 };
+    const neverHost = mount(() => (
+      <Security settings={never} onChange={() => {}} clipboardAccess={access} />
+    ));
+    expect(fieldOf<HTMLInputElement>(neverHost, t("settings.keepClipboard")).disabled).toBe(true);
+
+    unmount();
+    // Safari cannot read the clipboard.
+    const safariHost = mount(() => <Security settings={SETTINGS} onChange={() => {}} />);
+    expect(safariHost.textContent).not.toContain(t("settings.keepClipboard"));
+  });
+
   it("offers the access button of the mode and runs it during the click", () => {
     let allowed = 0;
     let dropped = 0;
