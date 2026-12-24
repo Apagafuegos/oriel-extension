@@ -10,25 +10,76 @@ permissions:
 
 jobs:
   check:
-    name: Lint, test & build
+    name: Lint & accuracy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          browsers: chromium
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm corpus:check --allow-incomplete
-      - run: pnpm exec playwright install --with-deps chromium firefox
-      - run: pnpm test
-      - run: pnpm test:e2e
       # Reports the accuracy. Only a field that must stay empty but was classified fails the job.
       - run: pnpm corpus:score
       - run: pnpm corpus:score --holdout
+      # Measures time, so nothing else runs beside it.
+      - run: pnpm test:e2e --project alone --no-deps
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium firefox
+      # In one piece. Some of these tests measure time, and in two halves one went over its limit.
+      - run: pnpm test
+
+  # Playwright divides tests by their number and not by their time, so slow ones are divided on their
+  # own. Tests with the whole product also need more of the machine, so only two run at once.
+  e2e:
+    name: E2E ${{ matrix.name }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: clickjacking, shard: 1/5 }
+          - { name: clickjacking, shard: 2/5 }
+          - { name: clickjacking, shard: 3/5 }
+          - { name: clickjacking, shard: 4/5 }
+          - { name: clickjacking, shard: 5/5 }
+          - { name: product, shard: 1/2 }
+          - { name: product, shard: 2/2 }
+          - { name: others, shard: 1/3 }
+          - { name: others, shard: 2/3 }
+          - { name: others, shard: 3/3 }
+    env:
+      CLICKJACKING: clickjacking\.spec
+      PRODUCT: (agent-fill|bridge|open-and-fill|popup-list|product|reprompt|sidepanel|webauthn-conditional|webauthn-fixtures)\.spec
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium firefox
+      - run: |
+          case ${{ matrix.name }} in
+            clickjacking) tests=(--grep "$CLICKJACKING") ;;
+            product) tests=(--grep "$PRODUCT" --workers 2) ;;
+            others) tests=(--grep-invert "$CLICKJACKING|$PRODUCT") ;;
+          esac
+          pnpm test:e2e --project all --shard ${{ matrix.shard }} "${tests[@]}"
+
+  package:
+    name: Build & Firefox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          browsers: firefox
       - run: pnpm release:dry-run
       - run: pnpm test:e2e:firefox
       - run: pnpm size
