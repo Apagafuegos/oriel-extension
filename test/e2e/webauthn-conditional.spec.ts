@@ -30,6 +30,14 @@ const ended = async (page: Page): Promise<string> => {
   return page.evaluate<string>("window.call");
 };
 
+const sessionKeys = (page: Page) =>
+  page.evaluate(async () => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { storage: { session: { get(): Promise<object> } } };
+    };
+    return Object.keys(await chrome.storage.session.get());
+  });
+
 /** The window that asks the user. */
 const question = (context: BrowserContext) =>
   until(
@@ -168,6 +176,8 @@ test.describe("conditional", () => {
     await page.bringToFront();
     await choose(page, "[name=pass]", ["My shop"]);
     await expect(page.locator("[name=pass]")).toHaveValue("canary-password");
+    // The page shows the password a moment before the background has noted which login it was.
+    await expect.poll(() => sessionKeys(product.page)).toContain("filled");
 
     await start(page, `create({ mediation: "conditional" })`);
     expect(await ended(page)).toHaveLength(43);
