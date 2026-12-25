@@ -6,6 +6,7 @@ import { build } from "wxt";
 import type { MessageType, Payload, Reply, ReplyPayload } from "../../../src/protocol/messages.ts";
 import { REPO_ROOT } from "../../corpus/load.ts";
 import { loadCore } from "../../vitest/support/core.ts";
+import { withOwnTypes } from "../../vitest/support/own-types.ts";
 import { sessionBlob } from "../../vitest/support/session-blob.ts";
 import { test as base, expect } from "./test.ts";
 
@@ -121,7 +122,7 @@ export const test = base.extend<{ product: Product }>({
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
     async ({}, use) => {
       const outDir = await mkdtemp(join(tmpdir(), "oriel-e2e-product-"));
-      await build({ root: REPO_ROOT, browser: "chrome", outDir, logger: SILENT });
+      await build({ root: REPO_ROOT, browser: "chrome", logger: SILENT, ...withOwnTypes(outDir) });
       await use(join(outDir, "chrome-mv3"));
       await rm(outDir, { recursive: true, force: true });
     },
