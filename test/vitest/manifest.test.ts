@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "wxt";
 import { manifest, TARGETS, type Target } from "../../build/manifest.ts";
+import { withOwnTypes } from "./support/own-types.ts";
 
 interface Build {
   manifest: { permissions: string[] };
@@ -17,7 +18,7 @@ let outDir: string;
 beforeAll(async () => {
   outDir = await mkdtemp(join(tmpdir(), "oriel-manifest-"));
   for (const browser of TARGETS) {
-    await build({ browser, outDir, mode: "production", logger: silent });
+    await build({ browser, mode: "production", logger: silent, ...withOwnTypes(outDir) });
     const root = join(outDir, `${browser}-mv3`);
     builds[browser] = {
       manifest: JSON.parse(await readFile(join(root, "manifest.json"), "utf8")),
