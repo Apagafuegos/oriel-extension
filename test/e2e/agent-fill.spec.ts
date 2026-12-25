@@ -175,6 +175,35 @@ test.describe("agent-fill", () => {
     await expect(page.getByLabel("Password")).toHaveValue("");
   });
 
+  test("fills nothing when the page shows the notice only for a moment", async ({
+    product,
+    desktop,
+    options,
+    pages,
+    page,
+    url,
+  }) => {
+    // The page looks harmless until the notice is there, and leaves the form in view.
+    const cover = `<div popover="manual" id="cover" style="inset:0 0 auto auto;margin:0;
+      width:420px;height:200px"></div><script>
+      const isUp = () => [...document.documentElement.children]
+        .some((it) => it.localName.startsWith("oriel-") && it.matches(":popover-open"));
+      const wait = setInterval(() => {
+        if (!isUp()) return;
+        clearInterval(wait);
+        setTimeout(() => cover.showPopover(), 100);
+      }, 5)</script>`;
+    pages.set("shop.pk.test/login", STAYS + cover);
+    const agent = await start(
+      { desktop, options, product },
+      { page, address: url("shop.pk.test", "/login") },
+    );
+    await agent.ask();
+    await page.waitForTimeout(4_000);
+    expect(await agent.answer()).toEqual({ Err: { code: "NoticeBlocked" } });
+    expect(await page.evaluate("window.sent")).toBeUndefined();
+  });
+
   test("stops all agents when the user says so in the notice", async ({
     product,
     desktop,

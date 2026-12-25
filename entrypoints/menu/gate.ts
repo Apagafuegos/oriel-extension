@@ -70,6 +70,19 @@ export function isInView(target: Element): Promise<boolean> {
   });
 }
 
+/**
+ * Resolves once an element was in view for `ARM_MS` without a break. A single look is not enough: a
+ * page could cover the element right after it.
+ */
+export async function wasInView(target: Element): Promise<void> {
+  let goodSince = Number.POSITIVE_INFINITY;
+  while (performance.now() - goodSince < ARM_MS) {
+    const start = performance.now();
+    goodSince = (await isInView(target)) ? Math.min(goodSince, start) : Number.POSITIVE_INFINITY;
+    await pause();
+  }
+}
+
 export interface GateOptions {
   /** Has to be visible as a whole. */
   readonly surface: Element;
