@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs the same checks on the tag.
+  workflow_call:
+    inputs:
+      whole-corpus:
+        description: Fails when a page of the corpus is still missing
+        type: boolean
+        default: false
 
 # A newer push to a pull request replaces the run of the older one.
 concurrency:
@@ -24,7 +31,7 @@ jobs:
           browsers: chromium
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm corpus:check --allow-incomplete
+      - run: pnpm corpus:check ${{ !inputs.whole-corpus && '--allow-incomplete' || '' }}
       # Reports the accuracy. Only a field that must stay empty but was classified fails the job.
       - run: pnpm corpus:score
       - run: pnpm corpus:score --holdout
