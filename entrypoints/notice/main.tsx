@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import type { ToFrame } from "@/src/overlay/token.ts";
 import type { Part } from "@/src/protocol/kinds.ts";
 import type { NoticeEdit, NoticeView, Payload } from "@/src/protocol/messages.ts";
-import { createGate, type Gate, isInView } from "../menu/gate.ts";
+import { createGate, type Gate, wasInView } from "../menu/gate.ts";
 import { App } from "./App.tsx";
 import { connect, type Session } from "./session.ts";
 import "./style.css";
@@ -79,12 +79,9 @@ function start(root: HTMLElement, session: Session): void {
   });
 
   // An agent has to wait for this.
-  void (async () => {
-    while (session.view.type === "agent") {
-      if (await isInView(document.documentElement)) return session.seen();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  })();
+  if (session.view.type === "agent") {
+    void wasInView(document.documentElement).then(() => session.seen());
+  }
 
   // An open menu has to go, or the browser says that this document is covered. The page itself does
   // not see the pointer when it comes here.

@@ -29,7 +29,7 @@ In this order. Everything before "Decrypt" ends the request without the password
 8. Exactly one tab is meant (`TargetNotFound`, `TargetAmbiguous`). Private windows do not count.
 9. The site of the page fits both the grant and the addresses of the item (`OriginMismatch`).
 10. The browser is not under automation, if the grant forbids that (`AutomationControlled`).
-11. The user can see the notice "Filled by agent via Oriel" with the name of the agent (`NoticeBlocked`).
+11. The user could see the notice "Filled by agent via Oriel" with the name of the agent for 300 ms without a break (`NoticeBlocked`).
 12. The page has fitting fields (`FieldsNotFound`).
 13. Decrypt, after the grant, the settings and the notice were checked once more. The use is counted before that, and the settings and the notice are checked again after it.
 14. Fill, submit, clear.
