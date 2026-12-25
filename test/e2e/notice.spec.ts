@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { noNotice, noticeSaying, press } from "./support/notice.ts";
-import { expect, type Scope, test } from "./support/test.ts";
+import { type Background, expect, type Scope, test } from "./support/test.ts";
 
 const FORM = `<!doctype html><title>Sign in</title>
   <form action="/account">
@@ -16,15 +16,18 @@ test.describe("notice", () => {
     pages.set("new.pk.test/account", WELCOME);
     pages.set("new.pk.test/next", "<!doctype html><title>Next</title><h1>Next</h1>");
   });
-  const signIn = async (page: Page, address: string) => {
+  const signIn = async (page: Page, address: string, background: Background, name = "new-user") => {
     await page.goto(address);
-    await page.getByLabel("Username").fill("new-user");
+    await page.getByLabel("Username").click();
+    // A test can be faster than the extension comes into the page, and a user cannot.
+    await background.focusedOn(new URL(address).origin);
+    await page.getByLabel("Username").fill(name);
     await page.getByLabel("Password").fill("typed-secret");
     await page.keyboard.press("Enter");
   };
 
   test("saves what the user changed", async ({ url, page, background }) => {
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     const notice = await noticeSaying(page, "Save this login?");
     await press(page, notice, "Edit");
     await notice.getByLabel("Name", { exact: true }).fill("My account");
@@ -43,10 +46,10 @@ test.describe("notice", () => {
   });
 
   test("never asks again for a site", async ({ url, page, background }) => {
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     await press(page, await noticeSaying(page, "Save this login?"), "Never for this site");
     await noNotice(page);
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     await page.waitForTimeout(3_600);
     await noNotice(page);
     const { local, session } = await background.worker.evaluate(() =>
@@ -61,7 +64,7 @@ test.describe("notice", () => {
     await background.worker.evaluate(() => {
       (globalThis as Scope).harness.isLocked = true;
     });
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     await press(page, await noticeSaying(page, "is locked"), "Unlock and save");
     await noticeSaying(page, "Saved");
     expect(
@@ -80,10 +83,7 @@ test.describe("notice", () => {
     await background.worker.evaluate(() => {
       (globalThis as Scope).harness.isLocked = true;
     });
-    await page.goto(url("shop.pk.test", "/"));
-    await page.getByLabel("Username").fill("jane");
-    await page.getByLabel("Password").fill("typed-secret");
-    await page.keyboard.press("Enter");
+    await signIn(page, url("shop.pk.test", "/"), background, "jane");
     await press(page, await noticeSaying(page, "is locked"), "Unlock and save");
     await press(page, await noticeSaying(page, "Update the password of Shop?"), "Update");
     await noticeSaying(page, "Updated");
@@ -100,7 +100,7 @@ test.describe("notice", () => {
     page,
     background,
   }) => {
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     await noticeSaying(page, "Save this login?");
     await page.getByRole("link", { name: "Next" }).click();
     await page.waitForURL(/next/);
@@ -114,7 +114,7 @@ test.describe("notice", () => {
   });
 
   test("saves nothing when a page lies on top of it", async ({ url, page, background }) => {
-    await signIn(page, url("new.pk.test", "/"));
+    await signIn(page, url("new.pk.test", "/"), background);
     const notice = await noticeSaying(page, "Save this login?");
     const box = await notice.getByRole("button", { name: "Save" }).boundingBox();
     if (box === null) throw new Error("No button");
