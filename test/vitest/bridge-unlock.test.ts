@@ -34,7 +34,10 @@ afterEach(async () => {
 
 function createExtension() {
   const device = createDevice();
-  const state = { isAllowed: true, locksTogether: true, account: "jane" as string | null };
+  const state = {
+    ...{ isAllowed: true, locksTogether: true, isAway: false },
+    account: "jane" as string | null,
+  };
   const views: DesktopView[] = [];
   const errors: unknown[] = [];
   const opened: object[] = [];
@@ -58,6 +61,9 @@ function createExtension() {
     onOpen: async (it) => void opened.push(it),
     onAgentFill: async () => ({ Err: { code: "PolicyDenied" } }),
     onView: (view) => views.push(view),
+    onAway: (isAway) => {
+      state.isAway = isAway;
+    },
     onError: (error) => errors.push(error),
   });
   const { handlers } = bridge;
@@ -244,6 +250,21 @@ describe("bridge-unlock", () => {
 });
 
 describe("bridge-unlock lock", () => {
+  it("looks for the desktop app only while a paired one is not running", async () => {
+    const [{ state, bridge, handlers }, connection] = await paired();
+    expect(state.isAway).toBe(false);
+    connection.close();
+    await vi.waitFor(() => expect(state.isAway).toBe(true));
+    const open = bridge.open();
+    (await desktop.connection()).hello();
+    await open;
+    await vi.waitFor(() => expect(state.isAway).toBe(false));
+    // The user has ended it.
+    await handlers["desktop/disconnect"]();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state.isAway).toBe(false);
+  });
+
   it("locks when the desktop app does, within a second and without an echo", async () => {
     const [{ session, openHere }, connection] = await paired();
     await openHere();
