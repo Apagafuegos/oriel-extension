@@ -52,6 +52,8 @@ import { createLive } from "@/src/vault/ws.ts";
  */
 const SYNC_ALARM = "sync";
 const SYNC_MINUTES = 5;
+/** Looks whether the desktop app runs again. Nothing tells the extension when it starts. */
+const DESKTOP_ALARM = "desktop";
 
 export default defineBackground(() => {
   const { alarms, idle, runtime, storage } = browser;
@@ -108,6 +110,10 @@ export default defineBackground(() => {
     onOpen: (it) => autofill.openAndFill(it),
     onAgentFill: (request, peer) => agents.fill(request, peer),
     onView: (view) => broadcast({ type: "desktop/changed", payload: view }),
+    onAway: (isAway) =>
+      void (isAway
+        ? alarms.create(DESKTOP_ALARM, { periodInMinutes: 1 })
+        : alarms.clear(DESKTOP_ALARM)),
   });
   /** Without any open page of the extension, nobody listens, which is no error. */
   const broadcast = (event: Pick<BroadcastEvent, "type" | "payload">) =>
@@ -155,6 +161,7 @@ export default defineBackground(() => {
   }
   alarms.onAlarm.addListener(({ name }) => {
     if (name === clipboard.sweep.name) void clipboard.sweep.run().catch(onError);
+    if (name === DESKTOP_ALARM) void desktop.open().catch(onError);
     // Locked, offline and signed out are no errors here. The next time may be better.
     if (name === SYNC_ALARM) {
       sync.run().catch((error) => {

@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "wxt";
-import { manifest, TARGETS, type Target } from "../../build/manifest.ts";
+import { CHROMIUM_KEY, manifest, TARGETS, type Target } from "../../build/manifest.ts";
 import { withOwnTypes } from "./support/own-types.ts";
 
 interface Build {
@@ -51,6 +52,12 @@ describe.each(TARGETS)("%s manifest", (target) => {
 });
 
 describe("browser differences", () => {
+  it("has the ID that the desktop app lets in", () => {
+    const digest = createHash("sha256").update(Buffer.from(CHROMIUM_KEY, "base64")).digest("hex");
+    const id = [...digest.slice(0, 32)].map((it) => "abcdefghijklmnop"[Number.parseInt(it, 16)]);
+    expect(id.join("")).toBe("pilokmibkhjmbnfkjclejjdndjmepccg");
+  });
+
   it("leaves the WebAuthn scripts and the side panel out of Safari", () => {
     const has = (target: Target, file: string) => builds[target].files.includes(file);
     for (const file of ["webauthn-main.js", "webauthn-bridge.js"]) {

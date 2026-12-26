@@ -26,6 +26,8 @@ export interface DesktopOptions extends Omit<BridgeOptions, "onState" | "onMessa
     peer: Uint8Array,
   ) => Promise<AgentFillResult>;
   readonly onView: (view: DesktopView) => void;
+  /** Whether to call `open` from time to time, because the paired desktop app is not running. */
+  readonly onAway: (isAway: boolean) => void;
   readonly onError: (error: unknown) => void;
 }
 
@@ -37,6 +39,7 @@ export function createDesktop(options: DesktopOptions) {
     locksTogether,
     now,
     onView,
+    onAway,
     onError,
     onOpen,
     onAgentFill,
@@ -79,7 +82,14 @@ export function createDesktop(options: DesktopOptions) {
     },
   });
   /** Always the state of now, because the views are read one after the other. */
-  const announce = async () => onView(await view(bridge.state()));
+  const announce = async () => {
+    const now = await view(bridge.state());
+    onView(now);
+    if (now.state.status === "off") {
+      const { problem } = now.state;
+      onAway(now.isPaired && (problem === "closed" || problem === "not-running"));
+    } else if (now.state.status === "connected") onAway(false);
+  };
 
   async function lockForDesktop(): Promise<void> {
     if (!(await locksTogether())) return;

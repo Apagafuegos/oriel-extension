@@ -35,6 +35,19 @@ const FRAME_RESOURCES = {
   matches: ["https://*/*", "http://*/*"],
 };
 
+/**
+ * The public key behind the extension's ID, `pilokmibkhjmbnfkjclejjdndjmepccg`. Without it, the ID
+ * comes from the folder that the extension is loaded from, and the desktop app, which has to name
+ * the extensions that may talk to it, would not know it.
+ */
+export const CHROMIUM_KEY = [
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtB/Mv5NZa0M4WAD9x7KEonIpjcB5yd7LFjsHg6rehORn0x",
+  "v+eUC81XTiN1Dknw5DNfa+OFpN2bAN/VzBN9xkFApJMX5RDhAVT7UdTtuXhkv6IxjUq9vUzNkaB7O0u/TvDWV+M4S8",
+  "0aatIA+h1UAoCjVGhSvSMPIbdxAG3exjQK0Ngedtt+NhvXhA+TBoaRSpgM8epb/XVFXHChJ+4RCa9VHiSXdrNGCl1O",
+  "YK3WAyW44ApdLsx+YyGE3fhU1NnpQnksCVjVNNG4Ys1Fw8bva9FUyz/6Lv9jEJ7KmpkwzudIvcLYwdTa1JfS8DfG/h",
+  "0nVDEppA+c8Zac3zyGx7mqHMkwIDAQAB",
+].join("");
+
 /** Manifest entries that WXT cannot derive from the entrypoints. */
 export function manifest(browser: string): UserManifest {
   const common = {
@@ -54,6 +67,7 @@ export function manifest(browser: string): UserManifest {
     case "chrome":
       return {
         ...common,
+        key: CHROMIUM_KEY,
         minimum_chrome_version: "120",
         // Pages cannot find the extension by its public id. The others have a random host anyway.
         web_accessible_resources: [{ ...FRAME_RESOURCES, use_dynamic_url: true }],
