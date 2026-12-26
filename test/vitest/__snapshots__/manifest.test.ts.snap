@@ -29,6 +29,7 @@ exports[`chrome manifest > matches the snapshot 1`] = `
     "48": "icon/48.png",
     "96": "icon/96.png",
   },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtB/Mv5NZa0M4WAD9x7KEonIpjcB5yd7LFjsHg6rehORn0xv+eUC81XTiN1Dknw5DNfa+OFpN2bAN/VzBN9xkFApJMX5RDhAVT7UdTtuXhkv6IxjUq9vUzNkaB7O0u/TvDWV+M4S80aatIA+h1UAoCjVGhSvSMPIbdxAG3exjQK0Ngedtt+NhvXhA+TBoaRSpgM8epb/XVFXHChJ+4RCa9VHiSXdrNGCl1OYK3WAyW44ApdLsx+YyGE3fhU1NnpQnksCVjVNNG4Ys1Fw8bva9FUyz/6Lv9jEJ7KmpkwzudIvcLYwdTa1JfS8DfG/h0nVDEppA+c8Zac3zyGx7mqHMkwIDAQAB",
   "manifest_version": 3,
   "minimum_chrome_version": "120",
   "name": "Oriel",

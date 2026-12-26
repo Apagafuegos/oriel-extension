@@ -18,6 +18,7 @@ Texts for the Chrome Web Store, Edge Add-ons, Firefox Add-ons (AMO) and the App 
 - Remote code: no.
 - Data use: tick "Personally identifiable information", "Financial and payment information", "Authentication information", "Web history" (the host in the records of agents) and "Website content" (forms, read on the device). Then tick all three statements: no sale, no unrelated use, nothing about creditworthiness.
 - Permission reasons: the table below. For host permissions, use the row "Access to all sites".
+- The ID: the desktop app only lets in `pilokmibkhjmbnfkjclejjdndjmepccg`. For the first upload, take `key` out of the manifest in the zip and add the private key as `key.pem` next to it, which gives the listing the same ID. Later uploads need neither. Never put the private key into a release on GitHub.
 - Pictures: `docs/store/1-menu.png` to `5-light-and-dark.png`.
 
 ### Firefox
