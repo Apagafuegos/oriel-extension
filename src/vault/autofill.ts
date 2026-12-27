@@ -123,6 +123,10 @@ const STEP_PARTS: Readonly<Record<NonNullable<QuirkResult["step"]>, readonly Par
   ...{ identifier: IDENTIFIERS, password: ["currentPassword"], totp: ["totp"] },
 };
 const isNewPassword = (kind: FieldKind) => (NEW_PASSWORDS as readonly FieldKind[]).includes(kind);
+const LOGIN_FIELDS: readonly FieldKind[] = [
+  ...[...IDENTIFIERS, ...NEW_PASSWORDS],
+  ...(["currentPassword", "totp", "apiKey", "apiSecret"] as const),
+];
 const hostOf = (origin: string) => new URL(origin).hostname;
 
 function purposeOf(focus: Focus | undefined): Purpose {
@@ -130,6 +134,13 @@ function purposeOf(focus: Focus | undefined): Purpose {
   if (focus?.intent === "identity" || focus?.intent === "sign-up") return "identity";
   return "login";
 }
+
+/**
+ * Whether the user should learn that there is nothing to choose, because the vault is locked or has
+ * no item. In an address or a card, that would only cover the form, field after field.
+ */
+const isWorthTelling = (focus: Focus) =>
+  isNewPassword(focus.kind) || (purposeOf(focus) === "login" && LOGIN_FIELDS.includes(focus.kind));
 
 export function createAutofill(options: AutofillOptions) {
   const { vault, settings, sites, history, quirks, copy, openChooser, registrableDomain } = options;
@@ -401,6 +412,11 @@ export function createAutofill(options: AutofillOptions) {
     const isPasskey = (id: string) => offered.some(({ optionId }) => optionId === id);
     // The user may be somewhere else by now.
     if (focuses.get(port) !== focus) return;
+    if (found.length === 0 && !isWorthTelling(focus)) {
+      // An earlier menu of this field may offer a passkey that the page no longer wants.
+      menus.close(document);
+      return;
+    }
     menus.open({
       ...{ document, fieldRef: focus.fieldRef },
       view: {
