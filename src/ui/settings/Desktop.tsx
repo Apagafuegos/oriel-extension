@@ -1,4 +1,12 @@
-import { createSignal, createUniqueId, type JSX, onCleanup, onMount, Show } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  type JSX,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import type { DesktopProblem, DesktopView } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "../client.ts";
 import { errorText, t } from "../i18n.ts";
@@ -17,7 +25,7 @@ type DesktopMessage =
   "desktop/pair" | "desktop/connect" | "desktop/confirm" | "desktop/disconnect" | "desktop/unpair";
 
 /** The text for a problem, or `null` when the state already says enough. */
-function problemText(problem: DesktopProblem): string | null {
+function problemText(problem: DesktopProblem, isPaired: boolean): string | null {
   switch (problem) {
     case "not-installed":
       return t("desktop.notInstalled");
@@ -30,11 +38,13 @@ function problemText(problem: DesktopProblem): string | null {
     case "failed":
       return t("desktop.failed");
     case "closed":
-      return null;
+      // Once paired, "Not connected" stands there. Otherwise, a pairing has ended.
+      return isPaired ? null : t("desktop.failed");
   }
 }
 
 export function Desktop(props: DesktopProps): JSX.Element {
+  let section: HTMLElement | undefined;
   const headingId = createUniqueId();
   const [view, setView] = createSignal<DesktopView | null>(null);
   const [failure, setFailure] = createSignal<unknown>(null);
@@ -92,16 +102,22 @@ export function Desktop(props: DesktopProps): JSX.Element {
     return current?.status === "comparing" ? current : null;
   };
 
+  // The extension has started again in the middle of connecting, and opened this page at the top.
+  createEffect(() => {
+    const isGoingOn = status() === "connecting" || status() === "comparing";
+    if (isGoingOn && location.hash === "#desktop") section?.scrollIntoView({ block: "center" });
+  });
+
   /** The one line that is wrong, or `null`. */
   const alertText = (): string | null => {
     if (failure() !== null) return errorText(codeOf(failure()));
     if (isDenied()) return t("desktop.notAllowed");
     const problem = problemOf();
-    return problem === null ? null : problemText(problem);
+    return problem === null ? null : problemText(problem, isPaired());
   };
 
   return (
-    <section class="form" aria-labelledby={headingId}>
+    <section ref={section} class="form" aria-labelledby={headingId}>
       <h2 class="title" id={headingId}>
         {t("desktop.title")}
       </h2>

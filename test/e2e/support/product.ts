@@ -59,7 +59,7 @@ export interface Product {
   allowSites(): Promise<void>;
 }
 
-async function connect(context: BrowserContext): Promise<Product> {
+export async function connect(context: BrowserContext): Promise<Product> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const baseUrl = new URL("/", worker.url()).href;
   const page = await context.newPage();

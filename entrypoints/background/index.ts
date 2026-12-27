@@ -8,6 +8,7 @@ import { createAgentPage } from "@/src/agent/page.ts";
 import { createDesktop } from "@/src/bridge/desktop.ts";
 import { createPairingStore } from "@/src/bridge/identity.ts";
 import { connectNative } from "@/src/bridge/port.ts";
+import { createRestart } from "@/src/bridge/restart.ts";
 import type { Quirk } from "@/src/engine/quirks.ts";
 import { agentRecords, canReach, canUseNative } from "@/src/permissions.ts";
 import { ProtocolError } from "@/src/protocol/errors.ts";
@@ -100,10 +101,20 @@ export default defineBackground(() => {
       void audit.flush().catch(onError);
     },
   });
+  const restart = createRestart({
+    ...{ area: storage.local, now: () => Date.now(), reload: () => runtime.reload() },
+  });
   const desktop = createDesktop({
     ...{ loadCore, session, isAllowed: canUseNative, now: () => Date.now(), onError },
     pairings: createPairingStore({ keys, area: storage.local }),
     connect: connectNative(runtime),
+    canConnect: () => typeof runtime.connectNative === "function",
+    async restart(isPairing) {
+      // The browser forgets the open vault, and with it what has to leave the clipboard.
+      await session.lock();
+      await clipboard.clear();
+      await restart.start(isPairing);
+    },
     version: runtime.getManifest().version,
     accountId: async () => (await account.read())?.userId ?? null,
     locksTogether: async () => (await settings.get()).lockWithDesktop,
@@ -291,7 +302,14 @@ export default defineBackground(() => {
       if (!isLocked) goLive();
     })
     .catch(onError);
-  void desktop.open().catch(onError);
+  void restart
+    .resume()
+    .then(async (before) => {
+      // The browser has closed the settings.
+      if (before) await browser.tabs.create({ url: runtime.getURL("/options.html#desktop") });
+      await (before?.isPairing ? desktop.pair() : desktop.open());
+    })
+    .catch(onError);
   const router = createRouter({
     extension: { id: runtime.id, baseUrl: runtime.getURL("/") },
     handlers: {
