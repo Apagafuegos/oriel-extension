@@ -235,7 +235,7 @@ describe("pairing: the desktop section", () => {
       ["not-allowed", t("desktop.notAllowed")],
       ["identity-changed", t("desktop.changed")],
       ["failed", t("desktop.failed")],
-      ["closed", null],
+      ["closed", t("desktop.failed")],
     ];
     for (const [problem, text] of cases) {
       unmount();
@@ -245,6 +245,14 @@ describe("pairing: the desktop section", () => {
       await expect.poll(() => host.textContent).toContain(t("desktop.about"));
       expect(host.querySelector("[role=alert]")?.textContent ?? null).toBe(text);
     }
+  });
+
+  it("pairing shows no error when a paired app has only been closed", async () => {
+    const { host } = mountDesktop({
+      "desktop/state": () => ({ isPaired: true, state: { status: "off", problem: "closed" } }),
+    });
+    await expect.poll(() => host.textContent).toContain(t("desktop.notConnected"));
+    expect(host.querySelector("[role=alert]")).toBeNull();
   });
 
   it("pairing shows a failed request and keeps its button disabled while it runs", async () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDesktop } from "@/src/bridge/desktop.ts";
+import { createRestart } from "@/src/bridge/restart.ts";
 import type { DesktopView } from "@/src/protocol/messages.ts";
 import type { Core } from "@/src/vault/core.ts";
 import { createSession, type Session } from "@/src/vault/session.ts";
@@ -35,12 +36,14 @@ afterEach(async () => {
 function createExtension() {
   const device = createDevice();
   const state = {
-    ...{ isAllowed: true, locksTogether: true, isAway: false },
+    ...{ isAllowed: true, canConnect: true, locksTogether: true, isAway: false },
     account: "jane" as string | null,
   };
   const views: DesktopView[] = [];
   const errors: unknown[] = [];
   const opened: object[] = [];
+  /** Whether each restart was for a pairing. */
+  const restarts: boolean[] = [];
   const session: Session = createSession<Core>({
     ...{ loadCore, area: memoryArea(), keys: device.store, now: () => Date.now() },
     ...{ idleMs: async () => 60_000, wakeAt: () => {}, onUnlocked: async () => {} },
@@ -57,6 +60,8 @@ function createExtension() {
     connect: connectTo(desktop.socketPath),
     accountId: async () => state.account,
     isAllowed: async () => state.isAllowed,
+    canConnect: () => state.canConnect,
+    restart: async (isPairing) => void restarts.push(isPairing),
     locksTogether: async () => state.locksTogether,
     onOpen: async (it) => void opened.push(it),
     onAgentFill: async () => ({ Err: { code: "PolicyDenied" } }),
@@ -71,7 +76,7 @@ function createExtension() {
   /** Opens the vault without the desktop app. */
   const openHere = () =>
     session.open("jane", async (it) => it.unlock_with_session_blob("jane", BLOB, 100n));
-  return { state, views, errors, opened, session, bridge, handlers, unlock, openHere };
+  return { state, views, errors, opened, restarts, session, bridge, handlers, unlock, openHere };
 }
 type Extension = ReturnType<typeof createExtension>;
 async function pair({ handlers }: Extension): Promise<Connection> {
@@ -314,5 +319,36 @@ describe("bridge fill/open", () => {
     await vi.waitFor(() =>
       expect(opened).toEqual([{ itemId: "a", uri: body.uri, expiresAt: 100_000 }]),
     );
+  });
+});
+
+describe("bridge restart", () => {
+  it("is caused by a click, and by nothing else", async () => {
+    const { state, bridge, handlers, restarts } = createExtension();
+    state.canConnect = false;
+    await handlers["desktop/pair"]();
+    handlers["desktop/connect"]();
+    await vi.waitFor(() => expect(restarts).toEqual([true, false]));
+    await bridge.open();
+    state.isAllowed = false;
+    await expect(handlers["desktop/pair"]()).rejects.toThrow();
+    expect(restarts).toHaveLength(2);
+    // If the restart has not helped, another one would not either.
+    await bridge.pair();
+    expect(restarts).toHaveLength(2);
+  });
+
+  it("goes on once with what the user has asked for just before", async () => {
+    let time = 1_000_000;
+    const reload = vi.fn();
+    const restart = createRestart({ area: memoryArea(), now: () => time, reload });
+    expect(await restart.resume()).toBeNull();
+    await restart.start(true);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(await restart.resume()).toEqual({ isPairing: true });
+    expect(await restart.resume()).toBeNull();
+    await restart.start(true);
+    time += 60_000;
+    expect(await restart.resume()).toBeNull();
   });
 });

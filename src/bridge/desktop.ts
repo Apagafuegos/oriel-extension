@@ -16,6 +16,10 @@ export interface DesktopOptions extends Omit<BridgeOptions, "onState" | "onMessa
   /** `null` before the first sign-in. */
   readonly accountId: () => Promise<string | null>;
   readonly isAllowed: () => Promise<boolean>;
+  /** Whether this background can start the native host, once it is allowed. */
+  readonly canConnect: () => boolean;
+  /** Starts the extension again, and then goes on with what the user has asked for. */
+  readonly restart: (isPairing: boolean) => Promise<void>;
   readonly locksTogether: () => Promise<boolean>;
   readonly now: () => number;
   /** The user has chosen a login in the launcher. The time is in milliseconds. */
@@ -36,6 +40,8 @@ export function createDesktop(options: DesktopOptions) {
     session,
     accountId,
     isAllowed,
+    canConnect,
+    restart,
     locksTogether,
     now,
     onView,
@@ -156,9 +162,17 @@ export function createDesktop(options: DesktopOptions) {
     if (await isAllowed()) await bridge.connect();
   }
 
+  /** Only for a click, because a restart locks the vault. */
+  async function connectAgain(): Promise<void> {
+    if ((await isAllowed()) && !canConnect()) await restart(false);
+    else await open();
+  }
+
   return {
     /** Connects to the paired desktop app, if there is one and it is not connected yet. */
     open,
+    /** After a restart that the user has caused by pairing. Never restarts again. */
+    pair: bridge.pair,
     /** Call this whenever the vault was locked. */
     async locked(reason: string): Promise<void> {
       if (isLockingForDesktop || !(await locksTogether())) return;
@@ -168,7 +182,7 @@ export function createDesktop(options: DesktopOptions) {
       "desktop/state": () => view(bridge.state()),
       "desktop/pair": async () => {
         if (!(await isAllowed())) throw new ProtocolError("Unauthorized");
-        await bridge.pair();
+        await (canConnect() ? bridge.pair() : restart(true));
         return null;
       },
       "desktop/confirm": async () => {
@@ -177,7 +191,7 @@ export function createDesktop(options: DesktopOptions) {
       },
       // The views follow the state, so nobody has to wait for the end of it.
       "desktop/connect": () => {
-        report(open());
+        report(connectAgain());
         return null;
       },
       "desktop/disconnect": async () => {
