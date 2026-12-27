@@ -145,6 +145,10 @@ export function createMenus({ onTampered }: MenusOptions = {}) {
     closeAll(): void {
       for (const session of sessions()) close(session);
     },
+    close({ port }: FillDocument): void {
+      const session = byDocument.get(port);
+      if (session !== undefined) close(session);
+    },
     isOpen: ({ port }: FillDocument): boolean => byDocument.has(port),
     /** Offers a menu to a document. It opens only if the user can see the field and wants it. */
     open(request: MenuRequest): boolean {
