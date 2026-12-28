@@ -11,6 +11,8 @@ export interface ItemRowProps {
   readonly count: number;
   /** While several are being picked: whether this one is. */
   readonly isPicked?: boolean | undefined;
+  /** Shown instead of the user name. */
+  readonly labels?: string | undefined;
   /** What choosing it does, if that is not to show it. */
   readonly action?: string;
   readonly onChoose: (itemId: string) => void;
@@ -51,8 +53,8 @@ export function ItemRow(props: ItemRowProps) {
       </Show>
       <span class="row-text">
         <span class="row-title">{props.item.name}</span>
-        <Show when={props.item.subtitle}>
-          <span class="row-subtitle">{props.item.subtitle}</span>
+        <Show when={props.labels || props.item.subtitle}>
+          {(text) => <span class="row-subtitle">{text()}</span>}
         </Show>
         <Show when={props.item.savedHost}>
           {(host) => <span class="row-warning">{t("popup.savedFor", { host: host() })}</span>}

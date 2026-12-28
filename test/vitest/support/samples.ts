@@ -118,6 +118,11 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
 
 /** The same with every optional property, for messages that have some. */
 export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
+  "items/search": {
+    ...{ query: "git", offset: 0, limit: 50 },
+    within: { kind: "folder", id: "none" },
+  },
+  "items/labels": { query: "git", within: { kind: "tag", id: "travel" } },
   "field/located": { selector: "input[name=user]" },
   "field/focused": {
     fieldRef: "f1",

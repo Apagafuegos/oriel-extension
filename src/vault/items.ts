@@ -107,6 +107,8 @@ export interface Sorting {
   readonly folders: readonly { readonly id: string; readonly name: string }[];
 }
 
+type Within = Payload<"labels/delete">;
+
 export interface ItemsOptions {
   readonly session: Pick<Session, "run" | "isLocked">;
   readonly cache: Pick<Cache, "items" | "queue" | "folders" | "folderQueue">;
@@ -458,10 +460,18 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
   };
 
   /** Every word has to occur. Items whose name starts with the query come first. */
-  function find({ sorted }: Index, query: string): readonly Entry[] {
+  function find({ sorted, folders }: Index, query: string, within?: Within): readonly Entry[] {
     const text = normalize(query).trim();
     const words = text.split(/\s+/);
-    const found = sorted.filter((entry) => words.every((word) => entry.text.includes(word)));
+    const isKnown = (id: string | null) => folders.some((it) => it.id === id);
+    const isWithin = ({ labels: { folderId, tags } }: Entry) => {
+      if (within === undefined) return true;
+      if (within.kind === "tag") return tags.includes(within.id);
+      return within.id === "none" ? !isKnown(folderId) : folderId === within.id;
+    };
+    const found = sorted.filter(
+      (entry) => isWithin(entry) && words.every((word) => entry.text.includes(word)),
+    );
     const isFirst = (entry: Entry) => entry.text.startsWith(text);
     return [...found.filter(isFirst), ...found.filter((entry) => !isFirst(entry))];
   }
@@ -470,9 +480,9 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     vault,
 
     /** How everything is sorted, by name. */
-    async sorting(query = ""): Promise<Sorting> {
+    async sorting(query = "", within?: Within): Promise<Sorting> {
       const it = await load();
-      const items = find(it, query).map(({ summary, labels }) => ({
+      const items = find(it, query, within).map(({ summary, labels }) => ({
         ...{ itemId: summary.itemId, name: summary.name, ...labels },
       }));
       return { items, folders: it.folders };
@@ -526,8 +536,8 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       });
     },
 
-    async search(query: string, offset: number, limit: number) {
-      const ranked = find(await load(), query);
+    async search(query: string, offset: number, limit: number, within?: Within) {
+      const ranked = find(await load(), query, within);
       return {
         total: ranked.length,
         items: ranked.slice(offset, offset + limit).map(({ summary }) => summary),

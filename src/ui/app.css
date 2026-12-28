@@ -181,11 +181,17 @@
   display: grid;
   padding: var(--oriel-space-x3) var(--oriel-space-x4) var(--oriel-space-x4);
 }
-.icon-button[aria-pressed="true"] {
-  background: var(--oriel-color-surface-selected);
-  color: var(--oriel-color-text-default);
-}
 /* As wide as the icon of a row, so that the names stay where they are. */
+.search-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--oriel-space-x2);
+  margin: 0 var(--oriel-space-x4) var(--oriel-space-x3);
+}
+.search-tools .input {
+  flex: 1;
+  min-width: 0;
+}
 .box {
   display: grid;
   flex: none;
@@ -253,6 +259,10 @@
   border-color: transparent;
   background: var(--oriel-color-action-primary-bg);
   color: var(--oriel-color-action-primary-fg);
+}
+.chip[data-mark="removed"] {
+  border-color: var(--oriel-color-status-danger-fg);
+  color: var(--oriel-color-status-danger-fg);
 }
 .chip[data-mark="removed"] .chip-text {
   text-decoration: line-through;

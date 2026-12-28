@@ -27,7 +27,8 @@ const LISTED = {
 const button = (name: string | RegExp) => page.getByRole("button", { name });
 
 it("picks items in the search, and all that it finds", async () => {
-  const { client } = fakeClient({
+  const { client, payloads } = fakeClient({
+    "labels/list": () => LISTED,
     "items/search": () => ({
       total: 2,
       items: LABELS.map(({ itemId, name }) => ({ itemId, name, itemType: "login", subtitle: "" })),
@@ -47,17 +48,23 @@ it("picks items in the search, and all that it finds", async () => {
   ));
   await button("Select items").click();
   await expect.element(button("Change")).toBeDisabled();
-  await page.getByRole("option", { name: "Bank" }).click();
+  await expect.element(page.getByText("Family · travel, home")).toBeVisible();
+  await page.getByRole("combobox", { name: "Folders and tags" }).selectOptions("No folder");
+  await expect
+    .poll(() => payloads("items/search").at(-1))
+    .toMatchObject({ within: { kind: "folder", id: "none" } });
+  await page.getByRole("option", { name: /Bank/ }).click();
   await expect.element(page.getByText("Selected: 1")).toBeVisible();
   await expectAccessible(host);
   await button("Select all").click();
   await expect.element(page.getByText("Selected: 2")).toBeVisible();
-  await userEvent.click(page.getByRole("option", { name: "Airbnb" }));
+  await userEvent.click(page.getByRole("option", { name: /Airbnb/ }));
   expect([...(picks()?.keys() ?? [])]).toEqual(["b"]);
   await button("Change").click();
   expect(opened).toEqual(["change"]);
-  await button("Select items").click();
+  await button("Cancel").click();
   expect(picks()).toBeNull();
+  await expect.poll(() => payloads("items/search").at(-1)).not.toHaveProperty("within");
 });
 
 it("shows what is about to change, and saves only that", async () => {
@@ -109,7 +116,7 @@ it("renames, merges and deletes a tag", async () => {
   await button("Rename: money").click();
   await expect.element(page.getByLabelText("Name", { exact: true })).toHaveFocus();
   await userEvent.keyboard("Travel");
-  await expect.element(page.getByText("“travel” already exists. Merge them?")).toBeVisible();
+  await expect.element(page.getByText("Merge “money” into “travel”?")).toBeVisible();
   await expectAccessible(host);
   await button("Merge").click();
   await expect

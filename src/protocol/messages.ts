@@ -28,6 +28,8 @@ const manyItems = list(itemId, 100_000);
 /** The name of a folder or a tag. */
 const label = v.pipe(v.string(), v.maxLength(10_000), v.regex(/\S/));
 const labelRef = { kind: v.picklist(["folder", "tag"]), id: label } as const;
+/** Only what is in a folder or has a tag. The folder `none` is for items without one. */
+const within = v.exactOptional(object(labelRef));
 const tabId = integer(0, 2 ** 31 - 1);
 const revision = integer(0, Number.MAX_SAFE_INTEGER);
 const fieldKind = v.picklist(FIELD_KINDS);
@@ -326,7 +328,7 @@ export const MESSAGES = {
   "items/suggest": message(VAULT_UI, object({ tabId })),
   "items/search": message(
     VAULT_UI,
-    object({ query: text(256), offset: integer(0, 1_000_000), limit: integer(1, 200) }),
+    object({ query: text(256), offset: integer(0, 1_000_000), limit: integer(1, 200), within }),
   ),
   "items/get": message(VAULT_UI, object({ itemId })),
   "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
@@ -347,7 +349,7 @@ export const MESSAGES = {
   ),
   "items/delete": message(VAULT_UI, object({ itemId, expectedRevision: revision })),
   /** All that a search finds, with how they are sorted. */
-  "items/labels": message(VAULT_UI, object({ query: text(256) })),
+  "items/labels": message(VAULT_UI, object({ query: text(256), within })),
   /** Sorts many items at once. A property that is missing stays as it is. */
   "items/arrange": message(
     VAULT_UI,

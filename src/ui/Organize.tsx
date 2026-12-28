@@ -114,8 +114,10 @@ export function Organize(props: OrganizeProps): JSX.Element {
                 })
               }
             />
-            <p class="note-text" role="status">
-              <Show when={twin()}>{(it) => t("organize.mergeInto", { name: it().name })}</Show>
+            <p role="status">
+              <Show when={twin()}>
+                {(it) => t("organize.mergeInto", { from: label.name, name: it().name })}
+              </Show>
             </p>
             <div class="actions">
               <button type="button" class="button" onClick={() => setTask(null)}>

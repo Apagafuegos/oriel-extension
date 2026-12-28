@@ -406,7 +406,8 @@ export default defineBackground(() => {
         await session.run(() => {});
         return [];
       },
-      "items/search": ({ query, offset, limit }) => items.search(query, offset, limit),
+      "items/search": ({ query, offset, limit, within }) =>
+        items.search(query, offset, limit, within),
       "items/get": ({ itemId }) => items.get(itemId),
       "items/reveal": ({ itemId, field }) => items.reveal(itemId, field),
       "items/copy": async ({ itemId, field }) => {
@@ -421,7 +422,7 @@ export default defineBackground(() => {
         await mutations.remove(itemId, expectedRevision);
         return null;
       },
-      "items/labels": async ({ query }) => (await items.sorting(query)).items,
+      "items/labels": async ({ query, within }) => (await items.sorting(query, within)).items,
       "items/arrange": (payload) => organizer.arrange(payload),
       "items/delete-many": ({ itemIds }) => mutations.removeAll(itemIds),
       "labels/list": () => organizer.list(),

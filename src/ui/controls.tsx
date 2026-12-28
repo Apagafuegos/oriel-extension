@@ -154,14 +154,11 @@ export function IconButton(props: {
   readonly label: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
-  /** Only for something that can be on or off. */
-  readonly isPressed?: boolean;
 }) {
   return (
     <button
       type="button"
       class="icon-button"
-      aria-pressed={props.isPressed}
       aria-label={props.label}
       title={props.label}
       disabled={props.disabled}
@@ -202,7 +199,8 @@ export function Chip(props: {
             <Icon name="action.confirm" />
           </Match>
           <Match when={props.mark === "added"}>
-            <Icon name="action.add" />
+            {/* A folder is chosen, not added. */}
+            <Icon name={props.isRound ? "action.confirm" : "action.add"} />
           </Match>
           <Match when={props.mark === "removed"}>
             <Icon name="action.close" />

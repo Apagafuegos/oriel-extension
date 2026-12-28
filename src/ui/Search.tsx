@@ -1,7 +1,17 @@
-import { batch, createMemo, createSignal, createUniqueId, type JSX, onMount, Show } from "solid-js";
-import type { ItemSummary } from "@/src/protocol/messages.ts";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  type JSX,
+  on,
+  onMount,
+  Show,
+} from "solid-js";
+import type { ItemSummary, Payload, ReplyPayload } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "./client.ts";
-import { IconButton } from "./controls.tsx";
 import { ItemRow, rowId } from "./ItemRow.tsx";
 import { errorText, t } from "./i18n.ts";
 import { createListKeys } from "./list-keys.ts";
@@ -42,6 +52,14 @@ export function Search(props: SearchProps): JSX.Element {
   const [answered, setAnswered] = createSignal<string | null>(null);
   const [pages, setPages] = createSignal<ReadonlyMap<number, readonly ItemSummary[]>>(new Map());
   const [error, setError] = createSignal<string | null>(null);
+  /** To find what still has to be sorted. Only while picking. */
+  const [labels, setLabels] = createSignal<ReplyPayload<"labels/list">>({ folders: [], tags: [] });
+  const [labelsOf, setLabelsOf] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const [within, setWithin] = createSignal<Payload<"labels/delete"> | null>(null);
+  const filter = () => {
+    const it = within();
+    return { query: query(), ...(it === null ? {} : { within: it }) };
+  };
   let field: HTMLInputElement | undefined;
   // The newest query. Answers of an older one are dropped, whatever order they arrive in.
   let version = 0;
@@ -69,7 +87,7 @@ export function Search(props: SearchProps): JSX.Element {
   async function pickAll(): Promise<void> {
     const asked = version;
     try {
-      const found = await props.client.send("items/labels", { query: query() });
+      const found = await props.client.send("items/labels", filter());
       if (asked !== version || !isPicking()) return;
       const added = found.map(({ itemId, name }) => [itemId, name] as const);
       props.onPicks?.(new Map([...(props.picks ?? []), ...added]));
@@ -110,7 +128,7 @@ export function Search(props: SearchProps): JSX.Element {
     requested.add(pageIndex);
     try {
       const answer = await props.client.send("items/search", {
-        query: query(),
+        ...filter(),
         offset: pageIndex * PAGE,
         limit: PAGE,
       });
@@ -146,11 +164,49 @@ export function Search(props: SearchProps): JSX.Element {
   function updateQuery(value: string): void {
     setQuery(value);
     props.onQuery?.(value);
+    restart();
+  }
+  function restart(): void {
     version += 1;
     requested = new Set();
     isPending = true;
     keys.setActive(null);
     void load(0);
+  }
+
+  function narrow(value: string): void {
+    const [kind, ...rest] = value.split(":");
+    const isLabel = kind === "folder" || kind === "tag";
+    setWithin(isLabel ? { kind, id: rest.join(":") } : null);
+    restart();
+  }
+  async function loadLabels(): Promise<void> {
+    try {
+      const [all, sorted] = await Promise.all([
+        props.client.send("labels/list", {}),
+        props.client.send("items/labels", { query: "" }),
+      ]);
+      const folders = new Map(all.folders.map(({ id, name }) => [id, name]));
+      const textOf = (it: (typeof sorted)[number]) => {
+        const folder = it.folderId === null ? undefined : folders.get(it.folderId);
+        return [folder, it.tags.join(", ")].filter(Boolean).join(" · ");
+      };
+      setLabels(all);
+      setLabelsOf(new Map(sorted.map((it) => [it.itemId, textOf(it)])));
+    } catch (cause) {
+      const code = codeOf(cause);
+      if (code !== "VaultLocked") setError(errorText(code));
+    }
+  }
+  createEffect(
+    on(isPicking, (is) => {
+      if (is) void loadLabels();
+      else if (within() !== null) narrow("");
+    }),
+  );
+  function startPicking(is: boolean): void {
+    props.onPicks?.(is ? new Map() : null);
+    field?.focus();
   }
 
   onMount(() => {
@@ -181,23 +237,50 @@ export function Search(props: SearchProps): JSX.Element {
           onInput={(event) => updateQuery(event.currentTarget.value)}
           onKeyDown={keys.onKeyDown}
         />
-        <Show when={props.onPicks !== undefined}>
-          <IconButton
-            icon="state.success"
-            label={t("pick.several")}
-            isPressed={isPicking()}
-            onClick={() => {
-              props.onPicks?.(isPicking() ? null : new Map());
-              field?.focus();
-            }}
-          />
-          <IconButton
-            icon="item.collection"
-            label={t("organize.title")}
-            onClick={() => props.onOrganize?.()}
-          />
-        </Show>
       </div>
+      <Show when={props.onPicks !== undefined}>
+        <div class="search-tools">
+          <Show
+            when={isPicking()}
+            fallback={
+              <>
+                <button type="button" class="button" onClick={() => startPicking(true)}>
+                  {t("pick.several")}
+                </button>
+                <button type="button" class="button" onClick={() => props.onOrganize?.()}>
+                  {t("organize.title")}
+                </button>
+              </>
+            }
+          >
+            <select
+              class="input"
+              aria-label={t("organize.title")}
+              onChange={(event) => narrow(event.currentTarget.value)}
+            >
+              <option value="">{t("organize.all")}</option>
+              <Show when={labels().folders.length > 0}>
+                <optgroup label={t("organize.folders")}>
+                  <option value="folder:none">{t("edit.noFolder")}</option>
+                  <For each={labels().folders}>
+                    {({ id, name }) => <option value={`folder:${id}`}>{name}</option>}
+                  </For>
+                </optgroup>
+              </Show>
+              <Show when={labels().tags.length > 0}>
+                <optgroup label={t("organize.tags")}>
+                  <For each={labels().tags}>
+                    {({ id, name }) => <option value={`tag:${id}`}>{name}</option>}
+                  </For>
+                </optgroup>
+              </Show>
+            </select>
+            <button type="button" class="button" onClick={() => startPicking(false)}>
+              {t("action.cancel")}
+            </button>
+          </Show>
+        </div>
+      </Show>
       <div role="status" class="visually-hidden">
         {answered() === null ? "" : t("search.results", { count: total() })}
       </div>
@@ -225,6 +308,7 @@ export function Search(props: SearchProps): JSX.Element {
                 isActive={index === activeIndex()}
                 position={index + 1}
                 count={total()}
+                labels={isPicking() ? labelsOf().get(item.itemId) : undefined}
                 isPicked={isPicking() ? props.picks?.has(item.itemId) : undefined}
                 onChoose={() => choose(item.itemId, item.name)}
                 onHover={() => keys.setActive(String(index))}
