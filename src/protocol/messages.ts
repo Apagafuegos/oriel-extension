@@ -24,6 +24,10 @@ const pattern = (maxLength: number, regex: RegExp) =>
 /** Identifiers that the extension makes up itself: requests, fills, menus and fields. */
 const reference = pattern(64, /^[A-Za-z0-9_-]+$/);
 const itemId = v.pipe(v.string(), v.maxLength(36), v.uuid());
+const manyItems = list(itemId, 100_000);
+/** The name of a folder or a tag. */
+const label = v.pipe(v.string(), v.maxLength(10_000), v.regex(/\S/));
+const labelRef = { kind: v.picklist(["folder", "tag"]), id: label } as const;
 const tabId = integer(0, 2 ** 31 - 1);
 const revision = integer(0, Number.MAX_SAFE_INTEGER);
 const fieldKind = v.picklist(FIELD_KINDS);
@@ -342,6 +346,29 @@ export const MESSAGES = {
     }),
   ),
   "items/delete": message(VAULT_UI, object({ itemId, expectedRevision: revision })),
+  /** All that a search finds, with how they are sorted. */
+  "items/labels": message(VAULT_UI, object({ query: text(256) })),
+  /** Sorts many items at once. A property that is missing stays as it is. */
+  "items/arrange": message(
+    VAULT_UI,
+    object({
+      itemIds: manyItems,
+      addTags: list(label, 1000),
+      removeTags: list(label, 1000),
+      /** `none` takes them out of their folders. */
+      folderId: v.exactOptional(v.union([itemId, v.literal("none")])),
+      /** Used instead of `folderId`. */
+      newFolder: v.exactOptional(label),
+      favorite: v.exactOptional(v.boolean()),
+    }),
+  ),
+  "items/delete-many": message(VAULT_UI, object({ itemIds: manyItems })),
+  /** Folders and tags, each with how many items it has. */
+  "labels/list": message(VAULT_UI, nothing),
+  "labels/add-folder": message(VAULT_UI, object({ name: label })),
+  /** A tag has no ID. If there is another one with that name, the two become one. */
+  "labels/rename": message(VAULT_UI, object({ ...labelRef, name: label })),
+  "labels/delete": message(VAULT_UI, object(labelRef)),
   "fill/request": message(VAULT_UI, object({ tabId, itemId })),
   /** Leaves no trace. A password that is really used has to be kept first. */
   "generator/generate": message(VAULT_UI, object({ options: generatorOptions })),
@@ -438,6 +465,20 @@ export interface Countdown {
   /** Milliseconds since 1970. */
   readonly validUntil: number;
   readonly periodSeconds: number;
+}
+/** How an item is sorted. */
+export interface ItemLabels {
+  readonly itemId: string;
+  readonly name: string;
+  readonly folderId: string | null;
+  readonly tags: readonly string[];
+  readonly favorite: boolean;
+}
+/** A folder or a tag. The ID of a tag is its name. */
+export interface Label {
+  readonly id: string;
+  readonly name: string;
+  readonly count: number;
 }
 export interface MenuOption {
   readonly optionId: string;
@@ -632,6 +673,11 @@ interface ReplyPayloads {
   };
   "items/edit": { readonly revision: number; readonly item: string };
   "items/folders": readonly { readonly id: string; readonly name: string }[];
+  "items/labels": readonly ItemLabels[];
+  /** How many there were to change. */
+  "items/arrange": number;
+  "items/delete-many": number;
+  "labels/list": { readonly folders: readonly Label[]; readonly tags: readonly Label[] };
   /** `bits` tells how hard it is to guess, for somebody who knows the options. */
   "generator/generate": { readonly value: string; readonly bits: number };
   /** Newest first. `site` is an origin, or empty for passwords from the generator view. */

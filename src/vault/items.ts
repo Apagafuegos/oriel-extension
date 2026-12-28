@@ -13,8 +13,8 @@ import {
   TOTP_FIELD,
   type VaultItem,
 } from "./item-fields.ts";
-import type { Mutations } from "./mutations.ts";
-import { folderRecord, itemRecord } from "./records.ts";
+import type { Labels, Mutations } from "./mutations.ts";
+import { itemRecord, localFolders, openFolder } from "./records.ts";
 import type { Session } from "./session.ts";
 
 // The unlocked vault, as the pages of the extension and autofill see it. Names, user names and
@@ -41,7 +41,9 @@ interface Row {
   readonly name: string;
   readonly subtitle?: string;
   readonly uris: readonly LoginUri[];
+  readonly folder_id?: string;
   readonly tags?: readonly string[];
+  readonly favorite?: boolean;
   readonly deleted_at?: number;
 }
 interface Details {
@@ -73,7 +75,7 @@ interface Entry {
   readonly version: string;
   readonly summary: ItemSummary;
   readonly uris: readonly LoginUri[];
-  readonly tags: readonly string[];
+  readonly labels: Labels;
   /** Names, user names and hosts in the form in which they are searched. */
   readonly text: string;
   details?: Promise<Details>;
@@ -100,9 +102,14 @@ const hostOf = (uri: string) => {
 };
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+export interface Sorting {
+  readonly items: readonly (Labels & { readonly itemId: string; readonly name: string })[];
+  readonly folders: readonly { readonly id: string; readonly name: string }[];
+}
+
 export interface ItemsOptions {
   readonly session: Pick<Session, "run" | "isLocked">;
-  readonly cache: Pick<Cache, "items" | "queue" | "folders">;
+  readonly cache: Pick<Cache, "items" | "queue" | "folders" | "folderQueue">;
   readonly mutations: Pick<Mutations, "read" | "save">;
   readonly now: () => number;
   /** Whether the user has just confirmed who they are for an item with `reprompt`. */
@@ -123,8 +130,9 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     // Of a newer version, or in the trash.
     if (itemType === null || row.deleted_at !== undefined) return null;
     const { id: itemId, name, subtitle = "", uris, tags = [] } = row;
+    const labels = { folderId: row.folder_id ?? null, tags, favorite: row.favorite ?? false };
     const text = normalize([name, subtitle, ...uris.map(({ uri }) => hostOf(uri))].join("\n"));
-    return { version, uris, tags, text, summary: { itemId, itemType, name, subtitle } };
+    return { version, uris, labels, text, summary: { itemId, itemType, name, subtitle } };
   };
 
   /** All items as they are now, with the changes that the server does not have yet. */
@@ -143,7 +151,7 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
 
   async function build(): Promise<Index> {
     const started = epoch;
-    const [current, folders] = await Promise.all([readEnvelopes(), cache.folders()]);
+    const [current, folders] = await Promise.all([readEnvelopes(), localFolders(cache)]);
     const entries = new Map<string, Entry>();
     const missing: [string, { version: string; envelope: Uint8Array }][] = [];
     for (const [id, it] of current) {
@@ -169,14 +177,9 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       }
     }
     const named = await session.run((core, handle, userId) =>
-      folders.flatMap(({ id, envelope, deletedAt }) => {
-        if (deletedAt !== null) return [];
-        try {
-          const text = core.decrypt_text(handle, envelope, ...folderRecord(userId, id));
-          return [{ id, name: (JSON.parse(text) as { name: string }).name }];
-        } catch {
-          return [];
-        }
+      folders.flatMap((folder) => {
+        const it = openFolder(core, handle, userId, folder);
+        return it === null ? [] : [{ id: folder.id, name: it.name }];
       }),
     );
     if (epoch !== started) throw new ProtocolError("VaultLocked");
@@ -381,7 +384,7 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       const { kinds, guarded } = await detailsOf(entry);
       const purpose =
         itemType === "paymentCard" ? "card" : itemType === "identity" ? "identity" : "login";
-      return { purpose, kinds, guarded, tags: entry.tags };
+      return { purpose, kinds, guarded, tags: entry.labels.tags };
     },
     async match(itemId, origin) {
       const it = await load();
@@ -454,8 +457,26 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     },
   };
 
+  /** Every word has to occur. Items whose name starts with the query come first. */
+  function find({ sorted }: Index, query: string): readonly Entry[] {
+    const text = normalize(query).trim();
+    const words = text.split(/\s+/);
+    const found = sorted.filter((entry) => words.every((word) => entry.text.includes(word)));
+    const isFirst = (entry: Entry) => entry.text.startsWith(text);
+    return [...found.filter(isFirst), ...found.filter((entry) => !isFirst(entry))];
+  }
+
   return {
     vault,
+
+    /** How everything is sorted, by name. */
+    async sorting(query = ""): Promise<Sorting> {
+      const it = await load();
+      const items = find(it, query).map(({ summary, labels }) => ({
+        ...{ itemId: summary.itemId, name: summary.name, ...labels },
+      }));
+      return { items, folders: it.folders };
+    },
 
     /** For the current page. Logins for exactly this host come first. */
     suggest: async (origin: string): Promise<ItemSummary[]> =>
@@ -505,14 +526,8 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       });
     },
 
-    /** Every word has to occur. Items whose name starts with the query come first. */
     async search(query: string, offset: number, limit: number) {
-      const { sorted } = await load();
-      const text = normalize(query).trim();
-      const words = text.split(/\s+/);
-      const found = sorted.filter((entry) => words.every((word) => entry.text.includes(word)));
-      const isFirst = (entry: Entry) => entry.text.startsWith(text);
-      const ranked = [...found.filter(isFirst), ...found.filter((entry) => !isFirst(entry))];
+      const ranked = find(await load(), query);
       return {
         total: ranked.length,
         items: ranked.slice(offset, offset + limit).map(({ summary }) => summary),

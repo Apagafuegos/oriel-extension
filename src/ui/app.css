@@ -141,9 +141,15 @@
 .view:focus {
   outline: none;
 }
-.search > .input {
-  width: calc(100% - 2 * var(--oriel-space-x4));
-  margin: 0 var(--oriel-space-x4) var(--oriel-space-x3);
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--oriel-space-x1);
+  margin: 0 var(--oriel-space-x3) var(--oriel-space-x3) var(--oriel-space-x4);
+}
+.search-row .input {
+  flex: 1;
+  min-width: 0;
 }
 .choices {
   display: grid;
@@ -174,4 +180,155 @@
 .detail-action {
   display: grid;
   padding: var(--oriel-space-x3) var(--oriel-space-x4) var(--oriel-space-x4);
+}
+.icon-button[aria-pressed="true"] {
+  background: var(--oriel-color-surface-selected);
+  color: var(--oriel-color-text-default);
+}
+/* As wide as the icon of a row, so that the names stay where they are. */
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--oriel-stroke-thin) solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-sm);
+  background: var(--oriel-color-surface-raised);
+}
+.box .icon {
+  width: 14px;
+  height: 14px;
+}
+.row[aria-checked="true"] .box {
+  border-color: transparent;
+  background: var(--oriel-color-action-primary-bg);
+}
+.pick-bar {
+  display: flex;
+  position: sticky;
+  bottom: 0;
+  align-items: center;
+  gap: var(--oriel-space-x1);
+  padding: var(--oriel-space-x2) var(--oriel-space-x3) var(--oriel-space-x2) var(--oriel-space-x4);
+  border-top: var(--oriel-stroke-thin) solid var(--oriel-color-border-divider);
+  background: var(--oriel-color-surface-base);
+}
+.done {
+  padding-top: var(--oriel-space-x3);
+}
+.pick-count {
+  flex: 1;
+  min-width: 0;
+}
+.button.quiet {
+  border-color: transparent;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--oriel-space-x2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.chips legend {
+  margin-bottom: var(--oriel-space-x1);
+  padding: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 var(--oriel-space-x3) 0 10px;
+  border: var(--oriel-stroke-thin) solid var(--oriel-color-border-control);
+  border-radius: var(--oriel-radius-md);
+  background: var(--oriel-color-surface-raised);
+  color: inherit;
+}
+.chip:is([data-mark="all"], [data-mark="added"]) {
+  border-color: transparent;
+  background: var(--oriel-color-action-primary-bg);
+  color: var(--oriel-color-action-primary-fg);
+}
+.chip[data-mark="removed"] .chip-text {
+  text-decoration: line-through;
+}
+.chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+.chip-mark .icon {
+  width: 12px;
+  height: 12px;
+}
+.chip[data-mark="none"] .chip-mark {
+  border: var(--oriel-stroke-thin) solid var(--oriel-color-border-control);
+  border-radius: 2px;
+}
+.chip.round[data-mark="none"] .chip-mark {
+  border-radius: var(--oriel-radius-full);
+}
+.chip[data-mark="some"] .chip-mark::before {
+  width: 10px;
+  height: 2px;
+  background: currentColor;
+  content: "";
+}
+.form-foot.two {
+  grid-template-columns: auto 1fr;
+  gap: var(--oriel-space-x2);
+}
+.organize {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--oriel-space-x2);
+  padding: 0 var(--oriel-space-x4) var(--oriel-space-x4);
+}
+.organize ul {
+  padding: 0;
+  list-style: none;
+}
+.organize form + .label {
+  margin-top: var(--oriel-space-x4);
+}
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--oriel-space-x1);
+  min-height: 40px;
+}
+.label-row > .icon {
+  margin-right: var(--oriel-space-x2);
+  color: var(--oriel-color-text-muted);
+}
+.label-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label-count {
+  color: var(--oriel-color-text-muted);
+  font-size: var(--oriel-typography-label-font-size);
+}
+.label-edit {
+  display: grid;
+  gap: var(--oriel-space-x2);
+  padding: var(--oriel-space-x2) 0 var(--oriel-space-x3);
+}
+.row[aria-checked="true"] .box .icon {
+  color: var(--oriel-color-action-primary-fg);
 }

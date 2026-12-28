@@ -1,6 +1,7 @@
 import { batch, createMemo, createSignal, createUniqueId, type JSX, onMount, Show } from "solid-js";
 import type { ItemSummary } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "./client.ts";
+import { IconButton } from "./controls.tsx";
 import { ItemRow, rowId } from "./ItemRow.tsx";
 import { errorText, t } from "./i18n.ts";
 import { createListKeys } from "./list-keys.ts";
@@ -24,7 +25,14 @@ export interface SearchProps {
   readonly initialQuery?: string;
   readonly onQuery?: (query: string) => void;
   readonly onChoose: (itemId: string) => void;
+  /** Names of the items that are picked, by ID. `null` while nobody is picking. */
+  readonly picks?: Picks | null;
+  readonly onPicks?: (picks: Picks | null) => void;
+  /** Changes what is picked. */
+  readonly onChange?: () => void;
+  readonly onOrganize?: () => void;
 }
+export type Picks = ReadonlyMap<string, string>;
 
 export function Search(props: SearchProps): JSX.Element {
   const listId = createUniqueId();
@@ -47,6 +55,30 @@ export function Search(props: SearchProps): JSX.Element {
     return pages().get(Math.floor(index / PAGE))?.[index % PAGE];
   };
 
+  const isPicking = () => (props.picks ?? null) !== null;
+  function choose(itemId: string, name: string): void {
+    if (!isPicking()) {
+      props.onChoose(itemId);
+      return;
+    }
+    const picks = new Map(props.picks);
+    if (!picks.delete(itemId)) picks.set(itemId, name);
+    props.onPicks?.(picks);
+  }
+  /** Of this search. What was picked before stays. */
+  async function pickAll(): Promise<void> {
+    const asked = version;
+    try {
+      const found = await props.client.send("items/labels", { query: query() });
+      if (asked !== version || !isPicking()) return;
+      const added = found.map(({ itemId, name }) => [itemId, name] as const);
+      props.onPicks?.(new Map([...(props.picks ?? []), ...added]));
+    } catch (cause) {
+      const code = codeOf(cause);
+      if (code !== "VaultLocked") setError(errorText(code));
+    }
+  }
+
   const keys = createListKeys({
     // Only string indexes, because the rows that are not loaded have no item ID yet.
     ids: () => {
@@ -56,7 +88,7 @@ export function Search(props: SearchProps): JSX.Element {
     },
     onChoose: (id) => {
       const item = itemAt(Number(id));
-      if (item !== undefined) props.onChoose(item.itemId);
+      if (item !== undefined) choose(item.itemId, item.name);
     },
   });
 
@@ -130,24 +162,42 @@ export function Search(props: SearchProps): JSX.Element {
 
   return (
     <div class="search">
-      <input
-        ref={(element) => {
-          field = element;
-        }}
-        type="search"
-        class="input"
-        role="combobox"
-        aria-label={t("search.label")}
-        placeholder={t("search.label")}
-        aria-expanded={total() > 0}
-        aria-controls={total() > 0 ? listId : undefined}
-        aria-activedescendant={activeDescendant()}
-        autocomplete="off"
-        maxLength={MAX_QUERY}
-        value={query()}
-        onInput={(event) => updateQuery(event.currentTarget.value)}
-        onKeyDown={keys.onKeyDown}
-      />
+      <div class="search-row">
+        <input
+          ref={(element) => {
+            field = element;
+          }}
+          type="search"
+          class="input"
+          role="combobox"
+          aria-label={t("search.label")}
+          placeholder={t("search.label")}
+          aria-expanded={total() > 0}
+          aria-controls={total() > 0 ? listId : undefined}
+          aria-activedescendant={activeDescendant()}
+          autocomplete="off"
+          maxLength={MAX_QUERY}
+          value={query()}
+          onInput={(event) => updateQuery(event.currentTarget.value)}
+          onKeyDown={keys.onKeyDown}
+        />
+        <Show when={props.onPicks !== undefined}>
+          <IconButton
+            icon="state.success"
+            label={t("pick.several")}
+            isPressed={isPicking()}
+            onClick={() => {
+              props.onPicks?.(isPicking() ? null : new Map());
+              field?.focus();
+            }}
+          />
+          <IconButton
+            icon="item.collection"
+            label={t("organize.title")}
+            onClick={() => props.onOrganize?.()}
+          />
+        </Show>
+      </div>
       <div role="status" class="visually-hidden">
         {answered() === null ? "" : t("search.results", { count: total() })}
       </div>
@@ -175,12 +225,33 @@ export function Search(props: SearchProps): JSX.Element {
                 isActive={index === activeIndex()}
                 position={index + 1}
                 count={total()}
-                onChoose={props.onChoose}
+                isPicked={isPicking() ? props.picks?.has(item.itemId) : undefined}
+                onChoose={() => choose(item.itemId, item.name)}
                 onHover={() => keys.setActive(String(index))}
               />
             );
           }}
         </VirtualList>
+      </Show>
+      <Show when={props.picks}>
+        {(picks) => (
+          <div class="pick-bar">
+            <span class="pick-count" role="status">
+              {t("pick.count", { count: picks().size })}
+            </span>
+            <button type="button" class="button quiet" onClick={() => void pickAll()}>
+              {t("pick.all")}
+            </button>
+            <button
+              type="button"
+              class="button primary"
+              disabled={picks().size === 0}
+              onClick={() => props.onChange?.()}
+            >
+              {t("pick.change")}
+            </button>
+          </div>
+        )}
       </Show>
     </div>
   );

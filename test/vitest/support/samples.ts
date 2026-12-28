@@ -102,6 +102,13 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   "items/edit": { itemId: ITEM },
   "items/confirm": { itemId: ITEM, password: "correct horse" },
   "items/folders": {},
+  "items/labels": { query: "" },
+  "items/arrange": { itemIds: [ITEM], addTags: ["travel"], removeTags: [] },
+  "items/delete-many": { itemIds: [ITEM] },
+  "labels/list": {},
+  "labels/add-folder": { name: "Work" },
+  "labels/rename": { kind: "tag", id: "travel", name: "Trips" },
+  "labels/delete": { kind: "folder", id: ITEM },
   "account/get": {},
   "sites/list": {},
   "sites/set": { host: "shop.example" },
@@ -188,5 +195,9 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
     discardUnsaved: true,
   },
   "items/save": { itemId: ITEM, expectedRevision: 3, item: '{"name":"Example"}' },
+  "items/arrange": {
+    ...{ itemIds: [ITEM], addTags: ["travel"], removeTags: ["old"], folderId: ITEM },
+    ...{ newFolder: "Work", favorite: true },
+  },
   "sites/set": { host: "shop.example", suggestionsOff: true, neverSave: true },
 };

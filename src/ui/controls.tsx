@@ -1,4 +1,4 @@
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { createUniqueId, For, type JSX, Match, Show, Switch } from "solid-js";
 import { Icon, type IconName } from "./Icon.tsx";
 import { t } from "./i18n.ts";
 
@@ -19,6 +19,7 @@ export interface TextFieldProps {
   readonly hint?: string;
   /** Several lines. */
   readonly multiline?: boolean;
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly ref?: (field: HTMLInputElement | HTMLTextAreaElement) => void;
   /** Buttons at the end of the field. */
   readonly children?: JSX.Element;
@@ -50,6 +51,7 @@ export function TextField(props: TextFieldProps) {
               type={props.type ?? "text"}
               min={props.min}
               max={props.max}
+              onKeyDown={(event) => props.onKeyDown?.(event)}
               onInput={(event) => props.onInput(event.currentTarget.value)}
             />
           }
@@ -152,17 +154,62 @@ export function IconButton(props: {
   readonly label: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /** Only for something that can be on or off. */
+  readonly isPressed?: boolean;
 }) {
   return (
     <button
       type="button"
       class="icon-button"
+      aria-pressed={props.isPressed}
       aria-label={props.label}
       title={props.label}
       disabled={props.disabled}
       onClick={() => props.onClick()}
     >
       <Icon name={props.icon} />
+    </button>
+  );
+}
+
+/** How a chip is for the things that it is about. `added` and `removed` are not saved yet. */
+export type Mark = "none" | "some" | "all" | "added" | "removed";
+
+/** Something that all, some or none of several things have. */
+export function Chip(props: {
+  readonly mark: Mark;
+  /** Only one of them can be on. */
+  readonly isRound?: boolean;
+  readonly label: string;
+  readonly onClick: () => void;
+}) {
+  const pressed = () =>
+    props.mark === "some" ? "mixed" : props.mark === "all" || props.mark === "added";
+  return (
+    <button
+      type="button"
+      class="chip"
+      classList={{ round: props.isRound === true }}
+      data-mark={props.mark}
+      aria-pressed={pressed()}
+      title={props.label}
+      onClick={() => props.onClick()}
+    >
+      {/* Always as wide, so that nothing moves under the pointer. */}
+      <span class="chip-mark" aria-hidden="true">
+        <Switch>
+          <Match when={props.mark === "all"}>
+            <Icon name="action.confirm" />
+          </Match>
+          <Match when={props.mark === "added"}>
+            <Icon name="action.add" />
+          </Match>
+          <Match when={props.mark === "removed"}>
+            <Icon name="action.close" />
+          </Match>
+        </Switch>
+      </span>
+      <span class="chip-text">{props.label}</span>
     </button>
   );
 }
@@ -186,6 +233,8 @@ export function ViewHeader(props: {
 /** Asks in place, before something that cannot be taken back. */
 export function Confirm(props: {
   readonly question: string;
+  /** What it is about, if the question does not say so. */
+  readonly detail?: string;
   readonly action: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
@@ -193,6 +242,9 @@ export function Confirm(props: {
   return (
     <div class="confirm" role="alertdialog" aria-label={props.question}>
       <p>{props.question}</p>
+      <Show when={props.detail}>
+        <p class="note-text">{props.detail}</p>
+      </Show>
       <div class="actions">
         <button
           type="button"

@@ -4,11 +4,15 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createAccount } from "../../src/vault/account.ts";
 import type { CacheChange } from "../../src/vault/cache.ts";
 import type { Core } from "../../src/vault/core.ts";
+import { createItems } from "../../src/vault/items.ts";
+import { createMutations } from "../../src/vault/mutations.ts";
+import { createOrganizer } from "../../src/vault/organizer.ts";
 import { itemSchema } from "../../src/vault/records.ts";
 import { createSession } from "../../src/vault/session.ts";
 import { createSync } from "../../src/vault/sync.ts";
 import { createLive } from "../../src/vault/ws.ts";
 import { memoryArea } from "./support/background.ts";
+import { memoryCache } from "./support/cache.ts";
 import { loadCore, loadPasswordCore } from "./support/core.ts";
 
 // Checks the interface that `test/mock-server` imitates. CI has no server, so this runs only with
@@ -209,6 +213,63 @@ it.skipIf(url === undefined)(
     await account.signOutDevice(own);
     expect(await first.session.isLocked()).toBe(true);
     await expect(account.unlock(PASSWORD)).rejects.toMatchObject({ code: "SignInNeeded" });
+  },
+  60_000,
+);
+
+it.skipIf(url === undefined)(
+  "sorts items into folders, for all devices",
+  async () => {
+    const email = `${randomUUID()}@pk.test`;
+    async function createVault() {
+      const profile = await createProfile(email);
+      const { session, account } = profile;
+      const cache = memoryCache();
+      const now = () => Date.now();
+      const mutations = createMutations({ session, cache, request: account.request, now });
+      const items = createItems({
+        ...{ session, cache, mutations, now },
+        ...{ isConfirmed: () => false, unlock: async () => true },
+      });
+      let cursor = 0;
+      const { run } = createSync({
+        cache: {
+          cursor: async () => cursor,
+          commit: async (change) => {
+            await cache.commit(change);
+            cursor = change.cursor ?? cursor;
+          },
+        },
+        ...{ request: account.request, flush: mutations.flush, onChanged: items.changed },
+      });
+      const organizer = createOrganizer({ items, mutations, now });
+      const names = async () => (await organizer.list()).folders.map((it) => [it.name, it.count]);
+      return { ...profile, cache, mutations, organizer, sync: run, names };
+    }
+    const [first, second] = [await createVault(), await createVault()];
+    await first.register(PASSWORD);
+    expect(await second.signIn(PASSWORD)).toBe("done");
+    const about = { schema_version: 1, item_version: 1, created_at: 1, updated_at: 1 };
+    const item = JSON.stringify({ ...about, name: "A", data: { login: { uris: [] } } });
+    const { itemId } = await first.mutations.save({ item });
+    const change = { itemIds: [itemId], addTags: ["x"], removeTags: [], newFolder: "Trips" };
+    expect(await first.organizer.arrange(change)).toBe(1);
+    await first.sync();
+    expect(await first.cache.isSent()).toBe(true);
+    await second.sync();
+    expect(await second.names()).toEqual([["Trips", 1]]);
+
+    const id = (await second.organizer.list()).folders[0]?.id ?? "";
+    await second.organizer.rename("folder", id, "Travel");
+    await second.sync();
+    await first.sync();
+    expect(await first.names()).toEqual([["Travel", 1]]);
+    await first.organizer.remove("folder", id);
+    await first.sync();
+    expect(await first.cache.isSent()).toBe(true);
+    await second.sync();
+    expect(await second.names()).toEqual([]);
+    expect((await second.organizer.list()).tags.map((it) => it.count)).toEqual([1]);
   },
   60_000,
 );

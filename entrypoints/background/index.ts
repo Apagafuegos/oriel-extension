@@ -37,6 +37,7 @@ import { createGeneratorHistory, GENERATOR_HISTORY } from "@/src/vault/generator
 import { createItems } from "@/src/vault/items.ts";
 import { createKeyStore } from "@/src/vault/key-store.ts";
 import { createMutations } from "@/src/vault/mutations.ts";
+import { createOrganizer } from "@/src/vault/organizer.ts";
 import { createPageScripts } from "@/src/vault/page-scripts.ts";
 import { createPasskeys } from "@/src/vault/passkeys.ts";
 import { createReprompt } from "@/src/vault/reprompt.ts";
@@ -137,11 +138,11 @@ export default defineBackground(() => {
     stayAwake: () => void runtime.getPlatformInfo(),
     async onSignedOut() {
       // Unsent changes stay, encrypted, for the next time that this account signs in here.
-      if ((await cache.queue()).length === 0) await cache.clear();
+      if (await cache.isSent()) await cache.clear();
       await announce();
     },
     async onReplaced(discardUnsaved) {
-      if (!discardUnsaved && (await cache.queue()).length > 0) {
+      if (!discardUnsaved && !(await cache.isSent())) {
         throw new ProtocolError("UnsavedChanges");
       }
       await cache.clear();
@@ -157,6 +158,7 @@ export default defineBackground(() => {
     ...{ session, cache, mutations, unlock: unlockWindow.ask, now: () => Date.now() },
     isConfirmed: (itemId) => reprompt.isConfirmed(itemId),
   });
+  const organizer = createOrganizer({ items, mutations, now: () => Date.now() });
   const sync = createSync({
     ...{ cache, request: account.request, flush: mutations.flush },
     onChanged: () => {},
@@ -417,6 +419,22 @@ export default defineBackground(() => {
       "items/save": (payload) => items.save(payload),
       "items/delete": async ({ itemId, expectedRevision }) => {
         await mutations.remove(itemId, expectedRevision);
+        return null;
+      },
+      "items/labels": async ({ query }) => (await items.sorting(query)).items,
+      "items/arrange": (payload) => organizer.arrange(payload),
+      "items/delete-many": ({ itemIds }) => mutations.removeAll(itemIds),
+      "labels/list": () => organizer.list(),
+      "labels/add-folder": async ({ name }) => {
+        await organizer.addFolder(name);
+        return null;
+      },
+      "labels/rename": async ({ kind, id, name }) => {
+        await organizer.rename(kind, id, name);
+        return null;
+      },
+      "labels/delete": async ({ kind, id }) => {
+        await organizer.remove(kind, id);
         return null;
       },
       "session/lock": async () => {

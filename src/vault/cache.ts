@@ -34,6 +34,21 @@ export interface QueuedWrite {
   readonly envelope: Uint8Array<ArrayBuffer> | null;
   readonly queuedAt: number;
 }
+/** A new version of a folder that the server does not have yet. At most one for each folder. */
+export interface QueuedFolder {
+  readonly id: string;
+  readonly writeId: string;
+  readonly expectedRevision: number;
+  readonly schemaVersion: number;
+  /** The server cannot delete a folder, so one without a content is deleted. */
+  readonly envelope: Uint8Array<ArrayBuffer>;
+  readonly queuedAt: number;
+}
+interface Answered {
+  readonly id: string;
+  readonly writeId: string;
+  readonly revision: number;
+}
 export type CacheErrorCode = "Unavailable" | "Full" | "Failed";
 export class CacheError extends Error {
   readonly code: CacheErrorCode;
@@ -49,19 +64,18 @@ export interface CacheChange {
   readonly cursor?: number;
   readonly enqueue?: readonly QueuedWrite[];
   /** Answered writes. `revision` is the one that the server gave to the item. */
-  readonly dequeue?: readonly {
-    readonly id: string;
-    readonly writeId: string;
-    readonly revision: number;
-  }[];
+  readonly dequeue?: readonly Answered[];
+  readonly enqueueFolders?: readonly QueuedFolder[];
+  readonly dequeueFolders?: readonly Answered[];
 }
-const VERSION = 1;
+const VERSION = 2;
 const ITEMS = "items";
 const FOLDERS = "folders";
 const QUEUE = "queue";
+const FOLDER_QUEUE = "folder-queue";
 const META = "meta";
 const CURSOR = "cursor";
-const STORES = [ITEMS, FOLDERS, QUEUE, META] as const;
+const STORES = [ITEMS, FOLDERS, QUEUE, FOLDER_QUEUE, META] as const;
 const settled = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -87,12 +101,15 @@ function open(database: string): Promise<IDBDatabase> {
   }
   return new Promise((resolve, reject) => {
     let blocked = false;
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
-      db.createObjectStore(ITEMS, { keyPath: "id" });
-      db.createObjectStore(FOLDERS, { keyPath: "id" });
-      db.createObjectStore(QUEUE, { keyPath: "id" });
-      db.createObjectStore(META);
+      if (oldVersion < 1) {
+        db.createObjectStore(ITEMS, { keyPath: "id" });
+        db.createObjectStore(FOLDERS, { keyPath: "id" });
+        db.createObjectStore(QUEUE, { keyPath: "id" });
+        db.createObjectStore(META);
+      }
+      if (oldVersion < 2) db.createObjectStore(FOLDER_QUEUE, { keyPath: "id" });
     };
     request.onblocked = () => {
       blocked = true;
@@ -146,14 +163,22 @@ export function createCache(database = "oriel-vault", onChanged: () => void = ()
   }
   /** Everything or nothing. Answers are handled before the writes that may replace them. */
   async function apply(transaction: IDBTransaction, change: CacheChange): Promise<void> {
-    const queue = transaction.objectStore(QUEUE);
-    for (const answered of change.dequeue ?? []) {
-      const stored = await settled<QueuedWrite | undefined>(queue.get(answered.id));
-      if (stored === undefined) continue;
-      if (stored.writeId === answered.writeId) queue.delete(answered.id);
-      else queue.put({ ...stored, expectedRevision: answered.revision });
-    }
-    for (const write of change.enqueue ?? []) queue.put(write);
+    const replace = async (
+      name: string,
+      dequeue: readonly Answered[] = [],
+      enqueue: readonly (QueuedWrite | QueuedFolder)[] = [],
+    ) => {
+      const queue = transaction.objectStore(name);
+      for (const answered of dequeue) {
+        const stored = await settled<Answered | undefined>(queue.get(answered.id));
+        if (stored === undefined) continue;
+        if (stored.writeId === answered.writeId) queue.delete(answered.id);
+        else queue.put({ ...stored, expectedRevision: answered.revision });
+      }
+      for (const write of enqueue) queue.put(write);
+    };
+    await replace(QUEUE, change.dequeue, change.enqueue);
+    await replace(FOLDER_QUEUE, change.dequeueFolders, change.enqueueFolders);
     if (change.cursor !== undefined) {
       const meta = transaction.objectStore(META);
       const stored = await settled<number | undefined>(meta.get(CURSOR));
@@ -175,7 +200,7 @@ export function createCache(database = "oriel-vault", onChanged: () => void = ()
     use("readonly", (t) => settled<T>(t.objectStore(name).get(key)));
   const all = <T>(name: string) =>
     use("readonly", (t) => settled<T[]>(t.objectStore(name).getAll()));
-  const oldest = (a: QueuedWrite, b: QueuedWrite) => a.queuedAt - b.queuedAt;
+  const oldest = (a: { queuedAt: number }, b: { queuedAt: number }) => a.queuedAt - b.queuedAt;
   return {
     item: (id: string) => get<CachedItem | undefined>(ITEMS, id),
     items: () => all<CachedItem>(ITEMS),
@@ -185,11 +210,19 @@ export function createCache(database = "oriel-vault", onChanged: () => void = ()
     queuedWrite: (id: string) => get<QueuedWrite | undefined>(QUEUE, id),
     /** Oldest first. */
     queue: async () => (await all<QueuedWrite>(QUEUE)).sort(oldest),
+    /** Oldest first. */
+    folderQueue: async () => (await all<QueuedFolder>(FOLDER_QUEUE)).sort(oldest),
+    /** The server has everything. */
+    isSent: () =>
+      use("readonly", async (t) => {
+        const counts = [QUEUE, FOLDER_QUEUE].map((it) => settled(t.objectStore(it).count()));
+        return (await Promise.all(counts)).every((it) => it === 0);
+      }),
     /** Everything or nothing. */
     async commit(change: CacheChange): Promise<void> {
       await use("readwrite", (t) => apply(t, change));
-      const { items = [], folders = [], enqueue = [], dequeue = [] } = change;
-      if ([items, folders, enqueue, dequeue].some((it) => it.length > 0)) onChanged();
+      const { cursor: _, ...records } = change;
+      if (Object.values(records).some((it) => it.length > 0)) onChanged();
     },
     async clear(): Promise<void> {
       await use("readwrite", async (t) => {
