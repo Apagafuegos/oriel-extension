@@ -170,8 +170,8 @@ importers:
         specifier: file:vendor/oriel-autofill-lexicon-1.0.0.tgz
         version: file:vendor/oriel-autofill-lexicon-1.0.0.tgz
       '@oriel/core-wasm':
-        specifier: file:vendor/oriel-core-wasm-0.10.0.tgz
-        version: file:vendor/oriel-core-wasm-0.10.0.tgz
+        specifier: file:vendor/oriel-core-wasm-0.11.0.tgz
+        version: file:vendor/oriel-core-wasm-0.11.0.tgz
       '@oriel/design-tokens':
         specifier: file:vendor/oriel-design-tokens-1.0.0.tgz
         version: file:vendor/oriel-design-tokens-1.0.0.tgz
@@ -692,9 +692,9 @@ packages:
     resolution: {integrity: sha512-iF9xEJX2FCbAu2RldOheGbNpOBZxoxjJnOSDhU5YY4W3/pkc/Vlx9R6aDZZSsX0cvloLRAzsSvGbonvxyZCjgg==, tarball: file:vendor/oriel-autofill-lexicon-1.0.0.tgz}
     version: 1.0.0
 
-  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.10.0.tgz':
-    resolution: {integrity: sha512-thHkkpqmh6CsFleq6pklEcvKXPhbIfZEEQKyM5eiV/1Aj392BQDeVwaqggtc4KipHtT6QJicgjWO04B3FtyUZg==, tarball: file:vendor/oriel-core-wasm-0.10.0.tgz}
-    version: 0.10.0
+  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.11.0.tgz':
+    resolution: {integrity: sha512-H8p+pX0iEC7OS/hnxzpQa8vZh2PoSCpbaRPsnQZ9AuKasiQiIpuOeJxsB5hqsCKJuXzUsJOneNlOcSUQL9iCgw==, tarball: file:vendor/oriel-core-wasm-0.11.0.tgz}
+    version: 0.11.0
     engines: {node: '>=24'}
 
   '@oriel/design-tokens@file:vendor/oriel-design-tokens-1.0.0.tgz':
@@ -3488,7 +3488,7 @@ snapshots:
 
   '@oriel/autofill-lexicon@file:vendor/oriel-autofill-lexicon-1.0.0.tgz': {}
 
-  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.10.0.tgz': {}
+  '@oriel/core-wasm@file:vendor/oriel-core-wasm-0.11.0.tgz': {}
 
   '@oriel/design-tokens@file:vendor/oriel-design-tokens-1.0.0.tgz': {}
 
