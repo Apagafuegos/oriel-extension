@@ -51,6 +51,10 @@ export function Arrange(props: ArrangeProps): JSX.Element {
   });
 
   const share = (has: (it: ItemLabels) => boolean): Share => shareOf(items() ?? [], has);
+  const part = (has: (it: ItemLabels) => boolean) => {
+    const all = items() ?? [];
+    return `${all.filter(has).length}/${all.length}`;
+  };
   const tags = createMemo(() => {
     const names = known().tags.map((it) => it.name);
     // New ones come last, where the user has just typed.
@@ -160,6 +164,7 @@ export function Arrange(props: ArrangeProps): JSX.Element {
                 isRound
                 label={t("edit.noFolder")}
                 mark={folderMark(null)}
+                share={part((it) => it.folderId === null)}
                 onClick={() => chooseFolder(null)}
               />
               <For each={known().folders}>
@@ -168,6 +173,7 @@ export function Arrange(props: ArrangeProps): JSX.Element {
                     isRound
                     label={name}
                     mark={folderMark(id)}
+                    share={part((it) => it.folderId === id)}
                     onClick={() => chooseFolder(id)}
                   />
                 )}
@@ -189,6 +195,7 @@ export function Arrange(props: ArrangeProps): JSX.Element {
                     <Chip
                       label={tag}
                       mark={markOf(tagShare(tag), wanted().get(tag))}
+                      share={part((it) => it.tags.includes(tag))}
                       onClick={() => setTag(tag, nextWanted(tagShare(tag), wanted().get(tag)))}
                     />
                   )}
@@ -211,6 +218,7 @@ export function Arrange(props: ArrangeProps): JSX.Element {
             <div class="chips">
               <Chip
                 label={t("edit.favorite")}
+                share={part((it) => it.favorite)}
                 mark={markOf(
                   share((it) => it.favorite),
                   favorite(),

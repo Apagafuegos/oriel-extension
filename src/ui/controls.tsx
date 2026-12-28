@@ -177,6 +177,8 @@ export function Chip(props: {
   readonly mark: Mark;
   /** Only one of them can be on. */
   readonly isRound?: boolean;
+  /** Such as `2/8`, if only some have it. A minus would look like something that is about to go. */
+  readonly share: string;
   readonly label: string;
   readonly onClick: () => void;
 }) {
@@ -208,6 +210,9 @@ export function Chip(props: {
         </Switch>
       </span>
       <span class="chip-text">{props.label}</span>
+      <Show when={props.mark === "some"}>
+        <span>{` ${props.share}`}</span>
+      </Show>
     </button>
   );
 }

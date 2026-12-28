@@ -80,11 +80,15 @@ it("shows what is about to change, and saves only that", async () => {
     <Arrange client={client} picks={picks} onBack={() => {}} onDone={(it) => done.push(it)} />
   ));
   await expect.element(button("Save")).toBeDisabled();
-  const isPressed = (name: string) => button(name).element().getAttribute("aria-pressed");
+  const isPressed = (name: string) =>
+    button(new RegExp(`^${name}`))
+      .element()
+      .getAttribute("aria-pressed");
   expect(["travel", "home", "money"].map(isPressed)).toEqual(["true", "mixed", "false"]);
+  await expect.element(button("home 1/2")).toBeVisible();
   await button("travel").click();
   await button("money").click();
-  await button("Family").click();
+  await button(/^Family/).click();
   await page.getByLabelText("New tag").fill("Home");
   await userEvent.keyboard("{Enter}");
   expect(["travel", "home", "money"].map(isPressed)).toEqual(["false", "true", "true"]);

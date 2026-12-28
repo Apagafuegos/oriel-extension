@@ -283,18 +283,12 @@
   width: 12px;
   height: 12px;
 }
-.chip[data-mark="none"] .chip-mark {
+.chip:is([data-mark="none"], [data-mark="some"]) .chip-mark {
   border: var(--oriel-stroke-thin) solid var(--oriel-color-border-control);
   border-radius: 2px;
 }
-.chip.round[data-mark="none"] .chip-mark {
+.chip.round:is([data-mark="none"], [data-mark="some"]) .chip-mark {
   border-radius: var(--oriel-radius-full);
-}
-.chip[data-mark="some"] .chip-mark::before {
-  width: 10px;
-  height: 2px;
-  background: currentColor;
-  content: "";
 }
 .form-foot.two {
   grid-template-columns: auto 1fr;
