@@ -12,6 +12,7 @@ import {
   Switch,
 } from "solid-js";
 import type { FillOutcome, ItemSummary, SessionState } from "@/src/protocol/messages.ts";
+import { Arrange } from "./Arrange.tsx";
 import { CurrentSite } from "./CurrentSite.tsx";
 import { type Client, codeOf } from "./client.ts";
 import { IconButton } from "./controls.tsx";
@@ -23,7 +24,8 @@ import { Icon, type IconName } from "./Icon.tsx";
 import { ItemDetail } from "./ItemDetail.tsx";
 import { errorText, t } from "./i18n.ts";
 import { Mark } from "./Mark.tsx";
-import { Search } from "./Search.tsx";
+import { Organize } from "./Organize.tsx";
+import { type Picks, Search } from "./Search.tsx";
 import { Unlock } from "./Unlock.tsx";
 
 // The vault in the popup and in the side panel. The popup is for one page and closes when it is
@@ -48,6 +50,7 @@ export interface AppProps {
 
 type View =
   | { readonly name: "site" | "search" | "new" | "generator" | "history" }
+  | { readonly name: "arrange" | "organize" }
   | { readonly name: "item"; readonly itemId: string }
   | { readonly name: "form"; readonly itemId: string | null; readonly itemType: ItemType };
 
@@ -78,6 +81,9 @@ export function App(props: AppProps): JSX.Element {
   const [state, setState] = createSignal(props.state);
   const [view, setView] = createSignal<View>(SITE);
   const [query, setQuery] = createSignal("");
+  const [picks, setPicks] = createSignal<Picks | null>(null);
+  /** What has just been done to several items. */
+  const [done, setDone] = createSignal<string | null>(null);
   const [outcome, setOutcome] = createSignal<FillOutcome | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [isBusy, setBusy] = createSignal(false);
@@ -94,12 +100,14 @@ export function App(props: AppProps): JSX.Element {
   function show(next: View): void {
     setError(null);
     setOutcome(null);
+    setDone(null);
     setView(next);
   }
   // Whoever unlocks the vault next starts from the beginning.
   createEffect(() => {
     if (isUnlocked()) return;
     setQuery("");
+    setPicks(null);
     show(SITE);
   });
   // What was said about the previous page does not concern this one.
@@ -152,7 +160,11 @@ export function App(props: AppProps): JSX.Element {
   /** Where the user is in the navigation. An opened item was found by searching. */
   const place = () => {
     const { name } = view();
-    return name === "item" ? "search" : name === "history" ? "generator" : name;
+    return ["item", "arrange", "organize"].includes(name)
+      ? "search"
+      : name === "history"
+        ? "generator"
+        : name;
   };
   const lock = () =>
     client.send("session/lock", {}).catch((failure) => setError(errorText(codeOf(failure))));
@@ -184,8 +196,35 @@ export function App(props: AppProps): JSX.Element {
         );
       case "search":
         return (
-          <Search client={client} initialQuery={query()} onQuery={setQuery} onChoose={openItem} />
+          <Search
+            client={client}
+            initialQuery={query()}
+            onQuery={setQuery}
+            onChoose={openItem}
+            picks={picks()}
+            onPicks={(next) => {
+              setDone(null);
+              setPicks(next);
+            }}
+            onChange={() => show({ name: "arrange" })}
+            onOrganize={() => show({ name: "organize" })}
+          />
         );
+      case "arrange":
+        return (
+          <Arrange
+            client={client}
+            picks={picks() ?? new Map()}
+            onBack={() => show({ name: "search" })}
+            onDone={(text) => {
+              setPicks(null);
+              show({ name: "search" });
+              setDone(text);
+            }}
+          />
+        );
+      case "organize":
+        return <Organize client={client} onBack={() => show({ name: "search" })} />;
       case "new":
         return <NewItem onChoose={(itemType) => show({ name: "form", itemId: null, itemType })} />;
       case "item":
@@ -276,6 +315,9 @@ export function App(props: AppProps): JSX.Element {
             </Show>
             <Show when={error()}>
               <p class="error message">{error()}</p>
+            </Show>
+            <Show when={isUnlocked() && done()}>
+              <p class="message done">{done()}</p>
             </Show>
           </div>
         </main>

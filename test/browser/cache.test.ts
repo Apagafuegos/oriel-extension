@@ -92,7 +92,7 @@ it("empties everything", async () => {
 
 it("reports an unavailable database", async () => {
   const blocker = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 2);
+    const request = indexedDB.open(DATABASE, 3);
     request.onupgradeneeded = () => request.result.createObjectStore("items");
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

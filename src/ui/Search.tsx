@@ -1,5 +1,16 @@
-import { batch, createMemo, createSignal, createUniqueId, type JSX, onMount, Show } from "solid-js";
-import type { ItemSummary } from "@/src/protocol/messages.ts";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  type JSX,
+  on,
+  onMount,
+  Show,
+} from "solid-js";
+import type { ItemSummary, Payload, ReplyPayload } from "@/src/protocol/messages.ts";
 import { type Client, codeOf } from "./client.ts";
 import { ItemRow, rowId } from "./ItemRow.tsx";
 import { errorText, t } from "./i18n.ts";
@@ -24,7 +35,14 @@ export interface SearchProps {
   readonly initialQuery?: string;
   readonly onQuery?: (query: string) => void;
   readonly onChoose: (itemId: string) => void;
+  /** Names of the items that are picked, by ID. `null` while nobody is picking. */
+  readonly picks?: Picks | null;
+  readonly onPicks?: (picks: Picks | null) => void;
+  /** Changes what is picked. */
+  readonly onChange?: () => void;
+  readonly onOrganize?: () => void;
 }
+export type Picks = ReadonlyMap<string, string>;
 
 export function Search(props: SearchProps): JSX.Element {
   const listId = createUniqueId();
@@ -34,6 +52,14 @@ export function Search(props: SearchProps): JSX.Element {
   const [answered, setAnswered] = createSignal<string | null>(null);
   const [pages, setPages] = createSignal<ReadonlyMap<number, readonly ItemSummary[]>>(new Map());
   const [error, setError] = createSignal<string | null>(null);
+  /** To find what still has to be sorted. Only while picking. */
+  const [labels, setLabels] = createSignal<ReplyPayload<"labels/list">>({ folders: [], tags: [] });
+  const [labelsOf, setLabelsOf] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const [within, setWithin] = createSignal<Payload<"labels/delete"> | null>(null);
+  const filter = () => {
+    const it = within();
+    return { query: query(), ...(it === null ? {} : { within: it }) };
+  };
   let field: HTMLInputElement | undefined;
   // The newest query. Answers of an older one are dropped, whatever order they arrive in.
   let version = 0;
@@ -47,6 +73,30 @@ export function Search(props: SearchProps): JSX.Element {
     return pages().get(Math.floor(index / PAGE))?.[index % PAGE];
   };
 
+  const isPicking = () => (props.picks ?? null) !== null;
+  function choose(itemId: string, name: string): void {
+    if (!isPicking()) {
+      props.onChoose(itemId);
+      return;
+    }
+    const picks = new Map(props.picks);
+    if (!picks.delete(itemId)) picks.set(itemId, name);
+    props.onPicks?.(picks);
+  }
+  /** Of this search. What was picked before stays. */
+  async function pickAll(): Promise<void> {
+    const asked = version;
+    try {
+      const found = await props.client.send("items/labels", filter());
+      if (asked !== version || !isPicking()) return;
+      const added = found.map(({ itemId, name }) => [itemId, name] as const);
+      props.onPicks?.(new Map([...(props.picks ?? []), ...added]));
+    } catch (cause) {
+      const code = codeOf(cause);
+      if (code !== "VaultLocked") setError(errorText(code));
+    }
+  }
+
   const keys = createListKeys({
     // Only string indexes, because the rows that are not loaded have no item ID yet.
     ids: () => {
@@ -56,7 +106,7 @@ export function Search(props: SearchProps): JSX.Element {
     },
     onChoose: (id) => {
       const item = itemAt(Number(id));
-      if (item !== undefined) props.onChoose(item.itemId);
+      if (item !== undefined) choose(item.itemId, item.name);
     },
   });
 
@@ -78,7 +128,7 @@ export function Search(props: SearchProps): JSX.Element {
     requested.add(pageIndex);
     try {
       const answer = await props.client.send("items/search", {
-        query: query(),
+        ...filter(),
         offset: pageIndex * PAGE,
         limit: PAGE,
       });
@@ -114,11 +164,49 @@ export function Search(props: SearchProps): JSX.Element {
   function updateQuery(value: string): void {
     setQuery(value);
     props.onQuery?.(value);
+    restart();
+  }
+  function restart(): void {
     version += 1;
     requested = new Set();
     isPending = true;
     keys.setActive(null);
     void load(0);
+  }
+
+  function narrow(value: string): void {
+    const [kind, ...rest] = value.split(":");
+    const isLabel = kind === "folder" || kind === "tag";
+    setWithin(isLabel ? { kind, id: rest.join(":") } : null);
+    restart();
+  }
+  async function loadLabels(): Promise<void> {
+    try {
+      const [all, sorted] = await Promise.all([
+        props.client.send("labels/list", {}),
+        props.client.send("items/labels", { query: "" }),
+      ]);
+      const folders = new Map(all.folders.map(({ id, name }) => [id, name]));
+      const textOf = (it: (typeof sorted)[number]) => {
+        const folder = it.folderId === null ? undefined : folders.get(it.folderId);
+        return [folder, it.tags.join(", ")].filter(Boolean).join(" · ");
+      };
+      setLabels(all);
+      setLabelsOf(new Map(sorted.map((it) => [it.itemId, textOf(it)])));
+    } catch (cause) {
+      const code = codeOf(cause);
+      if (code !== "VaultLocked") setError(errorText(code));
+    }
+  }
+  createEffect(
+    on(isPicking, (is) => {
+      if (is) void loadLabels();
+      else if (within() !== null) narrow("");
+    }),
+  );
+  function startPicking(is: boolean): void {
+    props.onPicks?.(is ? new Map() : null);
+    field?.focus();
   }
 
   onMount(() => {
@@ -130,24 +218,69 @@ export function Search(props: SearchProps): JSX.Element {
 
   return (
     <div class="search">
-      <input
-        ref={(element) => {
-          field = element;
-        }}
-        type="search"
-        class="input"
-        role="combobox"
-        aria-label={t("search.label")}
-        placeholder={t("search.label")}
-        aria-expanded={total() > 0}
-        aria-controls={total() > 0 ? listId : undefined}
-        aria-activedescendant={activeDescendant()}
-        autocomplete="off"
-        maxLength={MAX_QUERY}
-        value={query()}
-        onInput={(event) => updateQuery(event.currentTarget.value)}
-        onKeyDown={keys.onKeyDown}
-      />
+      <div class="search-row">
+        <input
+          ref={(element) => {
+            field = element;
+          }}
+          type="search"
+          class="input"
+          role="combobox"
+          aria-label={t("search.label")}
+          placeholder={t("search.label")}
+          aria-expanded={total() > 0}
+          aria-controls={total() > 0 ? listId : undefined}
+          aria-activedescendant={activeDescendant()}
+          autocomplete="off"
+          maxLength={MAX_QUERY}
+          value={query()}
+          onInput={(event) => updateQuery(event.currentTarget.value)}
+          onKeyDown={keys.onKeyDown}
+        />
+      </div>
+      <Show when={props.onPicks !== undefined}>
+        <div class="search-tools">
+          <Show
+            when={isPicking()}
+            fallback={
+              <>
+                <button type="button" class="button" onClick={() => startPicking(true)}>
+                  {t("pick.several")}
+                </button>
+                <button type="button" class="button" onClick={() => props.onOrganize?.()}>
+                  {t("organize.title")}
+                </button>
+              </>
+            }
+          >
+            <select
+              class="input"
+              aria-label={t("organize.title")}
+              onChange={(event) => narrow(event.currentTarget.value)}
+            >
+              <option value="">{t("organize.all")}</option>
+              <Show when={labels().folders.length > 0}>
+                <optgroup label={t("organize.folders")}>
+                  <option value="folder:none">{t("edit.noFolder")}</option>
+                  <For each={labels().folders}>
+                    {({ id, name }) => <option value={`folder:${id}`}>{name}</option>}
+                  </For>
+                </optgroup>
+              </Show>
+              <Show when={labels().tags.length > 0}>
+                <optgroup label={t("organize.tags")}>
+                  <For each={labels().tags}>
+                    {({ id, name }) => <option value={`tag:${id}`}>{name}</option>}
+                  </For>
+                </optgroup>
+              </Show>
+            </select>
+            <button type="button" class="button" onClick={() => startPicking(false)}>
+              {t("action.cancel")}
+            </button>
+          </Show>
+        </div>
+      </Show>
       <div role="status" class="visually-hidden">
         {answered() === null ? "" : t("search.results", { count: total() })}
       </div>
@@ -175,12 +308,34 @@ export function Search(props: SearchProps): JSX.Element {
                 isActive={index === activeIndex()}
                 position={index + 1}
                 count={total()}
-                onChoose={props.onChoose}
+                labels={isPicking() ? labelsOf().get(item.itemId) : undefined}
+                isPicked={isPicking() ? props.picks?.has(item.itemId) : undefined}
+                onChoose={() => choose(item.itemId, item.name)}
                 onHover={() => keys.setActive(String(index))}
               />
             );
           }}
         </VirtualList>
+      </Show>
+      <Show when={props.picks}>
+        {(picks) => (
+          <div class="pick-bar">
+            <span class="pick-count" role="status">
+              {t("pick.count", { count: picks().size })}
+            </span>
+            <button type="button" class="button quiet" onClick={() => void pickAll()}>
+              {t("pick.all")}
+            </button>
+            <button
+              type="button"
+              class="button primary"
+              disabled={picks().size === 0}
+              onClick={() => props.onChange?.()}
+            >
+              {t("pick.change")}
+            </button>
+          </div>
+        )}
       </Show>
     </div>
   );

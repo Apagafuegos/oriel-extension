@@ -2,10 +2,19 @@ import * as v from "valibot";
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { AccountStore } from "./account.ts";
 import { toBase64 } from "./base64.ts";
-import type { Cache, CachedItem, QueuedWrite } from "./cache.ts";
+import type { Cache, CachedItem, QueuedFolder, QueuedWrite } from "./cache.ts";
 import type { Core } from "./core.ts";
 import { NetError } from "./net.ts";
-import { envelope, itemRecord, itemSchema } from "./records.ts";
+import {
+  envelope,
+  type FolderJson,
+  folderRecord,
+  folderSchema,
+  itemRecord,
+  itemSchema,
+  localFolders,
+  openFolder,
+} from "./records.ts";
 import type { Session } from "./session.ts";
 import { createQueue } from "./storage.ts";
 
@@ -26,6 +35,29 @@ interface ItemJson {
   name: string;
   folder_id?: string | null;
   data: { login?: { passkeys?: { credential_id: string }[] } };
+}
+/** The parts of an item that are changed for many at once. */
+export interface Labels {
+  readonly folderId: string | null;
+  readonly tags: readonly string[];
+  readonly favorite: boolean;
+}
+/** Several changes that belong together. */
+export interface Rearrangement {
+  readonly itemIds: readonly string[];
+  readonly edit: (before: Labels) => Labels;
+  readonly folders?: readonly {
+    readonly id: string;
+    /** `null` if there is none, and the result to delete it. */
+    readonly edit: (before: FolderJson | null) => FolderJson | null;
+  }[];
+}
+interface SortedJson {
+  folder_id?: string | null;
+  tags?: readonly string[];
+  favorite?: boolean;
+  item_version: number;
+  updated_at: number;
 }
 /** An item with the changes that the server does not have yet. */
 export interface LocalItem {
@@ -52,6 +84,11 @@ const isEqual = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, at) => byte === b[at]);
 const passkeysOf = (item: ItemJson) => item.data.login?.passkeys ?? [];
 const isUuid = (value: unknown) => v.is(v.pipe(v.string(), v.uuid()), value);
+/** Encrypted or decrypted at once. Other work gets its turn in between. */
+const CHUNK = 100;
+const pause = () => new Promise((resolve) => setTimeout(resolve));
+const isSameList = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((it, at) => it === b[at]);
 /** Later requests would fail in the same way. */
 const endsFlush = (error: unknown) =>
   !(error instanceof NetError) || [0, 401, 429].includes(error.status) || error.status >= 500;
@@ -114,6 +151,12 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
     ...{ id, expectedRevision, writeId: crypto.randomUUID(), operation: "put", collectionId },
     ...{ folderId: isUuid(folderId) ? (folderId as string) : null },
     ...{ schemaVersion: SCHEMA_VERSION, envelope: new Uint8Array(sealed), queuedAt: now() },
+  });
+
+  const deletionOf = (id: string, expectedRevision: number): QueuedWrite => ({
+    ...{ id, expectedRevision, writeId: crypto.randomUUID(), operation: "delete" },
+    ...{ folderId: null, collectionId: null, schemaVersion: SCHEMA_VERSION },
+    ...{ envelope: null, queuedAt: now() },
   });
 
   /** What the server has now, as far as it told us. The next sync brings the rest. */
@@ -195,9 +238,53 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
     return edit(() => cache.commit({ items: [item], dequeue }));
   }
 
+  async function sendFolder(write: QueuedFolder): Promise<void> {
+    const { id, writeId } = write;
+    const body = {
+      ...{ expected_revision: write.expectedRevision, schema_version: write.schemaVersion },
+      envelope: toBase64(write.envelope),
+    };
+    const path = `/api/v1/vault/folders/${id}`;
+    const folder = await request({ method: "PUT", path, body, reply: folderSchema });
+    if (folder.id !== id) throw new NetError(502);
+    const dequeueFolders = [{ id, writeId, revision: folder.revision }];
+    return edit(() => cache.commit({ folders: [folder], dequeueFolders }));
+  }
+  /** There is only a name in a folder, so the last change wins. */
+  async function flushFolders(): Promise<void> {
+    const settled = new Set<string>();
+    const retried = new Set<string>();
+    for (;;) {
+      const write = (await cache.folderQueue()).find(({ id }) => !settled.has(id));
+      if (write === undefined) return;
+      const { id, writeId } = write;
+      try {
+        await sendFolder(write);
+      } catch (error) {
+        if (endsFlush(error)) throw error;
+        const { status, details } = error as NetError;
+        const conflict = v.safeParse(conflictSchema, details);
+        const revision =
+          status === 404 ? 0 : conflict.success ? conflict.output.current_revision : null;
+        if (retried.has(id) || revision === null) {
+          settled.add(id);
+          continue;
+        }
+        retried.add(id);
+        await edit(async () => {
+          const queued = (await cache.folderQueue()).find((it) => it.id === id);
+          if (queued?.writeId !== writeId) return;
+          await cache.commit({ enqueueFolders: [{ ...queued, expectedRevision: revision }] });
+        });
+      }
+    }
+  }
+
   /** Sends everything that is queued. Returns the conflict copies by the ID of the original. */
   const flush = (): Promise<ReadonlyMap<string, string>> =>
     inOrder(async () => {
+      // First, because the server refuses an item in a folder that it does not know.
+      await flushFolders();
       const copies = new Map<string, string>();
       // Each of these stays queued until the next time, so that no answer can keep us busy forever.
       const settled = new Set<string>();
@@ -250,9 +337,90 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
     });
   }
 
+  /** The new version of an item, or `null` if it stays the same. */
+  function rearranged(
+    core: Core,
+    handle: number,
+    userId: string,
+    { id, revision, ...previous }: LocalItem,
+    change: Rearrangement["edit"],
+  ): QueuedWrite | null {
+    const record = itemRecord(userId, id);
+    const item = JSON.parse(core.decrypt_item(handle, previous.envelope, ...record)) as SortedJson;
+    const before: Labels = {
+      ...{ folderId: item.folder_id ?? null, tags: item.tags ?? [] },
+      favorite: item.favorite ?? false,
+    };
+    const { folderId, tags, favorite } = change(before);
+    const isSame =
+      folderId === before.folderId && favorite === before.favorite && isSameList(tags, before.tags);
+    if (isSame) return null;
+    const json = JSON.stringify({
+      ...{ ...item, folder_id: folderId, tags, favorite },
+      ...{ item_version: item.item_version + 1, updated_at: now() },
+    });
+    return putOf(core, handle, userId, { id, json, expectedRevision: revision, previous });
+  }
+
   return {
     read,
     flush,
+
+    /**
+     * Sorts many items at once, and changes folders with them. All of it is stored, or nothing.
+     * Leaves out what somebody has deleted meanwhile. Returns how many items are different now.
+     */
+    async rearrange({ itemIds, edit: change, folders = [] }: Rearrangement): Promise<number> {
+      const count = await edit(async () => {
+        const enqueue: QueuedWrite[] = [];
+        for (let at = 0; at < itemIds.length; at += CHUNK) {
+          if (at > 0) await pause();
+          const chunk = await Promise.all(itemIds.slice(at, at + CHUNK).map(read));
+          await session.run((core, handle, userId) => {
+            for (const item of chunk) {
+              if (item === undefined) continue;
+              const write = rearranged(core, handle, userId, item, change);
+              if (write !== null) enqueue.push(write);
+            }
+          });
+        }
+        const known = new Map((await localFolders(cache)).map((it) => [it.id, it]));
+        const enqueueFolders = await session.run((core, handle, userId) =>
+          folders.map(({ id, edit: changeFolder }): QueuedFolder => {
+            const before = known.get(id);
+            const after = changeFolder(before ? openFolder(core, handle, userId, before) : null);
+            const text = after === null ? "" : JSON.stringify(after);
+            // It takes any text, and only the name of the record says that this is a folder.
+            const sealed = core.encrypt_item(handle, text, ...folderRecord(userId, id));
+            return {
+              ...{ id, writeId: crypto.randomUUID(), expectedRevision: before?.revision ?? 0 },
+              ...{ schemaVersion: SCHEMA_VERSION, envelope: new Uint8Array(sealed) },
+              queuedAt: now(),
+            };
+          }),
+        );
+        await cache.commit({ enqueue, enqueueFolders });
+        return enqueue.length;
+      });
+      // Sending hundreds of them takes a while, and all are safe here already.
+      void tryToFlush();
+      return count;
+    },
+
+    /** Moves many items to the trash. Returns how many there were. */
+    async removeAll(itemIds: readonly string[]): Promise<number> {
+      const count = await edit(async () => {
+        const items = await Promise.all(itemIds.map(read));
+        await session.run(() => {});
+        const enqueue = items.flatMap((it) =>
+          it === undefined ? [] : [deletionOf(it.id, it.revision)],
+        );
+        await cache.commit({ enqueue });
+        return enqueue.length;
+      });
+      void tryToFlush();
+      return count;
+    },
 
     /** `item` is the JSON of `decrypt_item`. Without an ID, it is a new item. */
     async save(change: {
@@ -325,11 +493,7 @@ export function createMutations({ session, cache, request, now }: MutationsOptio
         if ((await read(itemId)) === undefined) throw new ProtocolError("NotFound");
         // Deleting needs no key, but the locked vault cannot be changed.
         await session.run(() => {});
-        return {
-          ...{ id: itemId, expectedRevision, writeId: crypto.randomUUID(), operation: "delete" },
-          ...{ folderId: null, collectionId: null, schemaVersion: SCHEMA_VERSION },
-          ...{ envelope: null, queuedAt: now() },
-        };
+        return deletionOf(itemId, expectedRevision);
       });
       await tryToFlush();
     },
