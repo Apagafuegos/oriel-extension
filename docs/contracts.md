@@ -9,8 +9,8 @@ Interfaces that `oriel-extension` needs from other repositories: CR-1 to CR-9 of
 | CR-1 | `@oriel/core-wasm`                    | Yes    | CWB 1.3            | Released in v0.1.1                      | 2.6, 6.x   |
 | CR-2 | `@oriel/core-wasm`                    | Yes    | CWB 1.2            | Released in v0.1.1                      | 2.5        |
 | CR-3 | `@oriel/core-wasm`, `oriel-ipc-proto` | Yes    | CWB 1.5            | Released in v0.1.1                      | 8.2 to 8.6 |
-| CR-4 | `@oriel/core-wasm`                    | Yes    | `p1` 5.1, CWB 1.5  | Released in v0.1.1                      | 8.6        |
-| CR-5 | `oriel-ipc-proto`, `p7`               | Yes    | `p1` 4.3, `p7` 4.2 | Messages in v0.1.1, `p7` not started    | 8.5, 8.6   |
+| CR-4 | `@oriel/core-wasm`                    | Yes    | `p1` 5.1, CWB 1.5  | v2 grants in v0.10.0, see below         | 8.6        |
+| CR-5 | `oriel-ipc-proto`, `p7`               | Yes    | `p1` 4.3, `p7` 5.1 | Messages in v0.1.1, not sent yet        | 8.5, 8.6   |
 | CR-6 | `oriel-domain`, `@oriel/core-wasm`    | Yes    | CWB 1.4            | Released in v0.1.1                      | 7.2        |
 | CR-7 | `oriel-server`                        | Yes    | `p2` 3.2           | Implemented, not mounted yet, see below | 2.7        |
 | CR-8 | `@oriel/core-wasm`, `oriel-ipc-proto` | Yes    | None               | Released in v0.3.0                      | 8.4        |
@@ -18,7 +18,7 @@ Interfaces that `oriel-extension` needs from other repositories: CR-1 to CR-9 of
 
 ## Versions
 
-- `@oriel/core-wasm`: v0.4.0, the file `oriel-core-wasm-0.4.0.tgz` of the `oriel-core` release, SHA-256 `9ed177eb30296c26b47da222f8aee491fe50040fe70942f9f1d519760212cfe8`. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/oriel_wasm.d.ts` of the package; this document explains only what they do not say.
+- `@oriel/core-wasm`: v0.10.0. `vendor/README.md` says where the file comes from. Its handshake does not work with v0.1.1 on the other side. The types are in `dist/oriel_wasm.d.ts` of the package; this document explains only what they do not say.
 - `oriel-ipc-proto`: every message carries `v: u16`. This document describes `v = 1`. Fields are only added within a version.
 - `oriel-server`: the path prefix `/api/v1` is the version.
 - Binary values cross the WASM boundary as `Uint8Array`. Unix times in seconds and milliseconds cross as `bigint`. Sessions, logins, identities and connections are numeric handles that are never reused.
@@ -133,6 +133,11 @@ Grants are signed with Ed25519 and ML-DSA-65. **The paired desktop app signs the
 The extension calls this itself, whatever the desktop has approved. It has to count `prior_uses` by `grant_id`. Checks on tab, frame and visibility stay in the extension.
 
 The extension reports an expired grant (`agent grant expired`) in `agent/fill` results as `GrantExpired`, a host outside the grant (`domain not allowed by grant`) as `OriginMismatch`, and any other refusal as `PolicyDenied`.
+
+Since v0.10.0, only grants of format 2 are valid. They add two fields:
+
+- `access_level`: `"read"` or `"read_write"`. **A fill needs `"read_write"`**, because whoever is signed in can also change things. The module does not check this for a fill, so the extension does, and answers `PolicyDenied`.
+- `secret_place`: where an HTTP request may carry the secret. It has no meaning for a fill, and the extension ignores it.
 
 What a grant cannot say yet, and what the extension does until it can:
 

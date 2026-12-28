@@ -248,7 +248,8 @@ export default {
     "agents.turnOn": "Permitir que agentes preencham logins",
     "agents.limit":
       "Quando um valor está em uma página, qualquer script dessa página pode lê-lo. O Oriel não pode impedir isso.",
-    "agents.understood": "Entendo que um agente pode conseguir ler o que é preenchido",
+    "agents.account": "Depois de entrar, um agente pode usar sua conta neste navegador.",
+    "agents.understood": "Entendo que um agente pode ler o que é preenchido e usar a conta",
     "agents.on":
       "Os agentes podem preencher os logins que você permitir no aplicativo para desktop.",
     "agents.turnOff": "Parar todos os agentes",

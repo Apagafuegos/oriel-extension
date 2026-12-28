@@ -246,7 +246,9 @@ export default {
     "agents.turnOn": "Pozwól agentom wypełniać dane logowania",
     "agents.limit":
       "Gdy wartość znajdzie się na stronie, może ją odczytać każdy skrypt tej strony. Oriel nie może temu zapobiec.",
-    "agents.understood": "Rozumiem, że agent może odczytać to, co zostanie wypełnione",
+    "agents.account": "Po zalogowaniu agent może korzystać z Twojego konta w tej przeglądarce.",
+    "agents.understood":
+      "Rozumiem, że agent może odczytać to, co zostanie wypełnione, i korzystać z konta",
     "agents.on":
       "Agenci mogą wypełniać dane logowania, na które zezwolisz w aplikacji desktopowej.",
     "agents.turnOff": "Zatrzymaj wszystkich agentów",

@@ -247,7 +247,9 @@ export default {
     "agents.turnOn": "Aracıların giriş bilgilerini doldurmasına izin ver",
     "agents.limit":
       "Bir değer sayfaya girildiğinde o sayfadaki her betik onu okuyabilir. Oriel bunu engelleyemez.",
-    "agents.understood": "Bir aracının doldurulan bilgileri okuyabileceğini anlıyorum",
+    "agents.account": "Giriş yaptıktan sonra bir aracı bu tarayıcıda hesabınızı kullanabilir.",
+    "agents.understood":
+      "Bir aracının doldurulan bilgileri okuyabileceğini ve hesabı kullanabileceğini anlıyorum",
     "agents.on": "Aracılar, masaüstü uygulamasında izin verdiğiniz giriş bilgilerini doldurabilir.",
     "agents.turnOff": "Tüm aracıları durdur",
     "desktop.title": "Masaüstü uygulaması",

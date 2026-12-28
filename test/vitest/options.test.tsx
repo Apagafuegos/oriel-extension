@@ -110,8 +110,11 @@ describe("options: the settings sections", () => {
     const host = mount(() => <Agents settings={SETTINGS} onChange={onChange} />);
     buttonOf(host, t("agents.turnOn"))?.click();
     expect(changes).toEqual([]);
-    for (const text of ["agents.limit", "agent.fill.exposure", "agent.fill.separateProfile"]) {
-      expect(host.textContent).toContain(t(text as "agents.limit"));
+    for (const text of [
+      ...(["agents.limit", "agent.fill.exposure"] as const),
+      ...(["agents.account", "agent.fill.separateProfile"] as const),
+    ]) {
+      expect(host.textContent).toContain(t(text));
     }
     expect(buttonOf(host, t("agents.turnOn"))?.disabled).toBe(true);
     await expectAccessible(host);

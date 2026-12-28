@@ -251,7 +251,9 @@ export default {
     "agents.turnOn": "Autoriser les agents à remplir les identifiants",
     "agents.limit":
       "Dès qu’une valeur est dans une page, tous les scripts de cette page peuvent la lire. Oriel ne peut pas l’empêcher.",
-    "agents.understood": "Je comprends qu’un agent peut être en mesure de lire ce qui est rempli",
+    "agents.account": "Une fois connecté, un agent peut utiliser votre compte dans ce navigateur.",
+    "agents.understood":
+      "Je comprends qu’un agent peut lire ce qui est rempli et utiliser le compte",
     "agents.on":
       "Les agents peuvent remplir les identifiants que vous autorisez dans l’application de bureau.",
     "agents.turnOff": "Arrêter tous les agents",

@@ -248,7 +248,9 @@ export default {
     "agents.turnOn": "Agenten logins laten invullen",
     "agents.limit":
       "Zodra een waarde in een pagina staat, kan elk script op die pagina deze lezen. Oriel kan dat niet voorkomen.",
-    "agents.understood": "Ik begrijp dat een agent mogelijk kan lezen wat is ingevuld",
+    "agents.account": "Na het inloggen kan een agent je account in deze browser gebruiken.",
+    "agents.understood":
+      "Ik begrijp dat een agent mogelijk kan lezen wat is ingevuld en het account kan gebruiken",
     "agents.on": "Agenten mogen logins invullen die je in de desktop-app toestaat.",
     "agents.turnOff": "Alle agenten stoppen",
     "desktop.title": "Desktop-app",
