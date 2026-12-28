@@ -227,7 +227,8 @@ export default {
     "agents.turnOn": "Let agents fill logins",
     "agents.limit":
       "Once a value is in a page, every script on that page can read it. Oriel cannot prevent this.",
-    "agents.understood": "I understand that an agent may be able to read what is filled",
+    "agents.account": "After signing in, an agent can use your account in this browser.",
+    "agents.understood": "I understand that an agent may read what is filled and use the account",
     "agents.on": "Agents may fill logins that you allow in the desktop app.",
     "agents.turnOff": "Stop all agents",
     "desktop.title": "Desktop app",

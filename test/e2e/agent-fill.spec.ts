@@ -20,7 +20,9 @@ const TURN_ON = "Let agents fill logins";
 /** Like a user who reads what it means. */
 async function turnOn(options: Page): Promise<void> {
   await options.getByRole("button", { name: TURN_ON }).click();
-  await options.getByLabel("I understand that an agent may be able to read").check();
+  await options
+    .getByLabel("I understand that an agent may read what is filled and use the account")
+    .check();
   await options.getByRole("button", { name: TURN_ON }).click();
   await expect(options.getByRole("button", { name: "Stop all agents" })).toBeVisible();
 }
@@ -56,7 +58,7 @@ async function start(
           ...signGrant(desktop.identity, {
             ...{ id: crypto.randomUUID(), principal: "coder", itemIds: [itemId], tags: [] },
             ...{ hosts: ["shop.pk.test"], operations: [3], maxUses: 1 },
-            ...{ issuedAt: now - 10, expiresAt: now + 60 },
+            ...{ issuedAt: now - 10, expiresAt: now + 60, access: 2, place: [1] },
             ...grant,
           }),
           ...body,
@@ -153,6 +155,55 @@ test.describe("agent-fill", () => {
     await expect(page.getByLabel("Password")).toHaveValue("");
   });
 
+  test("fills nothing while the vault is locked, and asks the user to unlock it", async ({
+    context,
+    product,
+    desktop,
+    options,
+    pages,
+    page,
+    url,
+  }) => {
+    pages.set("shop.pk.test/login", STAYS);
+    const address = url("shop.pk.test", "/login");
+    const agent = await start({ desktop, options, product }, { page, address });
+    await product.send("session/lock", {});
+    const opened = context.waitForEvent("page");
+    await agent.ask();
+    expect(await agent.answer()).toEqual({ Err: { code: "VaultLocked" } });
+    await expect(page.getByLabel("Username")).toHaveValue("");
+    await expect(page.getByLabel("Password")).toHaveValue("");
+
+    const unlock = await opened;
+    await unlock.getByLabel("Master password").fill(PASSWORD);
+    const closed = unlock.waitForEvent("close");
+    await unlock.getByRole("button", { name: "Unlock", exact: true }).click();
+    await closed;
+    // Unlocking alone fills nothing. The agent has to ask again.
+    await expect(page.getByLabel("Password")).toHaveValue("");
+    await agent.ask({}, { target_tab_selector: { origin: new URL(address).origin } });
+    expect(await agent.answer()).toMatchObject({ Ok: { exposure: "dom-readable" } });
+    expect(await page.evaluate("window.sent")).toBe("canary-password");
+  });
+
+  test("fills nothing for a permission that is only for reading", async ({
+    product,
+    desktop,
+    options,
+    pages,
+    page,
+    url,
+  }) => {
+    pages.set("shop.pk.test/login", STAYS);
+    const agent = await start(
+      { desktop, options, product },
+      { page, address: url("shop.pk.test", "/login") },
+    );
+    await agent.ask({ access: 1 });
+    expect(await agent.answer()).toEqual({ Err: { code: "PolicyDenied" } });
+    await expect(page.getByLabel("Password")).toHaveValue("");
+  });
+
   test("fills nothing while the page hides the notice", async ({
     product,
     desktop,
@@ -245,6 +296,8 @@ test.describe("agent-consent", () => {
     await options.getByRole("button", { name: "Stop all agents" }).click();
     await options.getByRole("button", { name: TURN_ON }).click();
     await expect(options.getByText("every script on that page can read it")).toBeVisible();
+    await expect(options.getByText("can also read what was filled in")).toBeVisible();
+    await expect(options.getByText("an agent can use your account in this browser")).toBeVisible();
     await expect(options.getByText("separate browser profile")).toBeVisible();
     await expect(options.getByRole("button", { name: TURN_ON })).toBeDisabled();
     await page.bringToFront();

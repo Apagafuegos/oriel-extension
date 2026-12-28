@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@oriel/autofill-lexicon": "file:vendor/oriel-autofill-lexicon-1.0.0.tgz",
-    "@oriel/core-wasm": "file:vendor/oriel-core-wasm-0.5.0.tgz",
+    "@oriel/core-wasm": "file:vendor/oriel-core-wasm-0.10.0.tgz",
     "@oriel/design-tokens": "file:vendor/oriel-design-tokens-1.0.0.tgz",
     "@oriel/i18n": "file:vendor/oriel-i18n-1.0.0.tgz",
     "@oriel/icons": "file:vendor/oriel-icons-1.0.0.tgz",

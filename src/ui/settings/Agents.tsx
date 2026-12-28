@@ -29,6 +29,7 @@ export function Agents(props: AgentsProps): JSX.Element {
     <>
       <p>{t("agents.limit")}</p>
       <p>{t("agent.fill.exposure")}</p>
+      <p>{t("agents.account")}</p>
       <p>{t("agent.fill.separateProfile")}</p>
     </>
   );

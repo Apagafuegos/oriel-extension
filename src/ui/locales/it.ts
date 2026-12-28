@@ -226,7 +226,9 @@ export default {
     "agents.turnOn": "Consenti agli agenti di compilare gli accessi",
     "agents.limit":
       "Quando un valore è in una pagina, qualsiasi script di quella pagina può leggerlo. Oriel non può impedirlo.",
-    "agents.understood": "Capisco che un agente potrebbe leggere ciò che viene compilato",
+    "agents.account": "Dopo l’accesso, un agente può usare il tuo account in questo browser.",
+    "agents.understood":
+      "Capisco che un agente potrebbe leggere ciò che viene compilato e usare l’account",
     "agents.on": "Gli agenti possono compilare gli accessi che autorizzi nell’app desktop.",
     "agents.turnOff": "Ferma tutti gli agenti",
     "desktop.title": "App desktop",

@@ -225,7 +225,8 @@ export default {
     "agents.turnOn": "에이전트의 로그인 정보 입력 허용",
     "agents.limit":
       "값이 페이지에 입력되면 해당 페이지의 모든 스크립트가 읽을 수 있습니다. Oriel는 이를 막을 수 없습니다.",
-    "agents.understood": "에이전트가 입력된 내용을 읽을 수 있음을 이해합니다",
+    "agents.account": "로그인한 후 에이전트는 이 브라우저에서 내 계정을 사용할 수 있습니다.",
+    "agents.understood": "에이전트가 입력된 내용을 읽고 계정을 사용할 수 있음을 이해합니다",
     "agents.on": "에이전트는 데스크톱 앱에서 허용한 로그인 정보를 입력할 수 있습니다.",
     "agents.turnOff": "모든 에이전트 중지",
     "desktop.title": "데스크톱 앱",

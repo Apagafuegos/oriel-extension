@@ -23,7 +23,9 @@ const grantSchema = v.object({
   grant_id: v.string(),
   principal_id: v.string(),
   expires_at_unix: v.number(),
-  /** `oriel-core` has no such field yet. Until it does, no grant can forbid it. */
+  /** `secret_place` is left out, because it is only about HTTP requests. */
+  access_level: v.picklist(["read", "read_write"]),
+  /** Not in the grants of `oriel-core` 0.10.0. Until it is, no grant can forbid it. */
   forbid_automation: v.optional(v.boolean(), false),
 });
 export type Grant = v.InferOutput<typeof grantSchema>;
@@ -85,7 +87,10 @@ export async function checkGrant(
       [...(target?.tags ?? [])],
       ...([target?.origin, priorUses] as const),
     );
-    return v.parse(grantSchema, JSON.parse(json));
+    const grant = v.parse(grantSchema, JSON.parse(json));
+    // Whoever is signed in can also change things, so a permission to read is not enough.
+    if (grant.access_level !== "read_write") throw new Refusal("PolicyDenied");
+    return grant;
   } catch (error) {
     const text = String(error);
     if (text.includes("agent grant expired")) throw new Refusal("GrantExpired");

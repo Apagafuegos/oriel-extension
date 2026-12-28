@@ -226,7 +226,9 @@ export default {
     "agents.turnOn": "Permitir que los agentes rellenen inicios de sesión",
     "agents.limit":
       "Cuando un valor está en una página, cualquier script de esa página puede leerlo. Oriel no puede impedirlo.",
-    "agents.understood": "Entiendo que un agente podría leer lo que se rellena",
+    "agents.account":
+      "Después de iniciar sesión, un agente puede usar tu cuenta en este navegador.",
+    "agents.understood": "Entiendo que un agente podría leer lo que se rellena y usar la cuenta",
     "agents.on":
       "Los agentes pueden rellenar los inicios de sesión que permitas en la aplicación de escritorio.",
     "agents.turnOff": "Detener todos los agentes",

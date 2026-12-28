@@ -5,7 +5,7 @@ import { createGrantUses } from "@/src/agent/grant.ts";
 import type { FromDesktop } from "@/src/bridge/messages.ts";
 import type { Part } from "@/src/protocol/kinds.ts";
 import { NetError } from "@/src/vault/net.ts";
-import { type GrantFields, signGrant } from "../mock-host/grant.ts";
+import { encode, type GrantFields, signGrant } from "../mock-host/grant.ts";
 import { createIdentity } from "../mock-host/responder.ts";
 import { createBackground, memoryArea, type PageOptions, settle } from "./support/background.ts";
 import { loadCore } from "./support/core.ts";
@@ -19,6 +19,7 @@ const desktop = createIdentity();
 const GRANT: GrantFields = {
   ...{ id: "g1", principal: "coder", itemIds: ["a"], tags: [], hosts: ["shop.example"] },
   ...{ operations: [3], issuedAt: NOW / 1000 - 10, expiresAt: NOW / 1000 + 600, maxUses: 1 },
+  ...{ access: 2, place: [1] },
 };
 const request = (grant: Partial<GrantFields> = {}, change: Partial<Request> = {}): Request => ({
   ...{ request_id: "r", pk_ref: "pk_ref:01J0000000000000000000000A", item_id: "a" },
@@ -192,6 +193,14 @@ describe("agent-fill", () => {
     expect(it.background.session.text()).toContain("canary");
   });
 
+  it.each<[string, GrantFields["place"]]>([
+    ["basic", [2]],
+    ["a header", [3, "X-Api-Key"]],
+  ])("does not care where a request would carry the secret: %s", async (_, place) => {
+    const it = setUp();
+    expect(await it.ask(request({ place }), await it.open())).toHaveProperty("Ok");
+  });
+
   it("finds an item by a tag of the grant", async () => {
     const tagged = setUp();
     const { vault } = tagged.background.autofill.forAgents;
@@ -238,7 +247,10 @@ describe("agent-fill refuses", () => {
 
   it.each<[string, Partial<GrantFields>, Partial<Request>]>([
     ["another item", { itemIds: ["b"] }, {}],
-    ["another operation", { operations: [1, 2, 4] }, {}],
+    ["another operation", { operations: [1, 4, 5, 6] }, {}],
+    ["an operation that nobody knows", { operations: [3, 2] }, {}],
+    ["reading only", { access: 1 }, {}],
+    ["an access that nobody knows", { access: 3 }, {}],
     ["later", { issuedAt: NOW / 1000 + 100 }, {}],
     ["no use at all", { maxUses: 0 }, {}],
     ["filling without submitting", {}, { policy: "fill-only" }],
@@ -248,6 +260,20 @@ describe("agent-fill refuses", () => {
     const it = setUp();
     const page = await it.open();
     expect(await it.refusal(request(grant, change), page)).toBe("PolicyDenied");
+    expect(it.background.revealed).toEqual([]);
+  });
+
+  it("PolicyDenied: a grant of the first format, which says nothing about access", async () => {
+    const it = setUp();
+    const page = await it.open();
+    const { id, principal, itemIds, tags, hosts, operations, issuedAt, expiresAt } = GRANT;
+    const old = encode([
+      ...[1, id, principal, itemIds, tags, hosts, operations],
+      ...[issuedAt, expiresAt, 1, false],
+    ]);
+    const grant_signature = [...desktop.signGrant(Uint8Array.from(old))];
+    const change = { grant_cbor: old, grant_signature };
+    expect(await it.refusal(request({}, change), page)).toBe("PolicyDenied");
     expect(it.background.revealed).toEqual([]);
   });
 
@@ -408,6 +434,7 @@ describe("agent-fill refuses", () => {
       verify_agent_grant: () =>
         JSON.stringify({
           ...{ grant_id: "g", principal_id: "p", expires_at_unix: NOW, forbid_automation: true },
+          access_level: "read_write",
         }),
     };
     const it = setUp({}, { loadCore: async () => core });

@@ -227,7 +227,9 @@ export default {
     "agents.turnOn": "Agenten Zugangsdaten ausfüllen lassen",
     "agents.limit":
       "Sobald ein Wert in einer Seite steht, kann ihn jedes Skript dieser Seite lesen. Oriel kann das nicht verhindern.",
-    "agents.understood": "Ich verstehe, dass ein Agent das Ausgefüllte möglicherweise lesen kann",
+    "agents.account": "Nach der Anmeldung kann ein Agent Ihr Konto in diesem Browser verwenden.",
+    "agents.understood":
+      "Ich verstehe, dass ein Agent das Ausgefüllte möglicherweise lesen und das Konto verwenden kann",
     "agents.on": "Agenten dürfen Zugangsdaten ausfüllen, die Sie in der Desktop-App erlauben.",
     "agents.turnOff": "Alle Agenten stoppen",
     "desktop.title": "Desktop-App",
