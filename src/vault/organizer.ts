@@ -66,15 +66,16 @@ export function createOrganizer({ items, mutations, now }: OrganizerOptions) {
     });
   }
 
-  async function renameTag(tag: string, wanted: string): Promise<void> {
+  async function renameTag(tag: string, wanted: string): Promise<string> {
     const { items: all } = await items.sorting();
     // Another spelling of the tag itself is what the user wants to change.
     const twin = all.flatMap((it) => it.tags).find((it) => it !== tag && isSame(it, wanted));
     const name = twin ?? wanted;
-    if (name === tag) return;
+    if (name === tag) return name;
     await editTag(tag, (tags) =>
       tags.includes(name) ? without(tags, tag) : tags.map((it) => (it === tag ? name : it)),
     );
+    return name;
   }
 
   return {
@@ -118,8 +119,13 @@ export function createOrganizer({ items, mutations, now }: OrganizerOptions) {
       const { folders } = await folderNamed(name);
       if (folders.length > 0) await mutations.rearrange({ itemIds: [], edit: (it) => it, folders });
     },
-    rename: (kind: Kind, id: string, name: string): Promise<void> =>
-      kind === "folder" ? renameFolder(id, name.trim()) : renameTag(id, name.trim()),
+    /** Resolves to the name that it has now, which may be that of a twin. */
+    async rename(kind: Kind, id: string, text: string): Promise<string> {
+      const name = text.trim();
+      if (kind === "tag") return renameTag(id, name);
+      await renameFolder(id, name);
+      return name;
+    },
     /** The items stay. */
     remove: (kind: Kind, id: string): Promise<void> =>
       kind === "folder" ? emptyFolder(id, null) : editTag(id, (tags) => without(tags, id)),

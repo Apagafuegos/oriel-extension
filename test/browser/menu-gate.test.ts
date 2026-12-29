@@ -36,6 +36,7 @@ beforeEach(async () => {
       (target as Element).closest?.("[data-option]")?.getAttribute("data-option") ?? null,
     onActivate: (option, via) => chosen.push(`${via} ${option}`),
     onHandoff: (option) => chosen.push(`popup ${option}`),
+    onLocal: (option) => option === "more" && chosen.push("more") > 0,
   });
 });
 afterEach(async () => {
@@ -64,6 +65,19 @@ describe.skipIf(!canProveVisibility())("menu-gate with proof of visibility", () 
     await click(SECOND);
     await sleep(SETTLE);
     expect(chosen).toEqual(["pointer a"]);
+  });
+
+  it("stays open after a choice that only shows more, and waits again before the next", async () => {
+    $("[data-option=a]").setAttribute("data-option", "more");
+    await sleep(SETTLE);
+    await click(FIRST);
+    await vi.waitFor(() => expect(chosen).toEqual(["more"]));
+    $("[data-option=more]").setAttribute("data-option", "a");
+    await click(FIRST);
+    await sleep(SETTLE);
+    expect(chosen).toEqual(["more"]);
+    await click(FIRST);
+    await vi.waitFor(() => expect(chosen).toEqual(["more", "pointer a"]));
   });
 
   it("ignores a click right after the menu appeared", async () => {

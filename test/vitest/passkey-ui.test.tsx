@@ -51,6 +51,26 @@ const showCreate = (q: PasskeyQuestion, over: Partial<CreateProps> = {}) => {
   return { host, ...calls };
 };
 describe("passkey-ui", () => {
+  it("keeps what the tags of this browser leave out apart, and within reach", async () => {
+    const [work, personal] = OPTIONS as [PasskeyOption, PasskeyOption];
+    const options = [work, { ...personal, hidden: true as const }];
+    const get = showChoose(question({ options }));
+    expect(get.host.textContent).not.toContain("Personal");
+    await expectAccessible(get.host);
+    await click(get.host, t("tags.showAll", { count: 1 }));
+    await click(get.host, "Personal");
+    expect(get.onChoose.mock.calls).toEqual([["o2"]]);
+    unmount();
+
+    const create = showCreate(question({ passkey: "create", options, account: SAME }));
+    expect(select(create.host).value).toBe("o1");
+    const group = create.host.querySelector("optgroup");
+    expect([group?.label, group?.textContent]).toEqual([t("tags.other"), "Personal"]);
+    await userEvent.selectOptions(select(create.host), "o2");
+    await click(create.host, t("action.save"));
+    expect(create.onChoose.mock.calls).toEqual([["o2"]]);
+  });
+
   it("shows choose get with the frame and calls back for every button", async () => {
     const c = showChoose(question({ topOrigin: "https://shop.example" }));
     shows(c.host, t("passkey.get"), "example.com", "Work (alice)", "Personal");

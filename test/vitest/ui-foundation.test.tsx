@@ -149,7 +149,7 @@ describe("ui-foundation: current site", () => {
     dispose?.();
     const other = mount({}, { tab: null });
     await expect.poll(() => other.host.textContent).toContain("Open a website");
-    expect(other.log).toEqual([]);
+    expect(other.log).toEqual(["tag-filter/get {}"]);
   });
 });
 

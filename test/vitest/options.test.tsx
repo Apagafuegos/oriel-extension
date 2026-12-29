@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { Settings, SiteEntry } from "@/src/protocol/messages.ts";
+import type { SessionState, Settings, SiteEntry, TagFilter } from "@/src/protocol/messages.ts";
 import { errorText, loadTexts, t } from "@/src/ui/i18n.ts";
 import { Agents } from "@/src/ui/settings/Agents.tsx";
 import { Autofill } from "@/src/ui/settings/Autofill.tsx";
 import { Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
+import { Tags } from "@/src/ui/settings/Tags.tsx";
 import { expectAccessible, fails, fakeClient, mount, unmount } from "./support/ui.ts";
 
 // The settings sections of the options page: what each control reports, and how the sites list
@@ -63,6 +64,61 @@ function entry(
     corrections: extra?.corrections ?? [],
   };
 }
+
+describe("options: the tags of this browser", () => {
+  const state: SessionState = {
+    ...{ status: "unlocked", mode: "full", offline: false, signInNeeded: false, retryAt: null },
+  };
+  function show(filter: TagFilter, isBroken = false) {
+    const fake = fakeClient({
+      "tag-filter/get": () => filter,
+      "tag-filter/set": isBroken ? fails("Offline") : () => null,
+    });
+    const done: string[] = [];
+    const host = mount(() => (
+      <Tags
+        client={fake.client}
+        state={state}
+        onStart={() => done.push("start")}
+        onSaved={() => done.push("saved")}
+      />
+    ));
+    const chips = () =>
+      [...host.querySelectorAll<HTMLButtonElement>(".chip")].map(
+        (it) => `${it.title}:${it.getAttribute("aria-pressed")}`,
+      );
+    return { ...fake, host, done, chips };
+  }
+
+  it("are chosen one by one, and the first one goes to new items", async () => {
+    const { host, payloads, chips, done } = show({
+      ...{ known: ["Home", "Work"], chosen: ["Work"], missing: [] },
+    });
+    await expect.poll(chips).toEqual(["Home:false", "Work:true"]);
+    expect(host.textContent).toContain(t("tags.new", { name: "Work" }));
+    await expectAccessible(host);
+    host.querySelector<HTMLButtonElement>("[title=Home]")?.click();
+    await expect.poll(chips).toEqual(["Home:true", "Work:true"]);
+    host.querySelector<HTMLButtonElement>("[title=Work]")?.click();
+    expect(payloads("tag-filter/set")).toEqual([{ tags: ["Work", "Home"] }, { tags: ["Home"] }]);
+    await expect.poll(() => done.filter((it) => it === "saved")).toHaveLength(2);
+    expect(host.textContent).toContain(t("tags.new", { name: "Home" }));
+  });
+
+  it("say what is gone, and take back what could not be stored", async () => {
+    const { host, chips } = show({ known: ["Job"], chosen: [], missing: ["Work"] }, true);
+    await expect.poll(() => host.textContent).toContain(t("tags.missing", { names: "Work" }));
+    host.querySelector<HTMLButtonElement>("[title=Job]")?.click();
+    await expect.poll(() => host.textContent).toContain(t("error.offline"));
+    expect(chips()).toEqual(["Job:false"]);
+  });
+
+  it("are not mentioned in a vault without tags", async () => {
+    const { host, payloads } = show({ known: [], chosen: [], missing: [] });
+    await expect.poll(() => payloads("tag-filter/get")).toHaveLength(1);
+    expect(host.textContent).toBe("");
+  });
+});
 
 describe("options: the settings sections", () => {
   it("reports only the key that a control changed", async () => {

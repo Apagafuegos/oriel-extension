@@ -336,3 +336,15 @@
 .row[aria-checked="true"] .box .icon {
   color: var(--oriel-color-action-primary-fg);
 }
+.show-all {
+  display: block;
+  margin: 0 auto var(--oriel-space-x3);
+}
+.missing-tags {
+  display: grid;
+  gap: var(--oriel-space-x3);
+  justify-items: start;
+}
+.view .missing-tags {
+  margin: var(--oriel-space-x3) var(--oriel-space-x4);
+}

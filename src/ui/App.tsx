@@ -24,6 +24,7 @@ import { Icon, type IconName } from "./Icon.tsx";
 import { ItemDetail } from "./ItemDetail.tsx";
 import { errorText, t } from "./i18n.ts";
 import { Mark } from "./Mark.tsx";
+import { MissingTags } from "./MissingTags.tsx";
 import { Organize } from "./Organize.tsx";
 import { type Picks, Search } from "./Search.tsx";
 import { Unlock } from "./Unlock.tsx";
@@ -87,6 +88,8 @@ export function App(props: AppProps): JSX.Element {
   const [outcome, setOutcome] = createSignal<FillOutcome | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [isBusy, setBusy] = createSignal(false);
+  /** The user has asked for what the tags of this browser leave out. */
+  const [isAll, setAll] = createSignal(false);
   onMount(() => onCleanup(client.onSessionChanged(setState)));
 
   const isUnlocked = () => state().status === "unlocked";
@@ -108,10 +111,20 @@ export function App(props: AppProps): JSX.Element {
     if (isUnlocked()) return;
     setQuery("");
     setPicks(null);
+    setAll(false);
     show(SITE);
   });
   // What was said about the previous page does not concern this one.
-  createEffect(on(pageKey, () => setOutcome(null), { defer: true }));
+  createEffect(
+    on(
+      pageKey,
+      () => {
+        setOutcome(null);
+        setAll(false);
+      },
+      { defer: true },
+    ),
+  );
   // A view without a field to start with leaves the focus on what is gone.
   createEffect(
     on(
@@ -136,6 +149,25 @@ export function App(props: AppProps): JSX.Element {
       return { key, items };
     },
   );
+  // Without them, the lists still work.
+  const [filter, { mutate: setFilter }] = createResource(
+    () => isUnlocked() && state(),
+    () => client.send("tag-filter/get", {}).catch(() => null),
+  );
+  /** Names the tags of this browser if they leave something out. */
+  const tagNames = () => (filter()?.chosen ?? []).join(", ");
+  const missingTags = () => {
+    const it = filter();
+    return it && it.chosen.length === 0 && it.missing.length > 0 ? it.missing : null;
+  };
+  async function forgetTags(): Promise<void> {
+    try {
+      await client.send("tag-filter/set", { tags: [] });
+      setFilter(null);
+    } catch (failure) {
+      setError(errorText(codeOf(failure)));
+    }
+  }
   /** Never those of the page that the user has just left. */
   const items = () => {
     const it = found();
@@ -192,6 +224,9 @@ export function App(props: AppProps): JSX.Element {
             }
             isBusy={isBusy()}
             onFill={(itemId) => void fill(itemId)}
+            isAll={isAll()}
+            onShowAll={() => setAll(true)}
+            tagNames={tagNames()}
           />
         );
       case "search":
@@ -199,6 +234,9 @@ export function App(props: AppProps): JSX.Element {
           <Search
             client={client}
             initialQuery={query()}
+            isAll={isAll()}
+            onShowAll={() => setAll(true)}
+            tagNames={tagNames()}
             onQuery={setQuery}
             onChoose={openItem}
             picks={picks()}
@@ -310,6 +348,9 @@ export function App(props: AppProps): JSX.Element {
             <Match when={isUnlocked()}>{currentView()}</Match>
           </Switch>
           <div role="status">
+            <Show when={isUnlocked() && view().name === "site" && missingTags()}>
+              {(tags) => <MissingTags tags={tags()} onDismiss={() => void forgetTags()} />}
+            </Show>
             <Show when={isUnlocked() && outcome()}>
               {(result) => <FillResult outcome={result()} />}
             </Show>

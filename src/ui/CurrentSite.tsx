@@ -3,6 +3,7 @@ import type { ItemSummary } from "@/src/protocol/messages.ts";
 import { ItemRow, rowId } from "./ItemRow.tsx";
 import { t } from "./i18n.ts";
 import { createListKeys } from "./list-keys.ts";
+import { ShowAll } from "./ShowAll.tsx";
 
 export interface CurrentSiteProps {
   /** `null` while they are looked up. The rest is there at once, so that the popup is not empty. */
@@ -13,12 +14,22 @@ export interface CurrentSiteProps {
   readonly noPageText: string;
   readonly isBusy: boolean;
   readonly onFill: (itemId: string) => void;
+  /** Also shows the items that are marked as `hidden`. */
+  readonly isAll?: boolean;
+  readonly onShowAll?: () => void;
+  /** What the shown items are tagged with. */
+  readonly tagNames?: string;
 }
 
 /** What fits the current page. Enter fills the first item, so one key is enough in most cases. */
 export function CurrentSite(props: CurrentSiteProps) {
   let list: HTMLDivElement | undefined;
-  const items = () => props.items ?? [];
+  const items = () => (props.items ?? []).filter((it) => props.isAll || !it.hidden);
+  const hidden = () => (props.items ?? []).length - items().length;
+  const emptyText = () => {
+    if (props.host === null) return props.noPageText;
+    return hidden() > 0 ? t("tags.none", { names: props.tagNames ?? "" }) : t("fill.noMatch");
+  };
   const choose = (itemId: string) => {
     if (!props.isBusy) props.onFill(itemId);
   };
@@ -50,7 +61,7 @@ export function CurrentSite(props: CurrentSiteProps) {
         when={items().length > 0}
         fallback={
           <Show when={props.items !== null}>
-            <p class="empty">{props.host === null ? props.noPageText : t("fill.noMatch")}</p>
+            <p class="empty">{emptyText()}</p>
           </Show>
         }
       >
@@ -78,6 +89,9 @@ export function CurrentSite(props: CurrentSiteProps) {
             )}
           </For>
         </div>
+      </Show>
+      <Show when={hidden() > 0}>
+        <ShowAll hidden={hidden()} onShowAll={() => props.onShowAll?.()} />
       </Show>
     </section>
   );

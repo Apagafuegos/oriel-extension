@@ -36,7 +36,10 @@ export function ItemRow(props: ItemRowProps) {
       // Keeps the focus where it is.
       onMouseDown={(event) => event.preventDefault()}
       onMouseMove={() => props.onHover(props.item.itemId)}
-      onClick={() => props.onChoose(props.item.itemId)}
+      onClick={({ detail }) => {
+        // The second click of a double click may have been meant for what was here before.
+        if (props.action === undefined || detail < 2) props.onChoose(props.item.itemId);
+      }}
     >
       {/* What can be filled here is nearly always a login, so the kind says nothing. */}
       <Show when={props.action === undefined}>

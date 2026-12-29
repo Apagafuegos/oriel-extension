@@ -1,6 +1,12 @@
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type { Part } from "@/src/protocol/kinds.ts";
-import type { Countdown, ItemSummary, Payload, ReplyPayload } from "@/src/protocol/messages.ts";
+import type {
+  Countdown,
+  ItemSummary,
+  Payload,
+  ReplyPayload,
+  TagFilter,
+} from "@/src/protocol/messages.ts";
 import type { AutofillVault, Suggestion } from "./autofill.ts";
 import type { Cache } from "./cache.ts";
 import type { Core } from "./core.ts";
@@ -59,6 +65,7 @@ export interface SavedPasskey {
   readonly credentialId: string;
   readonly username: string;
   readonly isDiscoverable: boolean;
+  readonly hidden?: true;
 }
 /** What `webauthn_list` tells about a passkey. */
 interface ListedPasskey {
@@ -92,6 +99,7 @@ interface Index {
   /** By name. */
   readonly sorted: readonly Entry[];
   readonly folders: readonly { readonly id: string; readonly name: string }[];
+  readonly tags: ReadonlySet<string>;
   readonly matches: Map<string, Promise<ReadonlyMap<string, Match>>>;
 }
 
@@ -118,9 +126,13 @@ export interface ItemsOptions {
   readonly isConfirmed: (itemId: string) => boolean;
   /** Lets the user unlock in the extension's own window. */
   readonly unlock: () => Promise<boolean>;
+  /** The tags that the user has chosen for this browser, see `tag-filter.ts`. */
+  readonly chosenTags?: () => Promise<readonly string[]>;
 }
 
-export function createItems({ session, cache, mutations, now, isConfirmed, unlock }: ItemsOptions) {
+export function createItems(options: ItemsOptions) {
+  const { session, cache, mutations, now, isConfirmed, unlock } = options;
+  const { chosenTags = async () => [] } = options;
   let index: Promise<Index> | null = null;
   /** What was already decrypted, so that a change costs only the items that it concerns. */
   let known: ReadonlyMap<string, Entry> = new Map();
@@ -189,6 +201,7 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     const byName = (a: { name: string }, b: { name: string }) => collator.compare(a.name, b.name);
     return {
       ...{ entries, matches: new Map(), folders: named.sort(byName) },
+      tags: new Set([...entries.values()].flatMap(({ labels }) => labels.tags)),
       sorted: [...entries.values()].sort((a, b) => byName(a.summary, b.summary)),
     };
   }
@@ -205,6 +218,33 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
     }
     return index;
   }
+
+  async function tagFilter({ tags }: Index): Promise<TagFilter> {
+    const wanted = await chosenTags();
+    return {
+      known: [...tags].sort(collator.compare),
+      chosen: wanted.filter((it) => tags.has(it)),
+      missing: wanted.filter((it) => !tags.has(it)),
+    };
+  }
+  /**
+   * Marks what this browser does not suggest. Nothing is left out here, because some callers need
+   * the whole vault. If no chosen tag is left, everything is suggested, or the vault would look
+   * empty.
+   */
+  async function marker(it: Index): Promise<(entry: Entry) => { readonly hidden?: true }> {
+    const { chosen } = await tagFilter(it);
+    return ({ labels: { tags } }) =>
+      chosen.length === 0 || tags.some((tag) => chosen.includes(tag)) ? {} : { hidden: true };
+  }
+  /** What a new item gets, so that this browser suggests it. */
+  async function tagsForNew(own: readonly string[] = []): Promise<readonly string[]> {
+    const { chosen } = await tagFilter(await load());
+    const [first] = chosen;
+    return first === undefined || own.some((it) => chosen.includes(it)) ? own : [...own, first];
+  }
+  /** Leaves out an empty list, like everything that is not set. */
+  const tagged = (tags: readonly string[]) => (tags.length === 0 ? {} : { tags });
 
   /** The whole item. Only for the action at hand. */
   async function open(itemId: string): Promise<{ item: VaultItem; revision: number } | null> {
@@ -335,10 +375,10 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
   /** Exact hosts first, and then by name. */
   async function loginsAt(origin: string) {
     const it = await load();
-    const matches = await matchesFor(it, origin);
+    const [matches, mark] = await Promise.all([matchesFor(it, origin), marker(it)]);
     const found = it.sorted.flatMap((entry) => {
       const match = matches.get(entry.summary.itemId);
-      return match === undefined ? [] : [{ entry, match }];
+      return match === undefined ? [] : [{ entry, match, mark: mark(entry) }];
     });
     return found.sort((a, b) => Number(b.match.exactHost) - Number(a.match.exactHost));
   }
@@ -400,22 +440,27 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       return new Map([...parts].filter(([part]) => kinds.includes(part) && part !== "totp"));
     },
     async suggest(origin, purpose): Promise<Suggestion[]> {
-      const describe = async (entry: Entry, match: Match | null): Promise<Suggestion> => {
+      const describe = async (
+        entry: Entry,
+        match: Match | null,
+        mark: { readonly hidden?: true },
+      ): Promise<Suggestion> => {
         const { itemId, name, subtitle } = entry.summary;
         const { kinds } = await detailsOf(entry);
-        const about = match === null ? {} : savedHost(match);
+        const about = { ...(match === null ? {} : savedHost(match)), ...mark };
         return { itemId, name, subtitle, kinds, exactHost: match?.exactHost ?? true, ...about };
       };
       if (purpose === "login") {
         const logins = await loginsAt(origin);
-        return Promise.all(logins.map(({ entry, match }) => describe(entry, match)));
+        return Promise.all(logins.map(({ entry, match, mark }) => describe(entry, match, mark)));
       }
       const itemType = purpose === "card" ? "paymentCard" : "identity";
-      const { sorted } = await load();
+      const it = await load();
+      const mark = await marker(it);
       return Promise.all(
-        sorted
+        it.sorted
           .filter(({ summary }) => summary.itemType === itemType)
-          .map((entry) => describe(entry, null)),
+          .map((entry) => describe(entry, null, mark(entry))),
       );
     },
     codeAt: async (itemId, time) => codeOf((await openOrThrow(itemId)).item, time),
@@ -438,6 +483,7 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       const item = {
         ...{ schema_version: 1, item_version: 1, created_at: time, updated_at: time, name },
         ...(folderId === undefined ? {} : { folder_id: folderId }),
+        ...tagged(await tagsForNew()),
         data: { login: { username, password, uris: [{ uri }] } },
       };
       await mutations.save({ item: JSON.stringify(item) });
@@ -478,6 +524,8 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
 
   return {
     vault,
+    tagFilter: async (): Promise<TagFilter> => tagFilter(await load()),
+    tagsForNew: () => tagsForNew(),
 
     /** How everything is sorted, by name. */
     async sorting(query = "", within?: Within): Promise<Sorting> {
@@ -490,18 +538,22 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
 
     /** For the current page. Logins for exactly this host come first. */
     suggest: async (origin: string): Promise<ItemSummary[]> =>
-      (await loginsAt(origin)).map(({ entry, match }) => ({
-        ...{ ...entry.summary, ...savedHost(match) },
+      (await loginsAt(origin)).map(({ entry, match, mark }) => ({
+        ...{ ...entry.summary, ...savedHost(match), ...mark },
       })),
 
     /** For a relying party, by the name of their items. */
     async passkeysFor(site: string): Promise<SavedPasskey[]> {
-      return (await listPasskeys())
+      const all = await listPasskeys();
+      const mark = await marker(await load());
+      return all
         .filter(({ passkey }) => passkey.rp_id === site && passkey.usable)
-        .map(({ entry: { summary }, passkey }) => ({
-          ...{ itemId: summary.itemId, name: summary.name, credentialId: passkey.credential_id },
-          username: passkey.user_name || passkey.user_display_name || summary.subtitle,
+        .map(({ entry, passkey }) => ({
+          ...{ itemId: entry.summary.itemId, name: entry.summary.name },
+          credentialId: passkey.credential_id,
+          username: passkey.user_name || passkey.user_display_name || entry.summary.subtitle,
           isDiscoverable: passkey.discoverable,
+          ...mark(entry),
         }));
     },
     /** Whether the user wants to confirm who they are before the item is used. */
@@ -536,11 +588,22 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       });
     },
 
-    async search(query: string, offset: number, limit: number, within?: Within) {
-      const ranked = find(await load(), query, within);
+    /** `all` also finds what the tags of this browser leave out. */
+    async search(
+      query: string,
+      offset: number,
+      limit: number,
+      { within, all = false }: { readonly within?: Within; readonly all?: boolean } = {},
+    ): Promise<ReplyPayload<"items/search">> {
+      const it = await load();
+      const mark = await marker(it);
+      const found = find(it, query, within);
+      const ranked = all ? found : found.filter((entry) => mark(entry).hidden !== true);
+      const hidden = found.length - ranked.length;
       return {
         total: ranked.length,
         items: ranked.slice(offset, offset + limit).map(({ summary }) => summary),
+        ...(hidden === 0 ? {} : { hidden }),
       };
     },
 
@@ -564,17 +627,17 @@ export function createItems({ session, cache, mutations, now, isConfirmed, unloc
       if (isClosed(item, itemId)) throw new ProtocolError("ConfirmationNeeded");
       return { revision, item: toDraft(item) };
     },
-    save: ({ item: draft, ...change }: Payload<"items/save">) =>
-      mutations.save({
-        ...change,
-        item: (before) =>
-          fromDraft(
-            draft,
-            before,
-            now(),
-            change.itemId !== undefined && isConfirmed(change.itemId),
-          ),
-      }),
+    async save({ item: draft, ...change }: Payload<"items/save">) {
+      const { itemId } = change;
+      if (itemId !== undefined) {
+        const item = (before: string | null) =>
+          fromDraft(draft, before, now(), isConfirmed(itemId));
+        return mutations.save({ ...change, item });
+      }
+      const item = JSON.parse(fromDraft(draft, null, now(), false)) as VaultItem;
+      const tags = tagged(await tagsForNew(item.tags));
+      return mutations.save({ ...change, item: JSON.stringify({ ...item, ...tags }) });
+    },
 
     /** The cache has something else now. */
     changed(): void {

@@ -1,6 +1,7 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import type { PasskeyOption, PasskeyQuestion } from "@/src/protocol/messages.ts";
 import { t } from "../i18n.ts";
+import { ShowAll } from "../ShowAll.tsx";
 
 export interface ChooseProps {
   readonly question: PasskeyQuestion;
@@ -18,10 +19,14 @@ const optionText = (option: PasskeyOption): string =>
 
 /** What a site asks before it gets a passkey, or is told that the vault has one. */
 export function Choose(props: ChooseProps): JSX.Element {
+  const [isAll, setAll] = createSignal(false);
+  const options = () => props.question.options.filter((it) => isAll() || !it.hidden);
+  const hidden = () => props.question.options.length - options().length;
   const exists = () => props.question.passkey === "exists";
   const isBlocked = () => !props.isArmed || props.isBusy;
   const pick = (optionId: string) => (event: MouseEvent) => {
-    if (event.isTrusted) props.onChoose(optionId);
+    // The second click of a double click may have been meant for what was here before.
+    if (event.isTrusted && event.detail < 2) props.onChoose(optionId);
   };
   const ack = (event: MouseEvent) => {
     if (event.isTrusted) props.onAcknowledge();
@@ -40,7 +45,7 @@ export function Choose(props: ChooseProps): JSX.Element {
         </ul>
       </Show>
       <Show when={!exists()}>
-        <For each={props.question.options}>
+        <For each={options()}>
           {(option) => (
             <button
               type="button"
@@ -52,6 +57,9 @@ export function Choose(props: ChooseProps): JSX.Element {
             </button>
           )}
         </For>
+        <Show when={hidden() > 0}>
+          <ShowAll hidden={hidden()} onShowAll={() => setAll(true)} />
+        </Show>
       </Show>
       <p class="error" role="alert">
         {props.error}

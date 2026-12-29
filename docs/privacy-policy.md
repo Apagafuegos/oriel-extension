@@ -11,7 +11,7 @@ Your vault is encrypted on your device. The extension syncs it only with the Ori
 ## What is kept on your device
 
 - Your vault, encrypted: logins, passkeys, cards, addresses, notes and codes.
-- The history of generated passwords and your choices for single websites, encrypted.
+- The history of generated passwords, your choices for single websites, and the tags whose items this browser suggests, encrypted.
 - Your sign-in to the server, encrypted.
 - Your email address, the address of your server, and the settings.
 - If you connect the desktop app: the keys for that connection, how often each permission of an AI agent was used, and records of agent requests that the server does not have yet.

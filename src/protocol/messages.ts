@@ -337,10 +337,18 @@ export const MESSAGES = {
   "sites/forget-field": message(["options"], object({ host: text(253), selector: text(512) })),
   "sites/reset": message(["options"], object({ host: text(253) })),
 
+  "tag-filter/get": message(PAGES, nothing),
+  /** The tags whose items this browser suggests. Without any, it suggests everything. */
+  "tag-filter/set": message(PAGES, object({ tags: list(label, 1000) })),
+
   "items/suggest": message(VAULT_UI, object({ tabId })),
   "items/search": message(
     VAULT_UI,
-    object({ query: text(256), offset: integer(0, 1_000_000), limit: integer(1, 200), within }),
+    object({
+      ...{ query: text(256), offset: integer(0, 1_000_000), limit: integer(1, 200), within },
+      /** Also what the tags of this browser leave out. */
+      all: v.exactOptional(v.boolean()),
+    }),
   ),
   "items/get": message(VAULT_UI, object({ itemId })),
   "items/reveal": message(VAULT_UI, object({ itemId, field: text(256) })),
@@ -460,6 +468,16 @@ export interface ItemSummary {
   readonly subtitle: string;
   /** Set when the item matches only by registrable domain. */
   readonly savedHost?: string;
+  /** Only for suggestions: it has none of the tags of this browser. Shown when the user asks. */
+  readonly hidden?: true;
+}
+export interface TagFilter {
+  /** All tags of the vault. */
+  readonly known: readonly string[];
+  /** Those of them whose items this browser suggests. */
+  readonly chosen: readonly string[];
+  /** Chosen once, but no item has them any more. */
+  readonly missing: readonly string[];
 }
 /**
  * `field` is the place in the item as a JSON pointer. `label` is the name that the user gave to a
@@ -500,6 +518,8 @@ export interface MenuOption {
   readonly title: string;
   readonly subtitle: string;
   readonly savedHost?: string;
+  /** See `ItemSummary`. */
+  readonly hidden?: true;
   /** Only for one-time codes. */
   readonly countdown?: Countdown;
 }
@@ -604,6 +624,8 @@ export interface PasskeyOption {
   readonly username: string;
   /** `passkey/choose` is refused before `passkey/verify`. */
   readonly needsVerification: boolean;
+  /** See `ItemSummary`. */
+  readonly hidden?: true;
 }
 export type Question = ConfirmQuestion | ItemQuestion | PasskeyQuestion;
 export interface Proof {
@@ -669,7 +691,13 @@ interface ReplyPayloads {
   "devices/list": readonly Device[];
   "settings/get": Settings;
   "items/suggest": readonly ItemSummary[];
-  "items/search": { readonly total: number; readonly items: readonly ItemSummary[] };
+  "items/search": {
+    readonly total: number;
+    readonly items: readonly ItemSummary[];
+    /** How many more there are without the tags of this browser. */
+    readonly hidden?: number;
+  };
+  "tag-filter/get": TagFilter;
   "items/get": {
     readonly item: ItemSummary;
     readonly revision: number;

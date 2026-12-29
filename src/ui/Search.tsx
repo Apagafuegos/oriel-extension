@@ -15,6 +15,7 @@ import { type Client, codeOf } from "./client.ts";
 import { ItemRow, rowId } from "./ItemRow.tsx";
 import { errorText, t } from "./i18n.ts";
 import { createListKeys } from "./list-keys.ts";
+import { ShowAll } from "./ShowAll.tsx";
 import { VirtualList } from "./VirtualList.tsx";
 
 // The whole vault, filtered by what the user types. The background answers with pages of 100, and
@@ -41,6 +42,11 @@ export interface SearchProps {
   /** Changes what is picked. */
   readonly onChange?: () => void;
   readonly onOrganize?: () => void;
+  /** Also finds what the tags of this browser leave out. */
+  readonly isAll?: boolean;
+  readonly onShowAll?: () => void;
+  /** What the shown items are tagged with. */
+  readonly tagNames?: string;
 }
 export type Picks = ReadonlyMap<string, string>;
 
@@ -48,6 +54,8 @@ export function Search(props: SearchProps): JSX.Element {
   const listId = createUniqueId();
   const [query, setQuery] = createSignal(props.initialQuery ?? "");
   const [total, setTotal] = createSignal(0);
+  /** How many more there are without the tags of this browser. */
+  const [hidden, setHidden] = createSignal(0);
   /** The query that the results on screen belong to. `null` before the first answer. */
   const [answered, setAnswered] = createSignal<string | null>(null);
   const [pages, setPages] = createSignal<ReadonlyMap<number, readonly ItemSummary[]>>(new Map());
@@ -74,6 +82,8 @@ export function Search(props: SearchProps): JSX.Element {
   };
 
   const isPicking = () => (props.picks ?? null) !== null;
+  /** Whoever sorts items also needs those that have no tag yet. */
+  const isAll = () => props.isAll === true || isPicking();
   function choose(itemId: string, name: string): void {
     if (!isPicking()) {
       props.onChoose(itemId);
@@ -129,6 +139,7 @@ export function Search(props: SearchProps): JSX.Element {
     try {
       const answer = await props.client.send("items/search", {
         ...filter(),
+        ...(isAll() ? { all: true } : {}),
         offset: pageIndex * PAGE,
         limit: PAGE,
       });
@@ -138,6 +149,7 @@ export function Search(props: SearchProps): JSX.Element {
       batch(() => {
         setPages((previous) => new Map(isFirst ? [] : previous).set(pageIndex, answer.items));
         setTotal(answer.total);
+        setHidden(answer.hidden ?? 0);
         setAnswered(query());
         setError(null);
       });
@@ -204,10 +216,16 @@ export function Search(props: SearchProps): JSX.Element {
       else if (within() !== null) narrow("");
     }),
   );
+  createEffect(on(isAll, () => restart(), { defer: true }));
   function startPicking(is: boolean): void {
     props.onPicks?.(is ? new Map() : null);
     field?.focus();
   }
+
+  const emptyText = () => {
+    if (hidden() > 0) return t("tags.none", { names: props.tagNames ?? "" });
+    return answered() === "" ? t("search.empty") : t("search.none");
+  };
 
   onMount(() => {
     field?.focus();
@@ -286,7 +304,7 @@ export function Search(props: SearchProps): JSX.Element {
       </div>
       <Show when={error()}>{(text) => <p class="error message">{text()}</p>}</Show>
       <Show when={answered() !== null && total() === 0}>
-        <p class="empty">{answered() === "" ? t("search.empty") : t("search.none")}</p>
+        <p class="empty">{emptyText()}</p>
       </Show>
       <Show when={total() > 0}>
         <VirtualList
@@ -316,6 +334,15 @@ export function Search(props: SearchProps): JSX.Element {
             );
           }}
         </VirtualList>
+      </Show>
+      <Show when={hidden() > 0}>
+        <ShowAll
+          hidden={hidden()}
+          onShowAll={() => {
+            props.onShowAll?.();
+            field?.focus();
+          }}
+        />
       </Show>
       <Show when={props.picks}>
         {(picks) => (

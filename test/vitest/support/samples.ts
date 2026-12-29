@@ -85,6 +85,8 @@ export const MINIMAL: { readonly [T in MessageType]: Payload<T> } = {
   ...{ "desktop/state": {}, "desktop/pair": {}, "desktop/confirm": {}, "desktop/connect": {} },
   ...{ "desktop/disconnect": {}, "desktop/unpair": {}, "desktop/unlock": {} },
   "settings/update": {},
+  "tag-filter/get": {},
+  "tag-filter/set": { tags: [] },
   "items/suggest": { tabId: 7 },
   "items/search": { query: "git", offset: 0, limit: 50 },
   "items/get": { itemId: ITEM },
@@ -121,7 +123,9 @@ export const FULL: { readonly [T in MessageType]?: Payload<T> } = {
   "items/search": {
     ...{ query: "git", offset: 0, limit: 50 },
     within: { kind: "folder", id: "none" },
+    all: true,
   },
+  "tag-filter/set": { tags: ["Work"] },
   "items/labels": { query: "git", within: { kind: "tag", id: "travel" } },
   "field/located": { selector: "input[name=user]" },
   "field/focused": {

@@ -26,6 +26,9 @@ export function Create(props: CreateProps): JSX.Element {
   const [selected, setSelected] = createSignal(
     props.question.suggested ?? props.question.options[0]?.optionId ?? "",
   );
+  const options = () => props.question.options.filter((it) => !it.hidden);
+  /** Without the tags of this browser. */
+  const others = () => props.question.options.filter((it) => it.hidden);
   const isBlocked = () => !props.isArmed || props.isBusy;
   const save = (event: MouseEvent) => {
     if (event.isTrusted) props.onChoose(selected());
@@ -50,9 +53,16 @@ export function Create(props: CreateProps): JSX.Element {
         {t("passkey.saveIn")}
       </label>
       <select class="input" id={id} value={selected()} onChange={onChange}>
-        <For each={props.question.options}>
+        <For each={options()}>
           {(option) => <option value={option.optionId}>{optionText(option)}</option>}
         </For>
+        <Show when={others().length > 0}>
+          <optgroup label={t("tags.other")}>
+            <For each={others()}>
+              {(option) => <option value={option.optionId}>{optionText(option)}</option>}
+            </For>
+          </optgroup>
+        </Show>
       </select>
       <p class="error" role="alert">
         {props.error}

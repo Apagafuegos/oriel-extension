@@ -141,9 +141,9 @@ it("renames, merges and deletes folders", async () => {
   ]);
   await organizer.rename("folder", await idOf("work"), "HOME");
   expect(await folders()).toEqual([["Home", 2]]);
-  expect((await items.search("", 0, 10, { kind: "folder", id: "none" })).total).toBe(0);
+  expect((await items.search("", 0, 10, { within: { kind: "folder", id: "none" } })).total).toBe(0);
   await organizer.remove("folder", await idOf("Home"));
-  expect((await items.search("", 0, 10, { kind: "folder", id: "none" })).total).toBe(2);
+  expect((await items.search("", 0, 10, { within: { kind: "folder", id: "none" } })).total).toBe(2);
   expect(await folders()).toEqual([]);
   expect(await sorted()).toEqual([
     ["A", null, "", false],
@@ -161,14 +161,15 @@ it("renames, merges and deletes tags", async () => {
   await add("A", ["travel", "trips"]);
   await add("B", ["trips", "x"]);
   await organizer.rename("tag", "x", "X");
-  await organizer.rename("tag", "trips", "Travel");
+  // It becomes the tag that is there already.
+  expect(await organizer.rename("tag", "trips", "Travel")).toBe("travel");
   const tags = (await organizer.list()).tags.map((it) => [it.name, it.count]);
   expect(tags).toEqual([
     ["travel", 2],
     ["X", 1],
   ]);
   const within = async (id: string) =>
-    (await items.search("", 0, 10, { kind: "tag", id })).items.map((it) => it.name);
+    (await items.search("", 0, 10, { within: { kind: "tag", id } })).items.map((it) => it.name);
   expect([await within("travel"), await within("X")]).toEqual([["A", "B"], ["B"]]);
   await organizer.remove("tag", "travel");
   expect((await sorted()).map((it) => it[2])).toEqual(["", "X"]);

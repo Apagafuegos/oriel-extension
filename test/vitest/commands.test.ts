@@ -57,6 +57,14 @@ describe("commands", () => {
 
   const openChooser = (tabId: number) => void opened.push(tabId);
 
+  it("let the user choose if the tags of this browser leave out the only login", async () => {
+    const background = createBackground({ openChooser, isHidden: true });
+    const page = await background.page({ fields: ["username"] });
+    await background.autofill.fillBest(1);
+    expect(opened).toEqual([1]);
+    expect(page.values.size).toBe(0);
+  });
+
   it("fill the frame that the user is in, or else the page", async () => {
     const background = createBackground({ openChooser });
     const page = await background.page({ fields: ["username"] });
