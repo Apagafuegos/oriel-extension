@@ -81,6 +81,8 @@ export function malform(
     case 1: {
       const payload = structuredClone(full) as Record<string, unknown>;
       const objects = slots(payload)
+        // Unknown WebAuthn extensions are ignored, as the standard asks.
+        .filter(({ key }) => key !== "extensions")
         .map(({ holder, key }) => holder[key])
         .filter((value) => typeOf(value) === "object");
       addProperty(random, random.pick([payload, ...objects]) as Record<string, unknown>);

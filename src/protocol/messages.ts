@@ -48,11 +48,23 @@ const credentialDescriptor = object({
   transports: v.exactOptional(list(text(32), 8)),
 });
 const userVerification = v.picklist(["required", "preferred", "discouraged"]);
+/** Extensions that change what the site gets, and that Oriel cannot answer. */
+const NATIVE_EXTENSIONS = ["prf", "largeBlob", "hmacCreateSecret", "hmacGetSecret", "payment"];
+/**
+ * The standard has clients ignore extensions that they do not know. Google always sends some of its
+ * own, for example. They are dropped here, so nothing behind this sees them.
+ */
+const extensions = v.pipe(
+  v.custom<object>(
+    (value) => isPlainObject(value) && !NATIVE_EXTENSIONS.some((it) => it in (value as object)),
+  ),
+  v.object({ credProps: v.exactOptional(v.boolean()) }),
+);
 const ceremony = {
   challenge: base64url(8192),
   timeout: v.exactOptional(integer(0, 2 ** 32 - 1)),
   hints: v.exactOptional(list(text(32), 8)),
-  extensions: v.exactOptional(object({ credProps: v.exactOptional(v.boolean()) })),
+  extensions: v.exactOptional(extensions),
 };
 const creationOptions = object({
   ...ceremony,
