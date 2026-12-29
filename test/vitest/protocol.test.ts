@@ -279,6 +279,23 @@ describe("forged origins", () => {
     }
     expect(calls).toEqual([]);
   });
+
+  it("drops WebAuthn extensions it does not know, and refuses those it cannot answer", async () => {
+    const { calls, sendAs } = setup();
+    for (const type of ["webauthn/create", "webauthn/get"] as const) {
+      const { options, ...rest } = MINIMAL[type];
+      const sendWith = (extensions: object) =>
+        sendAs("content")(envelope(type, { ...rest, options: { ...options, extensions } }));
+      const known = { credProps: true };
+      const reply = await sendWith({ ...known, appidExclude: "https://a.example", other: {} });
+      expect(reply).toMatchObject({ ok: true });
+      expect(calls.splice(0)).toMatchObject([{ payload: { options: { extensions: known } } }]);
+      for (const name of ["prf", "largeBlob", "hmacCreateSecret", "hmacGetSecret", "payment"]) {
+        expect(await sendWith({ [name]: {} }), name).toEqual(refused("Malformed"));
+      }
+    }
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("handler failures", () => {

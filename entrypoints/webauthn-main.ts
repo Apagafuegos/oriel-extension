@@ -18,7 +18,7 @@ const BYTES = 1;
 /** Members of the options that are read. The browser ignores unknown ones, and so do we. */
 type Shape = typeof PLAIN | typeof BYTES | readonly [Shape] | { readonly [key: string]: Shape };
 const DESCRIPTORS = [{ type: PLAIN, id: BYTES, transports: PLAIN }] as const;
-/** The background refuses extensions that it does not know, so all of them are passed on. */
+/** The background decides which extensions only the browser can answer, so all are passed on. */
 const COMMON = { challenge: BYTES, timeout: PLAIN, hints: PLAIN, extensions: PLAIN } as const;
 const SHAPES: Readonly<Record<Ceremony, Shape>> = {
   create: {
