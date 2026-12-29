@@ -77,9 +77,17 @@ export default defineBatch([
     expect: { intent: "sign-in", fields: { '[name="f_01"]': "username" } },
     passkeys: {
       ceremonies: [
-        { call: "register()", presses: ["Save"], ends: "vault" },
         {
-          call: "signIn({ allowCredentials: registered.map(credential) })",
+          // What Google adds for its old security keys.
+          call: `register({ extensions: {
+            appidExclude: "https://www.gstatic.com/securitykey/origins.json",
+            googleLegacyAppidSupport: false } })`,
+          presses: ["Save"],
+          ends: "vault",
+        },
+        {
+          call: `signIn({ allowCredentials: registered.map(credential), extensions: {
+            appid: "https://www.gstatic.com/securitykey/origins.json" } })`,
           presses: ["shop.pk.test (jane)"],
           ends: "vault",
         },
