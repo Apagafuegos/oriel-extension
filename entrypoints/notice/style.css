@@ -123,6 +123,11 @@ ul {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The end says whose site it is. */
+.facts .host {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .form input,
 .form select {
   width: 100%;

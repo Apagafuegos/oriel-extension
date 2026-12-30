@@ -129,6 +129,8 @@ export function App(props: AppProps) {
   );
 }
 
+const hostOf = (uri: string) => (URL.canParse(uri) ? new URL(uri).host : uri);
+
 function Save(props: Omit<AppProps, "view"> & { readonly view: SaveView }) {
   const [isEditing, setEditing] = createSignal(false);
   const [edit, setEdit] = createSignal<NoticeEdit>();
@@ -165,6 +167,8 @@ function Save(props: Omit<AppProps, "view"> & { readonly view: SaveView }) {
           <dl class="facts">
             <dt>Name</dt>
             <dd>{props.view.name}</dd>
+            <dt>Website</dt>
+            <dd class="host">{hostOf(props.view.uri)}</dd>
             <dt>Username</dt>
             <dd>{props.view.username || "None"}</dd>
           </dl>
