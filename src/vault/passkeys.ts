@@ -1,5 +1,6 @@
 import { ProtocolError } from "@/src/protocol/errors.ts";
 import type {
+  ItemSummary,
   MenuOption,
   PasskeyOption,
   PasskeyQuestion,
@@ -108,7 +109,10 @@ const outcomeWith = (
 
 export interface PasskeysOptions {
   readonly loadCore: () => Promise<Pick<Core, "webauthn_validate_rp_id">>;
-  readonly items: Pick<Items, "passkeysFor" | "isProtected" | "sign" | "suggest" | "removePasskey">;
+  readonly items: Pick<
+    Items,
+    "passkeysFor" | "isProtected" | "sign" | "suggest" | "removePasskey" | "tagsForNew"
+  >;
   readonly mutations: Pick<Mutations, "createPasskey">;
   readonly confirmations: Pick<Confirmations, "ask" | "isBusy">;
   readonly isLocked: () => Promise<boolean>;
@@ -391,20 +395,28 @@ export function createPasskeys(options: PasskeysOptions) {
         return storeIn(home, party, wanted, isVerified);
       };
     const isRequired = wanted.authenticatorSelection?.userVerification === "required";
+    // The login of this account is never left out, or the user would get a second one.
+    const isLeftOut = ({ hidden, subtitle }: ItemSummary) =>
+      hidden === true && !isSameName(subtitle, user.name);
     const logins = (await items.suggest(origin))
       .filter(({ itemType }) => itemType === "login")
+      .sort((a, b) => Number(isLeftOut(a)) - Number(isLeftOut(b)))
       .slice(0, MAX_LOGINS);
     const choices = await Promise.all(
-      logins.map(async ({ itemId, name, subtitle: username }): Promise<Choice> => {
+      logins.map(async (login): Promise<Choice> => {
+        const { itemId, name, subtitle: username } = login;
         const needsVerification = isRequired || (await items.isProtected(itemId));
         const option = { optionId: itemId, kind: "login", name, username } as const;
-        return { ...option, needsVerification, run: store({ itemId }) };
+        const mark = isLeftOut(login) ? { hidden: true as const } : {};
+        return { ...option, ...mark, needsVerification, run: store({ itemId }) };
       }),
     );
     const time = options.now();
     const newName = siteName(site, options.registrableDomain);
+    const tags = await items.tagsForNew();
     const newItem = JSON.stringify({
       ...{ schema_version: 1, item_version: 1, created_at: time, updated_at: time, name: newName },
+      ...(tags.length === 0 ? {} : { tags }),
       data: { login: { username: user.name, uris: [{ uri: origin }] } },
     });
     const newLogin: Choice = {
@@ -456,8 +468,9 @@ export function createPasskeys(options: PasskeysOptions) {
   ): Promise<Choice[]> =>
     Promise.all(
       found.map(
-        async ({ itemId, name, username, credentialId }, at): Promise<Choice> => ({
+        async ({ itemId, name, username, credentialId, hidden }, at): Promise<Choice> => ({
           ...{ optionId: `k${at}`, kind: "passkey", name, username },
+          ...(hidden === true ? { hidden } : {}),
           needsVerification: userVerification === "required" || (await items.isProtected(itemId)),
           async run(isVerified) {
             stopIfCancelled(request);
@@ -548,8 +561,9 @@ export function createPasskeys(options: PasskeysOptions) {
       return (await fitting(it.party, it.wanted)).map((passkey) => {
         const optionId = `passkey-${++offers}`;
         it.offered.set(optionId, passkey);
-        const { name: title, username: subtitle } = passkey;
-        return { optionId, kind: "passkey", title, subtitle };
+        const { name: title, username: subtitle, hidden } = passkey;
+        const mark = hidden === true ? { hidden } : {};
+        return { optionId, kind: "passkey", title, subtitle, ...mark };
       });
     },
     /**
@@ -561,7 +575,8 @@ export function createPasskeys(options: PasskeysOptions) {
       const passkey = it?.offered.get(optionId);
       if (it === undefined || passkey === undefined) return;
       const { document, party, wanted, request } = it;
-      const choices = await choicesFor([passkey], party, wanted, request);
+      const { hidden: _, ...chosen } = passkey;
+      const choices = await choicesFor([chosen], party, wanted, request);
       let outcome = NATIVE;
       if (isProven && choices[0]?.needsVerification === false) {
         outcome = await choices[0].run(false);

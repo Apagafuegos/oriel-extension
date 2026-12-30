@@ -29,6 +29,7 @@ function mount(
   view: MenuView | (() => MenuView),
   activeId: () => string | null = () => null,
   canFill = true,
+  hidden = 0,
 ): HTMLElement {
   dispose?.();
   const host = document.createElement("div");
@@ -36,7 +37,7 @@ function mount(
   document.body.append(host);
   const shown = typeof view === "function" ? view : () => view;
   dispose = render(
-    () => <App view={shown()} activeId={activeId()} canFill={canFill} listboxId="options" />,
+    () => <App {...{ hidden, canFill }} view={shown()} activeId={activeId()} listboxId="options" />,
     host,
   );
   return host;
@@ -62,6 +63,14 @@ describe("inline menu", () => {
     expect(rows(host).map((it) => it.getAttribute("aria-setsize"))).toEqual(["3", "3", "3"]);
     expect(rows(host)[0]?.textContent).toContain("alice");
     expect(rows(host)[0]?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("offers to show what is left out, also if that is everything", () => {
+    const host = mount(READY, () => "show-all", true, 2);
+    expect(rows(host).at(-1)?.textContent).toBe("Show all (2 more)");
+    expect(rows(host).map((it) => it.getAttribute("aria-setsize"))).toEqual(["4", "4", "4", "4"]);
+    expect(list(host)?.getAttribute("aria-activedescendant")).toBe(rows(host).at(-1)?.id);
+    expect(rows(mount(NOMATCH, () => null, true, 1))).toHaveLength(1);
   });
 
   it("follows the active option", () => {

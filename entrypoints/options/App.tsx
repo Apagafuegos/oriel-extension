@@ -26,6 +26,7 @@ import { Devices } from "@/src/ui/settings/Devices.tsx";
 import { MasterPassword } from "@/src/ui/settings/MasterPassword.tsx";
 import { type ClipboardAccess, Security } from "@/src/ui/settings/Security.tsx";
 import { Sites } from "@/src/ui/settings/Sites.tsx";
+import { Tags } from "@/src/ui/settings/Tags.tsx";
 import { TwoStep } from "@/src/ui/settings/TwoStep.tsx";
 import { Unlock } from "@/src/ui/Unlock.tsx";
 
@@ -218,6 +219,15 @@ export function App(props: AppProps): JSX.Element {
                   />
                 </>
               )}
+            </Show>
+            {/* The tags are encrypted. */}
+            <Show when={state().status === "unlocked"}>
+              <Tags
+                client={client}
+                state={state()}
+                onStart={() => setNotice(null)}
+                onSaved={() => setNotice(t("settings.saved"))}
+              />
             </Show>
             <Show when={account() && access.requestNative}>
               {(request) => <Desktop client={client} requestAccess={request()} />}

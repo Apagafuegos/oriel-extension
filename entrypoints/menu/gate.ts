@@ -91,6 +91,11 @@ export interface GateOptions {
   readonly onActivate: (optionId: string, via: Via) => void;
   /** Without proof of visibility, a choice only selects what the popup will show. */
   readonly onHandoff: (optionId: string) => void;
+  /**
+   * Handles an option that only changes what the menu shows, and says whether it was one. Such a
+   * choice does not end the menu, and what is new has to be seen before the next one.
+   */
+  readonly onLocal?: (optionId: string) => boolean;
   /** Whether a press may move the focus to its target, for fields that the user types in. */
   readonly takesFocus?: (target: EventTarget | null) => boolean;
 }
@@ -108,7 +113,8 @@ export interface Gate {
 }
 
 export function createGate(gateOptions: GateOptions): Gate {
-  const { surface, optionAt, onActivate, onHandoff, takesFocus = () => false } = gateOptions;
+  const { surface, optionAt, onActivate, onHandoff } = gateOptions;
+  const { onLocal = () => false, takesFocus = () => false } = gateOptions;
   const canProve = canProveVisibility();
   const listeners = new AbortController();
   let isShown = !canProve;
@@ -169,6 +175,10 @@ export function createGate(gateOptions: GateOptions): Gate {
       }
       // The last word is newer than the choice itself.
       if (!isValid() || !(await look(surface)) || !isValid()) return;
+    }
+    if (onLocal(option)) {
+      disarm();
+      return;
     }
     isDone = true;
     if (canProve) onActivate(option, via);

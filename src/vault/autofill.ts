@@ -50,6 +50,8 @@ export interface Suggestion extends Match {
   readonly name: string;
   readonly subtitle: string;
   readonly savedHost?: string;
+  /** It has none of the tags of this browser, so the user has to ask for it. */
+  readonly hidden?: true;
   readonly kinds: readonly Part[];
 }
 export interface NewLogin extends NoticeEdit {
@@ -385,12 +387,13 @@ export function createAutofill(options: AutofillOptions) {
       kinds.includes(kind) || (IDENTIFIERS.includes(kind) && kinds.includes("username"));
     const found = (await vault.suggest(origin, purpose)).filter(isWanted);
     const options = await Promise.all(
-      found.map(async ({ itemId, name, subtitle, savedHost }): Promise<MenuOption[]> => {
+      found.map(async ({ itemId, name, subtitle, savedHost, hidden }): Promise<MenuOption[]> => {
         const request = { document, itemId, mode: "user" } as const;
         if (!(await fills.isAllowed(request, purpose))) return [];
         const option = {
           ...{ optionId: itemId, title: name, subtitle },
           ...(savedHost === undefined ? {} : { savedHost }),
+          ...(hidden === undefined ? {} : { hidden }),
         };
         if (kind !== "totp") return [{ ...option, kind: purpose }];
         // The frame learns how long the code lasts, and not the code.
@@ -413,7 +416,7 @@ export function createAutofill(options: AutofillOptions) {
     const isPasskey = (id: string) => offered.some(({ optionId }) => optionId === id);
     // The user may be somewhere else by now.
     if (focuses.get(port) !== focus) return;
-    if (found.length === 0 && !isWorthTelling(focus)) {
+    if (found.every(({ hidden }) => hidden) && !isWorthTelling(focus)) {
       // An earlier menu of this field may offer a passkey that the page no longer wants.
       menus.close(document);
       return;
@@ -531,8 +534,11 @@ export function createAutofill(options: AutofillOptions) {
     const origin = document?.sender.origin ?? null;
     if (document === null || origin === null) return openChooser(tabId);
     const focus = focuses.get(document.port);
-    const best = chooseBest(await vault.suggest(origin, purposeOf(focus)));
-    if (best.choice === "ask") return openChooser(tabId);
+    const found = await vault.suggest(origin, purposeOf(focus));
+    const best = chooseBest(found.filter(({ hidden }) => !hidden));
+    // The popup can also show what the tags of this browser leave out.
+    const isLeftOut = best.choice === "nothing" && found.length > 0;
+    if (best.choice === "ask" || isLeftOut) return openChooser(tabId);
     // Without the field, so that nothing uncertain is filled.
     if (best.choice === "fill") {
       await fill({ document, itemId: best.itemId, mode: "user" });

@@ -52,7 +52,9 @@ function open() {
     now: () => NOW,
     unlock: async () => false,
     isConfirmed: (itemId) => confirmed.has(itemId),
+    chosenTags: async () => chosen,
   });
+  const chosen: string[] = [];
   const confirmed = new Set<string>();
   let revision = 0;
   /** Puts items into the cache as a sync does. Returns their IDs. */
@@ -71,9 +73,75 @@ function open() {
     return stored.map(({ id }) => id);
   }
   const only = async (item: object) => (await receive(item))[0] as string;
-  return { confirmed, session, cache, items, mutations, receive, only };
+  return { confirmed, chosen, session, cache, items, mutations, receive, only };
 }
 const names = (list: readonly { name: string }[]) => list.map(({ name }) => name);
+
+describe("tags of this browser", () => {
+  const SHOP = "https://shop.example";
+  const work = { tags: ["Work"] };
+  const shown = (list: readonly { name: string; hidden?: true }[]) =>
+    names(list.filter(({ hidden }) => !hidden));
+
+  it("mark what they leave out, and forget nothing", async () => {
+    const { items, chosen, receive } = open();
+    const card = (name: string, more: object) => ({
+      ...{ ...common, name, ...more },
+      data: { payment_card: { number: "4111111111111111" } },
+    });
+    await receive(
+      ...[login("Mine", SHOP), login("Ours", SHOP, {}, { tags: ["Team", "x"] })],
+      ...[login("Office", SHOP, {}, work), card("Visa", work), card("Own", {})],
+    );
+    expect(shown(await items.suggest(SHOP))).toEqual(["Mine", "Office", "Ours"]);
+    chosen.push("Work", "Team");
+    expect(names(await items.suggest(SHOP))).toEqual(["Mine", "Office", "Ours"]);
+    expect(shown(await items.suggest(SHOP))).toEqual(["Office", "Ours"]);
+    expect(shown(await items.vault.suggest(SHOP, "login"))).toEqual(["Office", "Ours"]);
+    expect(shown(await items.vault.suggest(SHOP, "card"))).toEqual(["Visa"]);
+    // A login that is known is not offered for saving again.
+    expect(await items.vault.loginsFor(SHOP)).toHaveLength(3);
+
+    const found = await items.search("", 0, 2);
+    expect(found).toMatchObject({ total: 3, hidden: 2 });
+    expect(names(found.items)).toEqual(["Office", "Ours"]);
+    const all = await items.search("", 0, 10, { all: true });
+    expect([all.total, all.hidden]).toEqual([5, undefined]);
+  });
+
+  it("belong to everything new, and to nothing that is only changed", async () => {
+    const { items, chosen, only } = open();
+    const old = await only(login("Old", SHOP));
+    await only(login("Office", SHOP, {}, work));
+    await only(login("Ours", SHOP, {}, { tags: ["Team"] }));
+    chosen.push("Work", "Team");
+    const tagsOf = async (name: string) =>
+      (await items.sorting()).items.find((it) => it.name === name)?.tags;
+    const added = { name: "Saved", username: "jo", password: "pw", uri: SHOP };
+    await items.vault.saveLogin(added);
+    expect(await tagsOf("Saved")).toEqual(["Work"]);
+    const save = (name: string, more: object = {}) =>
+      items.save({ item: JSON.stringify(login(name, SHOP, {}, more)) });
+    await save("Typed", { tags: ["x"] });
+    await save("Shared", { tags: ["Team"] });
+    expect(await tagsOf("Typed")).toEqual(["x", "Work"]);
+    expect(await tagsOf("Shared")).toEqual(["Team"]);
+    const { item, revision } = await items.edit(old);
+    await items.save({ itemId: old, expectedRevision: revision, item });
+    expect(await tagsOf("Old")).toEqual([]);
+  });
+
+  it("suggest everything once no item has them any more", async () => {
+    const { items, chosen, receive } = open();
+    await receive(login("A", SHOP), login("B", SHOP, {}, { tags: ["Job"] }));
+    chosen.push("Work");
+    expect(await items.tagFilter()).toEqual({ known: ["Job"], chosen: [], missing: ["Work"] });
+    expect(shown(await items.suggest(SHOP))).toEqual(["A", "B"]);
+    expect(await items.tagsForNew()).toEqual([]);
+    isLocked = true;
+    await expect(items.tagFilter()).rejects.toMatchObject({ code: "VaultLocked" });
+  });
+});
 
 describe("suggestions", () => {
   it("fit the page, with those for exactly this host first", async () => {

@@ -57,6 +57,15 @@ describe("the menu", () => {
     expect(page.of("menu/open")).toHaveLength(1);
   });
 
+  it("offers what the tags of this browser leave out only where a login goes", async () => {
+    const login = await createBackground({ isHidden: true }).page();
+    await login.focus("username");
+    expect(login.of("menu/open")).toHaveLength(1);
+    const address = await createBackground({ isHidden: true, kinds: ["city"] }).page();
+    await address.focus("city", "identity");
+    expect(address.of("menu/open")).toEqual([]);
+  });
+
   it("closes when the page no longer wants the only option", async () => {
     const offers: MenuOption[] = [{ optionId: "p", kind: "passkey", title: "Shop", subtitle: "" }];
     const passkeys = { offersFor: async () => offers, choose: async () => {} };

@@ -46,6 +46,7 @@ import { createSession } from "@/src/vault/session.ts";
 import { createSettings } from "@/src/vault/settings.ts";
 import { createSiteSettings, SITE_SETTINGS } from "@/src/vault/site-settings.ts";
 import { createSync } from "@/src/vault/sync.ts";
+import { createTagFilter, TAG_FILTER } from "@/src/vault/tag-filter.ts";
 import { createLive } from "@/src/vault/ws.ts";
 
 /**
@@ -147,16 +148,19 @@ export default defineBackground(() => {
       }
       await cache.clear();
       // Encrypted with the previous vault, so nobody can read it any more.
-      await Promise.all([GENERATOR_HISTORY, SITE_SETTINGS].map((key) => storage.local.remove(key)));
+      const sealed = [GENERATOR_HISTORY, SITE_SETTINGS, TAG_FILTER];
+      await Promise.all(sealed.map((key) => storage.local.remove(key)));
     },
   });
   const mutations = createMutations({
     ...{ session, cache, request: account.request, now: () => Date.now() },
   });
   const unlockWindow = createUnlockWindow(session.isLocked);
+  const tagFilter = createTagFilter({ ...createSealer(session, "tags"), area: storage.local });
   const items = createItems({
     ...{ session, cache, mutations, unlock: unlockWindow.ask, now: () => Date.now() },
     isConfirmed: (itemId) => reprompt.isConfirmed(itemId),
+    chosenTags: tagFilter.get,
   });
   const organizer = createOrganizer({ items, mutations, now: () => Date.now() });
   const sync = createSync({
@@ -280,7 +284,8 @@ export default defineBackground(() => {
     texts: badgeTexts(browser.i18n.getUILanguage()),
     async count(tabId) {
       const origin = await originOf(tabId);
-      return origin === null ? null : (await items.suggest(origin)).length;
+      if (origin === null) return null;
+      return (await items.suggest(origin)).filter(({ hidden }) => !hidden).length;
     },
   });
   browser.tabs.onActivated.addListener(({ tabId }) => badge.update(tabId));
@@ -402,14 +407,21 @@ export default defineBackground(() => {
         await history.clear();
         return null;
       },
+      "tag-filter/get": items.tagFilter,
+      "tag-filter/set": async ({ tags }) => {
+        await tagFilter.set(tags);
+        // The badge and every open view show something else now.
+        await announce();
+        return null;
+      },
       "items/suggest": async ({ tabId }) => {
         const origin = await originOf(tabId);
         if (origin !== null) return items.suggest(origin);
         await session.run(() => {});
         return [];
       },
-      "items/search": ({ query, offset, limit, within }) =>
-        items.search(query, offset, limit, within),
+      "items/search": ({ query, offset, limit, ...scope }) =>
+        items.search(query, offset, limit, scope),
       "items/get": ({ itemId }) => items.get(itemId),
       "items/reveal": ({ itemId, field }) => items.reveal(itemId, field),
       "items/copy": async ({ itemId, field }) => {
@@ -433,7 +445,8 @@ export default defineBackground(() => {
         return null;
       },
       "labels/rename": async ({ kind, id, name }) => {
-        await organizer.rename(kind, id, name);
+        const renamed = await organizer.rename(kind, id, name);
+        if (kind === "tag") await tagFilter.renamed(id, renamed);
         return null;
       },
       "labels/delete": async ({ kind, id }) => {

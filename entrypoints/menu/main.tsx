@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import type { ToFrame } from "@/src/overlay/token.ts";
 import type { MenuOption } from "@/src/protocol/messages.ts";
-import { App } from "./App.tsx";
+import { App, SHOW_ALL } from "./App.tsx";
 import { canProveVisibility, createGate } from "./gate.ts";
 import { connect, type Session } from "./session.ts";
 import "./style.css";
@@ -20,7 +20,12 @@ const matches = ({ title, subtitle, savedHost = "" }: MenuOption, text: string) 
 
 function start(root: HTMLElement, session: Session): void {
   const { view } = session;
-  const [options, setOptions] = createSignal(view.options);
+  const [typed, setTyped] = createSignal("");
+  const [isAll, setAll] = createSignal(false);
+  const found = () => view.options.filter((it) => matches(it, typed()));
+  const options = () => found().filter((it) => isAll() || !it.hidden);
+  /** How many more there are without the tags of this browser. */
+  const hidden = () => found().length - options().length;
   const [activeId, setActiveId] = createSignal<string | null>(null);
 
   function setActive(optionId: string | null): void {
@@ -29,7 +34,7 @@ function start(root: HTMLElement, session: Session): void {
     document.getElementById(`option-${optionId}`)?.scrollIntoView({ block: "nearest" });
   }
   function move(by: 1 | -1): void {
-    const ids = options().map((it) => it.optionId);
+    const ids = [...options().map((it) => it.optionId), ...(hidden() > 0 ? [SHOW_ALL] : [])];
     const index = ids.indexOf(activeId() ?? "");
     const next = index < 0 ? (by > 0 ? 0 : -1) : (index + by + ids.length) % ids.length;
     setActive(ids.at(next) ?? null);
@@ -39,6 +44,7 @@ function start(root: HTMLElement, session: Session): void {
     () => (
       <App
         view={{ ...view, options: options() }}
+        hidden={hidden()}
         activeId={activeId()}
         canFill={canProveVisibility()}
         listboxId={LISTBOX}
@@ -51,6 +57,12 @@ function start(root: HTMLElement, session: Session): void {
     optionAt,
     onActivate: (optionId, via) => session.activate({ optionId, via }),
     onHandoff: session.handoff,
+    onLocal(optionId) {
+      if (optionId !== SHOW_ALL) return false;
+      setAll(true);
+      setActive(null);
+      return true;
+    },
   });
 
   function press(key: "ArrowDown" | "ArrowUp" | "Enter"): void {
@@ -62,7 +74,7 @@ function start(root: HTMLElement, session: Session): void {
   session.listen({
     key: press,
     filter(text) {
-      setOptions(view.options.filter((it) => matches(it, text)));
+      setTyped(text);
       setActive(null);
     },
     around: (message: ToFrame) => gate[message](),

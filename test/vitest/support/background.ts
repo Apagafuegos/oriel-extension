@@ -68,6 +68,8 @@ type Options = Partial<Parameters<typeof createAutofill>[0]> & {
   readonly hosts?: readonly string[];
   readonly kinds?: readonly Part[];
   readonly guarded?: readonly Part[];
+  /** The tags of this browser leave the login out. */
+  readonly isHidden?: boolean;
 };
 
 export function createBackground({ logins = [], hosts = ["shop.example"], ...options }: Options) {
@@ -108,7 +110,12 @@ export function createBackground({ logins = [], hosts = ["shop.example"], ...opt
       },
       suggest: async (origin) =>
         hosts.includes(new URL(origin).hostname)
-          ? [{ itemId: "a", exactHost: true, name: "Shop", subtitle: "jane", kinds }]
+          ? [
+              {
+                ...{ itemId: "a", exactHost: true, name: "Shop", subtitle: "jane", kinds },
+                ...(options.isHidden === true ? { hidden: true } : {}),
+              },
+            ]
           : [],
       codeAt: async (_, time) => ({
         ...{ code: "123456", periodSeconds: 30 },

@@ -14,6 +14,7 @@ export interface VaultItem {
   readonly name: string;
   readonly notes?: Text;
   readonly folder_id?: Text;
+  readonly tags?: readonly string[];
   readonly reprompt?: boolean;
   readonly fields?: readonly {
     readonly name?: Text;

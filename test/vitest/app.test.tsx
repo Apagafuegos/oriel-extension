@@ -22,6 +22,7 @@ const BANK = { itemId: "b", itemType: "login", name: "Bank", subtitle: "jo" } as
 const TAB: Tab = { id: 7, origin: "https://shop.test" };
 
 const VAULT: Answers = {
+  "tag-filter/get": () => ({ known: [], chosen: [], missing: [] }),
   "items/suggest": () => [SHOP],
   "items/search": () => ({ total: 2, items: [BANK, SHOP] }),
   "items/get": () => ({
@@ -71,6 +72,64 @@ function vault(answers: Answers = {}, initial: Tab | null = TAB, isPanel = false
   ));
   return { ...fake, host, setTab, filled };
 }
+
+describe("app: tags of this browser", () => {
+  const WORK: Answers = {
+    "tag-filter/get": () => ({ known: ["Work"], chosen: ["Work"], missing: [] }),
+  };
+  const showAll = (count: number) => t("tags.showAll", { count });
+
+  it("leave out logins of a page until the user asks for all", async () => {
+    const { host, setTab } = vault({
+      ...WORK,
+      "items/suggest": () => [SHOP, { ...BANK, hidden: true }],
+    });
+    await expect.poll(names(host)).toEqual(["Shop"]);
+    await expectAccessible(host);
+    press(host, showAll(1));
+    await expect.poll(names(host)).toEqual(["Shop", "Bank"]);
+    setTab({ id: 8, origin: "https://bank.test" });
+    await expect.poll(names(host)).toEqual(["Shop"]);
+  });
+
+  it("do not let the page look as if it had no login", async () => {
+    const { host } = vault({ ...WORK, "items/suggest": () => [{ ...BANK, hidden: true }] });
+    await expect.poll(() => host.textContent).toContain(t("tags.none", { names: "Work" }));
+    press(host, showAll(1));
+    await expect.poll(names(host)).toEqual(["Bank"]);
+  });
+
+  it("leave out items of the search, but not while items are selected", async () => {
+    const { host, payloads } = vault({
+      ...WORK,
+      ...{ "labels/list": () => ({ folders: [], tags: [] }), "items/labels": () => [] },
+      "items/search": ({ all }) =>
+        all ? { total: 2, items: [BANK, SHOP] } : { total: 1, items: [SHOP], hidden: 1 },
+    });
+    press(host, t("search.label"));
+    await expect.poll(names(host)).toEqual(["Shop"]);
+    press(host, t("pick.several"));
+    await expect.poll(names(host)).toEqual(["Bank", "Shop"]);
+    press(host, t("action.cancel"));
+    await expect.poll(names(host)).toEqual(["Shop"]);
+    press(host, showAll(1));
+    await expect.poll(names(host)).toEqual(["Bank", "Shop"]);
+    expect(payloads("items/search").at(-1)).toMatchObject({ all: true });
+    expect(button(host, showAll(1))).toBeUndefined();
+  });
+
+  it("are reported when they are gone", async () => {
+    const { host, payloads } = vault({
+      "tag-filter/get": () => ({ known: [], chosen: [], missing: ["Work"] }),
+      "tag-filter/set": () => null,
+    });
+    const text = t("tags.missing", { names: "Work" });
+    await expect.poll(() => host.textContent).toContain(text);
+    press(host, t("tags.dismiss"));
+    await expect.poll(() => host.textContent).not.toContain(text);
+    expect(payloads("tag-filter/set")).toEqual([{ tags: [] }]);
+  });
+});
 
 describe("app: vault", () => {
   it("goes from the search to an item, its form and back, and keeps the search", async () => {

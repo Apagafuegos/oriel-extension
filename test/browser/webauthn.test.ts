@@ -61,6 +61,8 @@ function open() {
     ...{ isSignedOut: false, unlocks: true, unlockWindows: 0 },
     /** The login that was just filled. */
     filled: null as string | null,
+    /** Of this browser. */
+    tags: [] as string[],
   };
   const upgrades: Upgrade[] = [];
   const onOffers = vi.fn();
@@ -72,6 +74,7 @@ function open() {
   const items = createItems({
     ...{ session, cache, mutations, now: () => Date.now() },
     ...{ unlock: async () => false, isConfirmed: () => false },
+    chosenTags: async () => state.tags,
   });
   const windows: string[] = [];
   const confirmations = createConfirmations({
@@ -313,6 +316,53 @@ describe("webauthn: creating", () => {
     const { connect, windows } = open();
     expect(await connect().create(more)).toEqual(NATIVE);
     expect(windows).toEqual([]);
+  });
+});
+
+describe("webauthn: tags of this browser", () => {
+  const marks = (question: PasskeyQuestion) =>
+    question.options.map(({ username, hidden }) => [username, hidden ?? false]);
+
+  it("leave out other logins as the place of a passkey, but not that of the account", async () => {
+    const { state, connect, prompt, save, items } = open();
+    const other = await save("somebody");
+    const own = await save("Jane");
+    const office = await save("office", { tags: ["Work"] });
+    state.tags.push("Work");
+    const result = connect().create();
+    const window = await prompt();
+    expect(window.question.suggested).toBe(own);
+    const [first, second, ...others] = marks(window.question);
+    expect([first, second].map(String).sort()).toEqual(["Jane,false", "office,false"]);
+    expect(others).toEqual([
+      ["somebody", true],
+      ["jane", false],
+    ]);
+    await window.choose("new");
+    await result;
+    const { items: all } = await items.sorting();
+    const added = all.filter(({ itemId }) => ![other, own, office].includes(itemId));
+    expect(added.map(({ tags }) => tags)).toEqual([["Work"]]);
+  });
+
+  it("leave out other passkeys until the user asks for them", async () => {
+    const { state, connect, prompt, register, save } = open();
+    await register();
+    await save("office", { tags: ["Work"] });
+    state.tags.push("Work");
+    const result = connect().get();
+    const window = await prompt(2);
+    expect(marks(window.question)).toEqual([["jane", true]]);
+    await window.choose(window.question.options[0]?.optionId ?? "");
+    credentialOf(await result);
+
+    const page = connect();
+    const waiting = page.get({}, "w2", "conditional");
+    await vi.waitFor(async () => expect(await page.offers()).toHaveLength(1), PATIENCE);
+    const [offer] = await page.offers();
+    expect(offer?.hidden).toBe(true);
+    await page.choose(offer?.optionId ?? "");
+    credentialOf(await waiting);
   });
 });
 
