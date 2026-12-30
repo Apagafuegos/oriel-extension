@@ -127,7 +127,7 @@ describe("save", () => {
     expect(JSON.stringify(notice?.received)).not.toContain("typed-secret");
     await notice?.send("notice/respond", { action: "save" });
     expect(background.written).toMatchObject([
-      { name: "shop.example", username: "jane", password: "typed-secret" },
+      { name: "Shop", username: "jane", password: "typed-secret" },
     ]);
     expect(background.session.text()).toBe("[]");
   });

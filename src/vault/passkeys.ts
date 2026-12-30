@@ -14,6 +14,7 @@ import type { Confirmations } from "./confirm.ts";
 import type { Core } from "./core.ts";
 import type { Items, SavedPasskey } from "./items.ts";
 import type { Mutations } from "./mutations.ts";
+import { siteName } from "./site-name.ts";
 
 // Passkeys for websites. The page says what it wants, the browser says who the page is, and the
 // user decides in a window of the extension. Whatever does not fit goes to the browser's own
@@ -117,6 +118,7 @@ export interface PasskeysOptions {
   /** Compares a password with that of the open vault. */
   readonly prove: (password: string) => Promise<Proof>;
   readonly now: () => number;
+  readonly registrableDomain: (host: string) => string | null;
   /** What the menu of a document can offer has changed. */
   readonly onOffers: (sender: ContentSender, isMore: boolean) => void;
   /** The login whose password was just filled in this tab, if the user allows upgrades. */
@@ -400,12 +402,13 @@ export function createPasskeys(options: PasskeysOptions) {
       }),
     );
     const time = options.now();
+    const newName = siteName(site, options.registrableDomain);
     const newItem = JSON.stringify({
-      ...{ schema_version: 1, item_version: 1, created_at: time, updated_at: time, name: site },
+      ...{ schema_version: 1, item_version: 1, created_at: time, updated_at: time, name: newName },
       data: { login: { username: user.name, uris: [{ uri: origin }] } },
     });
     const newLogin: Choice = {
-      ...{ optionId: NEW_LOGIN, kind: "new-login", name: site, username: user.name },
+      ...{ optionId: NEW_LOGIN, kind: "new-login", name: newName, username: user.name },
       ...{ needsVerification: isRequired, run: store({ newItem }) },
     };
     const suggested =

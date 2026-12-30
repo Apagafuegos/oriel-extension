@@ -36,6 +36,7 @@ import { createMenus } from "./menu.ts";
 import { createNotices, type NoticeRequest } from "./notice.ts";
 import { createOpenAndFill } from "./open-and-fill.ts";
 import { compareLogins, createSaveDetection, type SavedLogin } from "./save.ts";
+import { siteName } from "./site-name.ts";
 import type { SiteSettingsStore } from "./site-settings.ts";
 import { createTabStore, type StorageArea } from "./storage.ts";
 import type { TargetRequest } from "./target.ts";
@@ -443,6 +444,8 @@ export function createAutofill(options: AutofillOptions) {
     uncertain: boolean,
   ): Promise<void> {
     const host = hostOf(origin);
+    // Only once the core is there, which knows the domains. An open vault has loaded it.
+    const newName = () => siteName(host, registrableDomain);
 
     /** What to offer for the current candidate, or nothing if it needs no saving. */
     async function look(): Promise<
@@ -452,7 +455,7 @@ export function createAutofill(options: AutofillOptions) {
       if (candidate?.password === undefined) return undefined;
       const base = { type: "save", uncertain, username, uri: origin } as const;
       if (await vault.isLocked()) {
-        const view = { ...base, mode: "save", locked: true, name: host, folders: [] } as const;
+        const view = { ...base, mode: "save", locked: true, name: newName(), folders: [] } as const;
         return { view, login: null };
       }
       if ((await sites.get(host)).neverSave) return undefined;
@@ -462,7 +465,7 @@ export function createAutofill(options: AutofillOptions) {
       const folders = await vault.folders();
       const login = found.result === "changed" ? found.login : null;
       const about =
-        login === null ? { name: host } : { name: login.name, username: login.username };
+        login === null ? { name: newName() } : { name: login.name, username: login.username };
       const mode = login === null ? "save" : "update";
       return { view: { ...base, folders, locked: false, mode, ...about }, login };
     }

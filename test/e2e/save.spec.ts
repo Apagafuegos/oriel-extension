@@ -40,7 +40,7 @@ test.describe("save", () => {
     await noticeSaying(page, "Saved");
     const origin = new URL(url("new.pk.test", "/")).origin;
     expect(await saved(background)).toEqual([
-      { name: "new.pk.test", username: "new-user", password: "typed-secret", uri: origin },
+      { name: "New", username: "new-user", password: "typed-secret", uri: origin },
     ]);
     expect(await stored(background)).not.toContain("typed-secret");
     // The vault knows it now.

@@ -89,6 +89,7 @@ function open() {
     },
     prove: async (password) => ({ isConfirmed: password === RIGHT, retryAt: null }),
     now: () => Date.now(),
+    registrableDomain: (host) => host,
     ...{ onOffers, onUpgraded: (it) => void upgrades.push(it) },
     upgradable: async () => state.filled,
   });

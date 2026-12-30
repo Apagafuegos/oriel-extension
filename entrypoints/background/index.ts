@@ -205,6 +205,7 @@ export default defineBackground(() => {
   const history = createGeneratorHistory({
     ...{ ...createSealer(session, "generated"), area: storage.local, now: () => Date.now() },
   });
+  const registrableDomain = (host: string) => core?.registrable_domain(host) ?? null;
   const autofill = createAutofill({
     ...{ settings: settings.get, wakeAt, wake: scripts.wake, session: storage.session },
     ...{
@@ -216,7 +217,7 @@ export default defineBackground(() => {
     ...{ sites, history },
     // `oriel-design` checks them against the schema that `Quirk` follows.
     quirks: lexicon.quirks as readonly Quirk[],
-    registrableDomain: (host) => core?.registrable_domain(host) ?? null,
+    registrableDomain,
     openChooser: (tabId) => void openPopup(tabId).catch(onError),
     openTab,
     passkeys: {
@@ -240,6 +241,7 @@ export default defineBackground(() => {
     ...{ loadCore, items, mutations, confirmations, isLocked: session.isLocked },
     isSignedOut: async () => (await account.state()).isSignedOut,
     ...{ unlock: unlockWindow.ask, prove: reprompt.prove, now: () => Date.now() },
+    registrableDomain,
     onOffers: autofill.offersChanged,
     async upgradable(sender) {
       const { passkeyUpgrades } = await settings.get();
